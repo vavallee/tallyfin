@@ -379,3 +379,24 @@ func TestConfig_SecretsNeverFormatted(t *testing.T) {
 	assertNoCanary(t, "JSON", string(asJSON))
 	assertNoCanary(t, "slog", logged.String())
 }
+
+// migrate and db-check need the database and nothing else.
+func TestDatabaseURL_NeedsNoOtherSetting(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"variable": {"TALLYFIN_DATABASE_URL": canaryDatabaseURL},
+		"file":     {"TALLYFIN_DATABASE_URL_FILE": writeFile(t, canaryDatabaseURL+"\n")},
+	} {
+		got, err := config.DatabaseURL(lookup(env))
+		if err != nil || string(got.Reveal()) != canaryDatabaseURL {
+			t.Errorf("%s: DatabaseURL = %v", name, err)
+		}
+	}
+}
+
+func TestDatabaseURL_Missing(t *testing.T) {
+	_, err := config.DatabaseURL(lookup(nil))
+
+	if err == nil || !strings.Contains(err.Error(), "TALLYFIN_DATABASE_URL is required") {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -9,6 +9,15 @@ that is not on that job's allow-list.
 Run `make check` before opening a pull request. It runs the same commands as
 the gating jobs.
 
+The database tests are **skipped** unless `TALLYFIN_TEST_DATABASE_URL` holds a
+superuser URL of a throwaway PostgreSQL (in CI a missing URL fails them):
+
+```sh
+docker run -d --name tallyfin-test-pg -e POSTGRES_PASSWORD=test \
+  -e POSTGRES_DB=tallyfin_test -p 127.0.0.1:55432:5432 postgres:18
+export TALLYFIN_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:55432/tallyfin_test?sslmode=disable'
+```
+
 ## Jobs
 
 ### `ci.yml` (CI)
@@ -18,6 +27,7 @@ the gating jobs.
 | `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and the architecture rules: `forbidigo` bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm` everywhere, and `http.Client`, `http.Transport`, `net.Dialer`, `net.Dial`, `net.DialTimeout`, `tls.Dial` and `tls.DialWithDialer` outside `internal/outbound`; `depguard` limits `internal/domain/...` to the standard library and other domain packages (no `net/http`, `database/sql`, pgx or adapter), and bans `os/exec` outside tests. Then `make lint-rules` runs those rules over `scripts/ci/testdata/lint`, whose marked lines must each produce exactly one finding, so a rule that stops matching fails the job. |
 | `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
+| `validate (PostgreSQL 16)` | pull requests, `main` | `make test` against PostgreSQL 16, the oldest supported. The other test jobs use PostgreSQL 18. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
 | `race` | `main` | Same as `validate (Go race)`. |
 
@@ -85,6 +95,7 @@ the secret, a failed upload fails the job.
 - golangci-lint: `version:` in `ci.yml`.
 - govulncheck: `GOVULNCHECK_VERSION` in the `Makefile`.
 - Gitleaks: `GITLEAKS_VERSION` and `GITLEAKS_SHA256` in `security.yml`.
+- PostgreSQL service images: the `image:` digests in `ci.yml`.
 - Go: `toolchain` in `go.mod` and every `go-version` in the workflows.
 
 ## Not here yet
