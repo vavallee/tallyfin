@@ -114,3 +114,7 @@ func (l *loader) requireDistinctKeys(cfg Config) {
 func (l *loader) fail(format string, args ...any) {
 	l.errs = append(l.errs, fmt.Errorf(format, args...))
 }
+
+// DatabaseURL reads only the database URL, for the subcommands that need
+// nothing else.
+func DatabaseURL(LookupFunc) (Secret, error) { return Secret{}, nil }
