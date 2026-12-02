@@ -1,0 +1,24 @@
+# Build output
+/bin/
+/dist/
+web/dist/
+web/node_modules/
+web/coverage/
+
+# Test and coverage output
+coverage.out
+coverage.html
+*.test
+*.prof
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and tools
+.idea/
+.vscode/
+.DS_Store
+.claude/settings.local.json
+.claude/worktrees/
