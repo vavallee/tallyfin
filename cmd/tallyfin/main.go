@@ -4,6 +4,8 @@
 //	tallyfin           print the version
 //	tallyfin migrate   apply pending migrations
 //	tallyfin db-check  compare the database with this binary, changing nothing
+//	tallyfin rekey     re-encrypt stored secrets under the first keyring key;
+//	                   run it with the service stopped
 package main
 
 import (
@@ -19,18 +21,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vavallee/tallyfin/internal/config"
+	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
+	"github.com/vavallee/tallyfin/internal/redact"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
-var errUsage = errors.New("usage: tallyfin [migrate | db-check]")
+var errUsage = errors.New("usage: tallyfin [migrate | db-check | rekey]")
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.LookupEnv, os.Stdout)
 	stop()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "tallyfin:", err)
+		fmt.Fprintln(os.Stderr, "tallyfin:", describe(err))
 		os.Exit(1)
 	}
 }
@@ -42,11 +46,28 @@ func run(ctx context.Context, args []string, env config.LookupFunc, out io.Write
 		_, err := fmt.Fprintln(out, version.Current())
 		return err
 	}
-	command := map[string]databaseCommand{"migrate": migrate, "db-check": dbCheck}[args[0]]
-	if command == nil || len(args) > 1 {
+	if len(args) > 1 {
 		return errUsage
 	}
+	command, err := commandFor(args[0], env)
+	if err != nil {
+		return err
+	}
 	return withDatabase(ctx, env, out, command)
+}
+
+// commandFor reads what a command needs besides the database, so a mistake in
+// it is reported before anything connects.
+func commandFor(name string, env config.LookupFunc) (databaseCommand, error) {
+	switch name {
+	case "migrate":
+		return migrate, nil
+	case "db-check":
+		return dbCheck, nil
+	case "rekey":
+		return rekey(env)
+	}
+	return nil, errUsage
 }
 
 func withDatabase(ctx context.Context, env config.LookupFunc, out io.Writer, command databaseCommand) error {
@@ -103,3 +124,34 @@ func dbCheck(ctx context.Context, migrator *store.Migrator, pool *pgxpool.Pool, 
 	}
 	return report.Err()
 }
+
+func rekey(env config.LookupFunc) (databaseCommand, error) {
+	ring, err := keyRing(env)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, _ *store.Migrator, pool *pgxpool.Pool, out io.Writer) error {
+		result, err := store.Rekey(ctx, pool, ring)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "re-encrypted %d of %d credentials under key %s\n",
+			result.Rewritten, result.Total, ring.ActiveID())
+		return err
+	}, nil
+}
+
+func keyRing(env config.LookupFunc) (*secretbox.Ring, error) {
+	configured, err := config.LoadKeyring(env)
+	if err != nil {
+		return nil, err
+	}
+	var keys []secretbox.Key
+	for _, key := range configured.Keys() {
+		keys = append(keys, secretbox.Key{ID: key.ID, Material: key.Material.Reveal()})
+	}
+	return secretbox.NewRing(keys...)
+}
+
+// describe is the text printed for a failed command.
+func describe(err error) string { return redact.String(err.Error()) }
