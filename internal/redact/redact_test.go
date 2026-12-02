@@ -80,7 +80,7 @@ func TestRedact_KeepsTheRestOfTheMessage(t *testing.T) {
 		"session_id=abc pw_x=1":                  "session_id=abc pw_x=1",
 		"GET /Sessions?api_key=a&fields=x: 401":  "GET /Sessions?api_key=[REDACTED]&fields=x: 401",
 		"postgres://tallyfin:a@db:5432/tallyfin": "postgres://tallyfin:[REDACTED]@db:5432/tallyfin",
-		"https://discord.com/api/webhooks/1/a: 404": "https://discord.com/api/webhooks/[REDACTED] 404",
+		"https://discord.com/api/webhooks/1/a: 404": "https://discord.com/api/webhooks/[REDACTED]: 404",
 	} {
 		if got := redact.String(input); got != want {
 			t.Errorf("String(%q) = %q, want %q", input, got, want)
@@ -108,6 +108,10 @@ func TestRedact_URLError(t *testing.T) {
 	var urlErr *url.Error
 	if !errors.As(redact.Error(original), &urlErr) || strings.Contains(urlErr.URL, canary) {
 		t.Errorf("the URL inside the returned *url.Error is not redacted: %v", urlErr)
+	}
+	var raw *url.Error
+	if errors.As(redact.Error(fmt.Errorf("send: %w", original)), &raw) {
+		t.Errorf("the unredacted *url.Error is reachable through a wrapper: %v", raw.URL)
 	}
 	if redact.Error(nil) != nil {
 		t.Error("Error(nil) != nil")
@@ -157,7 +161,37 @@ func TestRedact_LogKeepsHarmlessFields(t *testing.T) {
 	if s, ok := line["struct"].(map[string]any); !ok || s["Server"] != "s1" {
 		t.Errorf("struct field = %v", line["struct"])
 	}
-	if _, err := out.ReadByte(); err != io.EOF {
+	if _, err := out.ReadByte(); !errors.Is(err, io.EOF) {
 		t.Error("a debug line was written at info level")
 	}
+}
+
+// Shapes that a first version of the rules let through.
+func TestRedact_HarderShapes(t *testing.T) {
+	for _, input := range []string{
+		// A name with a prefix.
+		"smtp_password=" + canary,
+		"jellyfin_api_key: " + canary,
+		`{"CurrentPassword":"` + canary + `"}`,
+		"NewPw=" + canary,
+		// Punctuation at the start of a value.
+		"password=[" + canary,
+		"https://host.invalid/?token=]" + canary,
+		// A quoted connection-string value.
+		"host=db password='a " + canary + "' dbname=x",
+		// JSON quoted inside another string.
+		`upstream said "{\"AccessToken\":\"` + canary + `\"}"`,
+	} {
+		assertRedacted(t, input, redact.String(input))
+	}
+}
+
+func TestRedact_LogGroupNamedLikeASecret(t *testing.T) {
+	var out bytes.Buffer
+	log := redact.NewLogger(&out, slog.LevelInfo)
+
+	log.Info("a", slog.Group("token", "value", canary))
+	log.WithGroup("credential").Info("b", "value", canary)
+
+	assertRedacted(t, "grouped fields", out.String())
 }
