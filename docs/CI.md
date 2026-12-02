@@ -15,7 +15,7 @@ the gating jobs.
 
 | Job | Runs on | What it does |
 |-----|---------|--------------|
-| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and a `forbidigo` rule that bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm`. |
+| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and the architecture rules: `forbidigo` bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm` everywhere, and `http.Client`, `http.Transport`, `net.Dialer`, `net.Dial`, `net.DialTimeout`, `tls.Dial` and `tls.DialWithDialer` outside `internal/outbound`; `depguard` limits `internal/domain/...` to the standard library and other domain packages (no `net/http`, `database/sql`, pgx or adapter), and bans `os/exec` outside tests. Then `make lint-rules` runs those rules over `scripts/ci/testdata/lint`, whose marked lines must each produce exactly one finding, so a rule that stops matching fails the job. |
 | `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |

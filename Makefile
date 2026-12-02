@@ -1,4 +1,4 @@
-.PHONY: help build test cover test-race lint ci-scripts go-version-check vuln secrets-scan check clean
+.PHONY: help build test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
 
 # Pinned so `make vuln` locally and the govulncheck job in
 # .github/workflows/security.yml resolve the same tool; @latest would let a
@@ -28,6 +28,9 @@ test-race: ## Run the Go tests under the race detector
 lint: ## Run golangci-lint (gofmt, go vet and the linters in .golangci.yml)
 	golangci-lint run ./...
 
+lint-rules: ## Prove the layering and forbidden-construct lint rules still fire (needs golangci-lint and jq)
+	bash scripts/ci/lint-rules_test.sh
+
 ci-scripts: ## Shellcheck scripts/ci and run their tests
 	shellcheck scripts/ci/*.sh
 	bash scripts/ci/go-version-check_test.sh
@@ -41,7 +44,7 @@ vuln: ## Run govulncheck at the revision CI uses
 secrets-scan: ## Scan the whole git history for secrets (needs gitleaks)
 	gitleaks git --redact --no-banner .
 
-check: ci-scripts go-version-check lint cover test-race vuln ## Run what the gating CI jobs run (do this before opening a pull request)
+check: ci-scripts go-version-check lint lint-rules cover test-race vuln ## Run what the gating CI jobs run (do this before opening a pull request)
 
 clean: ## Remove build and coverage output
 	rm -rf bin coverage.out
