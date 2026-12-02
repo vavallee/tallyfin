@@ -104,7 +104,7 @@ for an upstream by id; they never pass a URL and a credential separately.
 | `timeout` | per request, including body read | 15 s | 10 s |
 | `body_cap` | maximum response bytes; exceeding is an error, never a truncation | 8 MiB (`/Items` pages), 1 MiB per websocket message | 64 KiB |
 | `concurrency` | in-flight requests | 4 | 2 |
-| `rate` | requests per interval, token bucket | 10/s | 1/s, burst 5 |
+| `rate` | requests per interval, token bucket | 10/s, burst 10 | 1/s, burst 5 |
 | `quota` | optional daily request cap | none | per agent (e.g. provider limits) |
 | `retry` | which outcomes retry, attempts, backoff | 3 attempts, 500 ms–8 s jittered | 5 attempts over 1 h (delivery job) |
 | `breaker` | consecutive-failure threshold and open interval | 5 failures, 30 s → 5 min | 5 failures, 1 min → 30 min |
@@ -161,7 +161,8 @@ Order inside `outbound.Do(ctx, upstreamID, request)`:
    recorded only after the body is read and parsed.
 9. **Retry** only `RateLimited`, `Unavailable` (502, 503, 504) and transport
    errors, with jittered exponential backoff, `Retry-After` honoured up to 60 s,
-   never sleeping past the caller's deadline (B4).
+   never sleeping past the caller's deadline (B4). A method other than GET or
+   HEAD is retried only after a 429, which says nothing was done.
 10. **Record**: metrics, health state, breaker counters, hold. Redact before
     anything is logged or stored (B7, B49).
 
@@ -177,6 +178,7 @@ Callers branch on the type, never on message text (B5).
 | `OK` | 2xx with a valid body | resets breaker |
 | `NotModified` | 304 on a conditional request (B46) | cache entry reused |
 | `NotConfigured` | no upstream or credential | no request sent |
+| `Held` | a hold outlasts the caller's deadline or one minute, or the caller gave up waiting for a slot | no request sent |
 | `CredentialRejected` | 401; 403 on an endpoint the credential must reach | upstream health `credential_rejected`; one notification (`on_tokenexpired`); no retry |
 | `NotFound` | 404 for a resource | returned to caller; never interpreted as "the server has no sessions" |
 | `RateLimited` | 429; 503 with `Retry-After`; `RateLimit-*` headers at zero; 200 with a provider-specific rate-limit body | hold with cause |

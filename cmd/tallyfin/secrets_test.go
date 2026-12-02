@@ -4,13 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
+	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/redact"
 	"github.com/vavallee/tallyfin/internal/store"
 )
@@ -50,6 +56,58 @@ func seedCredential(t *testing.T, databaseURL string) {
 		sealed.KeyID, sealed.Ciphertext)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// callRefusingUpstream sends the seeded credential through the API manager to a
+// server that echoes it back in a refusal.
+func callRefusingUpstream(t *testing.T, databaseURL string, log *slog.Logger, record func(string, error)) {
+	t.Helper()
+	sent := make(chan string, 8)
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent <- r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(r.Header.Get("Authorization"))) //nolint:gosec // G705: a test server
+	}))
+	t.Cleanup(echo.Close)
+
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	upstreams := store.NewUpstreams(pool)
+	base, err := netpolicy.ParseURL(echo.URL, netpolicy.OperatorService)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := upstreams.SetURL(context.Background(), 1, base); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `update upstream set address_policy = 'operator-service'`); err != nil {
+		t.Fatal(err)
+	}
+	ring, ringErr := secretbox.NewRing(secretbox.Key{ID: "k1", Material: material('1')},
+		secretbox.Key{ID: "k2", Material: material('2')})
+	macs, macErr := mac.NewRing(material('s'))
+	manager, managerErr := outbound.NewManager(outbound.ManagerConfig{
+		Registry: upstreams, States: upstreams, Secrets: ring, MACs: macs, Logger: log,
+	})
+	if err := errors.Join(ringErr, macErr, managerErr); err != nil {
+		t.Fatal(err)
+	}
+
+	_, doErr := manager.Do(context.Background(), 1, outbound.Request{Path: "/x"})
+	_, probeErr := manager.Probe(context.Background(), 1, outbound.Request{Path: "/x"})
+
+	record("", doErr)
+	record("", probeErr)
+	var failure *outbound.Error
+	if errors.As(probeErr, &failure) {
+		record(failure.Detail, nil)
+	}
+	if len(sent) != 2 || !strings.Contains(<-sent, canarySecret) {
+		t.Fatalf("the credential was not sent twice: %v, %v", doErr, probeErr)
 	}
 }
 
@@ -107,6 +165,7 @@ func TestCanary_CredentialNeverInLogsOrResponses(t *testing.T) {
 	record(command(t, "postgres://u:"+canarySecret+"@127.0.0.1:1/db", "migrate"))
 	record(runRekey(t, databaseURL, "k1:"+canarySecret)) // malformed key
 	record(command(t, databaseURL, canarySecret))        // unknown command
+	callRefusingUpstream(t, databaseURL, log, record)
 
 	var stored string
 	pool, err := pgxpool.New(context.Background(), databaseURL)

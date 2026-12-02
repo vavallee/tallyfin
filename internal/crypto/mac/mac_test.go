@@ -7,7 +7,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 )
 
-var purposes = []mac.Purpose{mac.Sessions, mac.CSRF, mac.Tokens, mac.Setup}
+var purposes = []mac.Purpose{mac.Sessions, mac.CSRF, mac.Tokens, mac.Setup, mac.UpstreamState}
 
 func master(fill byte) []byte { return bytes.Repeat([]byte{fill}, 32) }
 
