@@ -243,7 +243,7 @@ I'm creepily spying on my friends and family").
 |---|---|---|
 | User exclusion ("keep history" off) | Plays of that Jellyfin user are not stored: no play row, no raw payload, no IP. Live activity still shows them to admins unless "hide from activity" is also set. | off per user |
 | Library exclusion | Same, per library. | off per library |
-| Anonymisation mode | Usernames, device names and IPs replaced by stable pseudonyms in the interface, statistics and exports for all roles except where an admin switches it off. | off (proposed; owner to confirm) |
+| Anonymisation mode | Usernames, device names and IPs replaced by stable pseudonyms in the interface, statistics and exports for all roles except where an admin switches it off. | off |
 | IP retention | Full address kept 90 days, then truncated to /24 (IPv4) or /48 (IPv6); "never store" available. (P5) | 90 days |
 | Raw payload retention | 30 days. | 30 days |
 | Notification body retention | 30 days; delivery status kept. | 30 days |

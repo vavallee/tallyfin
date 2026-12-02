@@ -33,9 +33,9 @@ Evidence conventions:
 
 ## 1. Decisions
 
-### 1.1 Decisions to confirm
+### 1.1 Scope decisions
 
-Each item is **proposed — owner to confirm**.
+Confirmed by the owner on 2026-12-02.
 
 1. **Positioning against Tracearr.** Tallyfin differentiates on (a) accuracy of
    plays and watch time, with documented, tested rules (section 5); (b) small
@@ -67,7 +67,7 @@ Each item is **proposed — owner to confirm**.
    chart; multi-arch images including arm64; single static binary for
    non-Docker installs.
 
-Further proposals made in this document, also for the owner to confirm:
+Also confirmed on 2026-12-02:
 
 - **P1.** Default watched rule follows each Jellyfin server's own resume
   thresholds; a fixed-percent mode reproduces Tautulli (rule L9).
@@ -80,8 +80,10 @@ Further proposals made in this document, also for the owner to confirm:
   code execution inside a process that holds a Jellyfin administrator credential.
 - **P5.** Client IP addresses are kept in full for 90 days, then truncated to
   /24 (IPv4) and /48 (IPv6) (THREAT_MODEL.md, privacy controls).
+- **Privacy defaults.** Anonymisation mode is off by default; history
+  retention is unlimited by default, with a configurable age limit.
 
-### 1.2 Decided by the owner
+### 1.2 Founding decisions
 
 - Goal: the Tautulli equivalent for Jellyfin. Baseline is feature parity with
   Tautulli for everything Jellyfin's API can support.
