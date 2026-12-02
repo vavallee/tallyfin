@@ -15,7 +15,7 @@ the gating jobs.
 
 | Job | Runs on | What it does |
 |-----|---------|--------------|
-| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet and gosec. |
+| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and a `forbidigo` rule that bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm`. |
 | `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
@@ -60,7 +60,14 @@ Codecov posts `codecov/patch` (70% of changed lines covered) and
 `codecov/project/backend` (no drop of more than 1%) once it is activated. Add
 them as required checks after they have appeared on a pull request.
 
-The other jobs are advisory: read a red one, but it does not block.
+No scanner is advisory: none uses `continue-on-error`, `|| true` or a
+soft-fail option, and `Security Summary` exits non-zero unless every scanner
+job it needs reports `success`. A scanner added to `security.yml` goes into
+that job's `needs` and result list, or it is not added.
+
+`validate (Go race)`, `Analyze (go)` and `dependency-review` fail on their own
+findings but are not in the required list above; add them there to make them
+block.
 
 ## Manual prerequisites
 
