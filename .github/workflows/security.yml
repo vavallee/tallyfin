@@ -1,0 +1,198 @@
+name: Security
+
+# No paths-ignore: every pull request gets every scan, so "Security Summary"
+# can be a required check without a companion workflow for docs-only changes.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, Monday 06:00 UTC. New advisories appear without a commit.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# One scanner per job, so a failing scanner never hides another's result.
+# gosec runs inside golangci-lint (ci.yml, lint); CodeQL is in codeql.yml.
+jobs:
+  govulncheck:
+    name: Go Vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            go.dev:443
+            golang.org:443
+            dl.google.com:443
+            vuln.go.dev:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          # go.sum does not exist until the first dependency is added.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - run: make vuln
+
+  # The whole history on every event, pull requests included. A scan of only
+  # the new commits lets a leak that is already in history fail the scheduled
+  # run forever while every pull request stays green.
+  secrets-scan:
+    name: Secrets Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 of gitleaks_<version>_linux_x64.tar.gz from the release's
+      # checksums file. Dependabot does not track this pin; bump both together.
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (checksum verified)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
+          mkdir -p "${RUNNER_TEMP}/gitleaks"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/gitleaks" gitleaks
+          echo "${RUNNER_TEMP}/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Gitleaks (full history)
+        run: gitleaks git --redact --no-banner --report-format sarif --report-path gitleaks.sarif .
+
+      # Not on pull requests: a fork or Dependabot token cannot write security
+      # events, and the job log already names the finding (redacted).
+      - name: Upload Gitleaks SARIF
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        if: always() && github.event_name != 'pull_request' && hashFiles('gitleaks.sarif') != ''
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  # Add here when the files exist:
+  #   - Dockerfile: Hadolint, and an image build scanned by Grype with a Syft
+  #     SBOM ("IaC Scan", "Container Scan" in bindery's security.yml).
+  #   - web/: npm audit, ESLint security rules and Semgrep ("SAST - Frontend").
+  #   - a running server: ZAP baseline ("DAST - ZAP Baseline").
+  # Add each new job to `needs` in both jobs below.
+
+  # The one check branch protection requires from this workflow. It fails when
+  # any scanner failed or was cancelled.
+  summary:
+    name: Security Summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - govulncheck
+      - secrets-scan
+    if: always()
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+
+      - name: Write the summary and fail on any failed scan
+        env:
+          GOVULNCHECK: ${{ needs.govulncheck.result }}
+          SECRETS_SCAN: ${{ needs.secrets-scan.result }}
+        run: |
+          {
+            echo "## Security Scan Summary"
+            echo
+            echo "| Job | Status |"
+            echo "|-----|--------|"
+            echo "| Go Vulnerabilities (govulncheck) | ${GOVULNCHECK} |"
+            echo "| Secrets Scan (Gitleaks, full history) | ${SECRETS_SCAN} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$GOVULNCHECK" "$SECRETS_SCAN"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A security scan did not succeed; see the summary table."
+              exit 1
+            fi
+          done
+
+  # A scheduled run has no pull request to turn red, so its failure opens an
+  # issue (or comments on the one already open).
+  report-scheduled-failure:
+    name: Report Scheduled Failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - govulncheck
+      - secrets-scan
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Scheduled security scan failed
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The scheduled Security workflow failed: ${RUN_URL}"
+          existing=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
