@@ -1,0 +1,66 @@
+version: "2"
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - sqlclosecheck
+    - revive
+    - rowserrcheck
+    # The clean code rules in CLAUDE.md, where a linter can state them.
+    - funlen
+    - gocyclo
+    - dupl
+    - nolintlint
+    # The outbound-request rule in CLAUDE.md; see settings.forbidigo.
+    - forbidigo
+  settings:
+    forbidigo:
+      # Resolve identifiers by type, so an aliased import cannot hide a call.
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Post|Head|PostForm)$
+          pkg: ^net/http$
+          msg: outbound requests go through the API manager, which owns the only http.Client
+    staticcheck:
+      checks: ["all"]
+    revive:
+      rules:
+        - name: var-naming
+        - name: early-return
+    funlen:
+      lines: 60
+      statements: 40
+    gocyclo:
+      min-complexity: 15
+    nolintlint:
+      # A suppression names the linter it silences and says why.
+      require-specific: true
+      require-explanation: true
+  exclusions:
+    paths:
+      - web/node_modules
+      - web/dist
+    rules:
+      # When the API manager package exists, exempt it (and only it) from
+      # forbidigo here, with a `path:` rule naming that package.
+      # A table of cases is long and repetitive on purpose.
+      - path: _test\.go
+        linters:
+          - funlen
+          - dupl
+
+formatters:
+  enable:
+    - gofmt
+
+run:
+  timeout: 5m

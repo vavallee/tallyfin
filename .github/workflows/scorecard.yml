@@ -1,0 +1,49 @@
+name: OpenSSF Scorecard
+
+# Its own workflow: the Scorecard publish API rejects results from a workflow
+# that declares any top-level write permission. Runs on main only, so a pull
+# request does not exercise it.
+on:
+  schedule:
+    # Weekly, Monday 07:00 UTC, one hour after security.yml.
+    - cron: '0 7 * * 1'
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  scorecard:
+    name: Scorecard Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      security-events: write  # upload SARIF to the Security tab
+      id-token: write         # Sigstore OIDC signing for publish_results
+    steps:
+      # Audit, as in bindery: the action's set of hosts is wide and changes
+      # between releases, and this job never gates a merge.
+      - name: Harden the runner (audit all outbound calls)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@fa7117db83c52d787ae5a89f350999701505d78e # v2.5.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+
+      - name: Upload Scorecard SARIF
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        if: always() && hashFiles('scorecard.sarif') != ''
+        with:
+          sarif_file: scorecard.sarif
+          category: ossf-scorecard

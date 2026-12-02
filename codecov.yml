@@ -1,0 +1,49 @@
+coverage:
+  status:
+    # Project status is per flag (see flag_management below), so a frontend
+    # upload can only move codecov/project/frontend and never fails the
+    # backend's comparison, and the reverse. No overall project status: the
+    # first upload with both flags would compare a Go-only base against a Go
+    # plus web head and report a change nobody made.
+    project: false
+    patch:
+      default:
+        # New and changed lines must be at least 70% covered. Patch measures
+        # only the diff, so a pull request with no measurable lines passes.
+        target: 70%
+        informational: false
+
+flag_management:
+  default_rules:
+    # A commit that uploads only one flag (a rerun, a skipped job) reuses the
+    # other flag's last report instead of reading as a coverage drop.
+    carryforward: true
+    statuses:
+      # Fail when a flag's coverage drops more than 1% against the base.
+      - type: project
+        target: auto
+        threshold: 1%
+        informational: false
+  individual_flags:
+    # Go tests (validate-go on pull requests, test on main), from coverage.out.
+    - name: backend
+      paths:
+        - internal/
+    # Defined ahead of web/ so the first frontend upload needs no change here.
+    # No job uploads it yet; see the note in .github/workflows/ci.yml.
+    - name: frontend
+      paths:
+        - web/
+
+comment:
+  layout: "reach, diff, flags, files"
+  behavior: default
+  require_changes: true
+
+ignore:
+  # Entry points are process wiring; logic belongs in internal/.
+  - "cmd/**"
+  - "**/*_mock.go"
+  - "**/mock_*.go"
+  - "web/dist/**"
+  - "web/coverage/**"
