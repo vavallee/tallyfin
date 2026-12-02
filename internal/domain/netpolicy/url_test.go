@@ -25,7 +25,7 @@ func TestParseURL_NormalisesAcceptedURLs(t *testing.T) {
 }
 
 func TestParseURL_Refuses(t *testing.T) {
-	for name, raw := range map[string]string{
+	for name, raw := range map[string]string{ //nolint:gosec // G101: a made-up credential is one of the refused cases
 		"empty":                "",
 		"no scheme":            "jellyfin:8096",
 		"relative":             "/path",
