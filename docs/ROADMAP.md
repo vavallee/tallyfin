@@ -1756,7 +1756,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
    the dependency audit, unless documented as not reachable with a dated
    justification in the release notes.
 
-**Coverage** *(proposed thresholds; see open question 4)*
+**Coverage** *(owner decision 4)*
 
 5. Backend line coverage at least 80 % overall; `internal/domain/...` at least
    95 %; `internal/outbound` and `internal/inbound` at least 90 %; frontend at
@@ -1779,7 +1779,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
    and 12.4 at their pinned digests, and the floating `12` canary was green within
    the last seven days.
 10. Recorded client fixtures exist for the web client and every other client
-    the owner records (open question 3); L13 tests pass on all of them.
+    the owner records (owner decision 3: web only); L13 tests pass on all of them.
 
 **Footprint**
 
@@ -1812,39 +1812,32 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 
 15. M6.10 control-evidence table complete with no control lacking a test.
 
-## 12. Open questions for the owner
+## 12. Owner decisions
 
-1. **Tautulli database import.** The planning brief listed it under M5, but
-   SCOPE.md marks it **later** (S §3.10, S §3.12 `import_database`). This
-   roadmap leaves it out. Moving it to baseline needs a SCOPE.md change.
-2. **Playback Reporting import method.** The legacy importer used the plugin's
-   `submit_custom_query`, which runs arbitrary SQL inside Jellyfin
-   (THREAT_MODEL §6). M5.5 uses read endpoints only. If V11 shows that no read
-   endpoint returns per-play rows, the fallback is importing the plugin's
-   exported backup file through M5.4. Is that fallback acceptable, or should the
-   importer be dropped in that case?
-3. **Clients for recorded fixtures (V2, V9).** Which client applications can
-   you record against a disposable server? The web client is the minimum; the
-   proposal is web, Android TV, Swiftfin (iOS/tvOS), Findroid, a Kodi add-on and
-   Infuse, as available.
-4. **Coverage thresholds** in section 11 item 5 are proposals; the current
-   gates are patch 70 % and no drop over 1 %.
-5. **Pre-release tags.** Should milestone ends produce pre-release tags (for
-   example `v0.1.0-alpha.1` after M1) built by the release workflow? That
-   would move M6.1 and M6.5 earlier. This roadmap assumes no tag before `v0.1.0`.
-6. **C25 timing.** THREAT_MODEL C25 includes "signed images with SBOM" among
-   the controls required before the first feature merges. Nothing is published
-   before M6, so this roadmap generates the SBOM on every CI image build from
-   M0.19 and adds signing with publishing in M6.1. Confirm, or ask for
-   signing of CI-built images from M0.
-7. **Docker Hub versus GHCR for integration images.** The four tags exist on
-   both registries. This roadmap pins Docker Hub digests (verified); GHCR avoids
-   Docker Hub's anonymous pull limits on shared runners. Preference?
+Recorded on 2026-12-02. Items 1, 2, 3 and 5 were answered by the owner; the
+others were proposed defaults the owner did not change.
+
+1. **Tautulli database import** stays **later**, as in SCOPE.md (S §3.10,
+   S §3.12 `import_database`). It is not part of v0.1.0.
+2. **Playback Reporting import.** M5.5 uses read endpoints only; tallyfin never
+   calls `submit_custom_query` (THREAT_MODEL §6). If V11 shows that no read
+   endpoint returns per-play rows, M5.5 imports the plugin's exported backup
+   file through the M5.4 framework instead.
+3. **Recorded client fixtures (V2, V9)** come from the Jellyfin web client only,
+   driven automatically in CI. Behaviour of other clients stays marked
+   unverified in S §8 until someone records fixtures for them.
+4. **Coverage thresholds** in section 11 item 5 are adopted as written.
+5. **No pre-release tags.** Nothing is tagged before `v0.1.0`; every milestone
+   is deployable from `main`.
+6. **C25 timing.** The SBOM is generated on every CI image build from M0.19;
+   image signing starts with publishing in M6.1.
+7. **Integration images come from GHCR** (`ghcr.io/jellyfin/jellyfin`), pinned
+   by digest, to avoid Docker Hub's anonymous pull limits on shared runners.
+   M0.18 records the GHCR digests for the four tags in section 3.1.
 8. **Minimum 10.10 patch.** If V13 shows `SessionsStart` with an API key fails
-   before 10.10.7, should support be stated as "10.10.7 or later" (which is also
-   the only 10.10 release that can upgrade to 12.0)?
-9. **Footprint workload.** Section 11 item 11 fixes three servers, 20 000 items
-   and 50 users each. Is that representative of the installs you target?
+   before 10.10.7, support is stated as "10.10.7 or later".
+9. **Footprint workload** in section 11 item 11 (three servers, 20 000 items,
+   50 users each) is adopted.
 
 ## Appendix A. Parity coverage by milestone
 
@@ -2228,6 +2221,6 @@ Baseline rows found: 285 (190 in the matrix sections, 95 in section 3.12). **Bas
 | C22 | M0.6 | — |
 | C23 | M0.1 | M4.1, M5.1 |
 | C24 | M0.19 | M6.1, M6.2, M6.3 |
-| C25 | M0.19, M0.20 | signing in M6.1 (open question 6) |
+| C25 | M0.19, M0.20 | signing in M6.1 (owner decision 6) |
 | C26 | — | M5.4 (no import surface exists before it) |
 | C27 | M0.20, M0.5, M0.16 | M2.9, M4.1, M4.2, M5.4 |
