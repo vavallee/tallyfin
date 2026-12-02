@@ -1,0 +1,116 @@
+// Package config reads Tallyfin's configuration from the environment and
+// refuses to start on anything invalid (docs/ARCHITECTURE.md 2.6).
+//
+// Every secret can be given as NAME or as NAME_FILE, a path to a file holding
+// it (a Kubernetes Secret volume or a Docker secret), which keeps it out of
+// /proc/<pid>/environ. Setting both is an error.
+package config
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/url"
+)
+
+// LookupFunc reports the value of an environment variable; os.LookupEnv is one.
+type LookupFunc func(name string) (string, bool)
+
+// Config is the process configuration.
+//
+// Every field carries the variable it is read from (env) and whether it is a
+// credential (secret). A credential is a Secret or a Keyring, so it cannot be
+// printed, and Dump shows only whether it is configured.
+type Config struct {
+	HTTPAddr    string  `env:"TALLYFIN_HTTP_ADDR" secret:"false"`
+	PublicURL   string  `env:"TALLYFIN_PUBLIC_URL" secret:"false"`
+	DatabaseURL Secret  `env:"TALLYFIN_DATABASE_URL" secret:"true"`
+	Keyring     Keyring `env:"TALLYFIN_KEYRING" secret:"true"`
+	SessionKey  Secret  `env:"TALLYFIN_SESSION_KEY" secret:"true"`
+	CacheDir    string  `env:"TALLYFIN_CACHE_DIR" secret:"false"`
+	ExportDir   string  `env:"TALLYFIN_EXPORT_DIR" secret:"false"`
+}
+
+const (
+	defaultHTTPAddr  = ":8080"
+	defaultPublicURL = "http://localhost:8080"
+	defaultCacheDir  = "/var/lib/tallyfin/cache"
+	defaultExportDir = "/var/lib/tallyfin/exports"
+
+	// minSessionKeyBytes is the shortest session key accepted (B18): the
+	// length of an HMAC-SHA256 key that gives the full 256-bit strength.
+	minSessionKeyBytes = 32
+)
+
+// Load reads and validates the configuration. It reports every problem it
+// finds, joined into one error, so an operator can fix them in one pass. No
+// error text contains a secret value.
+func Load(lookup LookupFunc) (Config, error) {
+	l := &loader{lookup: lookup}
+	cfg := Config{
+		HTTPAddr:    l.plain("TALLYFIN_HTTP_ADDR", defaultHTTPAddr),
+		PublicURL:   l.publicURL("TALLYFIN_PUBLIC_URL"),
+		DatabaseURL: Secret{l.secret("TALLYFIN_DATABASE_URL")},
+		Keyring:     l.keyring("TALLYFIN_KEYRING"),
+		SessionKey:  l.sessionKey("TALLYFIN_SESSION_KEY"),
+		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
+		ExportDir:   l.writableDir("TALLYFIN_EXPORT_DIR", defaultExportDir),
+	}
+	l.requireDistinctKeys(cfg)
+	if err := errors.Join(l.errs...); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+func (l *loader) publicURL(name string) string {
+	raw := l.plain(name, defaultPublicURL)
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		l.fail("%s must be an absolute http or https URL", name)
+	}
+	return raw
+}
+
+func (l *loader) keyring(name string) Keyring {
+	raw := l.secret(name)
+	if raw == nil {
+		return Keyring{}
+	}
+	ring, err := parseKeyring(name, string(raw))
+	if err != nil {
+		l.errs = append(l.errs, err)
+	}
+	return ring
+}
+
+func (l *loader) sessionKey(name string) Secret {
+	raw := l.secret(name)
+	if raw == nil {
+		return Secret{}
+	}
+	key, err := base64.StdEncoding.DecodeString(string(raw))
+	switch {
+	case err != nil:
+		l.fail("%s must be base64; generate one with: openssl rand -base64 32", name)
+	case len(key) < minSessionKeyBytes:
+		l.fail("%s must decode to at least %d bytes; generate one with: openssl rand -base64 32", name, minSessionKeyBytes)
+	}
+	return Secret{key}
+}
+
+// requireDistinctKeys refuses a session key that is also an encryption key, so
+// one leaked key cannot both forge sessions and decrypt stored credentials.
+func (l *loader) requireDistinctKeys(cfg Config) {
+	for _, k := range cfg.Keyring.keys {
+		if cfg.SessionKey.IsSet() && bytes.Equal(k.Material.value, cfg.SessionKey.value) {
+			l.fail("TALLYFIN_SESSION_KEY must differ from every TALLYFIN_KEYRING key")
+			return
+		}
+	}
+}
+
+func (l *loader) fail(format string, args ...any) {
+	l.errs = append(l.errs, fmt.Errorf(format, args...))
+}
