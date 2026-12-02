@@ -103,3 +103,5 @@ func dbCheck(ctx context.Context, migrator *store.Migrator, pool *pgxpool.Pool, 
 	}
 	return report.Err()
 }
+
+func describe(err error) string { return err.Error() }

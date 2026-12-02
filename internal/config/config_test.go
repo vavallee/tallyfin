@@ -400,3 +400,21 @@ func TestDatabaseURL_Missing(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// rekey needs the database and the keyring and nothing else.
+func TestKeyring_ReadAlone(t *testing.T) {
+	ring, err := config.LoadKeyring(lookup(map[string]string{"TALLYFIN_KEYRING": "k1:" + canaryKey1}))
+
+	if err != nil || ring.Active().ID != "k1" {
+		t.Errorf("LoadKeyring = %v, %v", ring.IsSet(), err)
+	}
+}
+
+func TestKeyring_ReadAloneReportsProblems(t *testing.T) {
+	for env, want := range map[string]string{"": "TALLYFIN_KEYRING is required", "k1": `must be "id:base64-key"`} {
+		_, err := config.LoadKeyring(lookup(map[string]string{"TALLYFIN_KEYRING": env}))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: err = %v", env, err)
+		}
+	}
+}

@@ -124,3 +124,6 @@ func DatabaseURL(lookup LookupFunc) (Secret, error) {
 	url := Secret{l.secret(databaseURLName)}
 	return url, errors.Join(l.errs...)
 }
+
+// LoadKeyring reads only the keyring.
+func LoadKeyring(LookupFunc) (Keyring, error) { return Keyring{}, nil }
