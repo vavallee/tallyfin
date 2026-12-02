@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
@@ -21,7 +22,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/outbound"
 )
 
-const apiKey = "c4n4ry-api-key"
+const apiKey = "c4n4ry-api-key" //nolint:gosec // G101: a made-up test value
 
 type memory struct {
 	mu      sync.Mutex
@@ -34,7 +35,7 @@ func (m *memory) Upstream(_ context.Context, id int64) (upstream.Record, error) 
 	defer m.mu.Unlock()
 	record, found := m.records[id]
 	if !found {
-		return upstream.Record{}, outbound.ErrNoUpstream
+		return upstream.Record{}, upstream.ErrNoUpstream
 	}
 	return record, nil
 }
@@ -155,7 +156,7 @@ func (h *harness) add(t *testing.T, id int64, url, overrides string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.store.records[id] = upstream.Record{
+	h.store.records[id] = upstream.Record{ //nolint:gosec // G101: names a credential type
 		ID: id, Kind: "jellyfin", BaseURL: url, AddressPolicy: netpolicy.OperatorService,
 		Overrides: []byte(overrides), CredentialType: "jellyfin_api_key",
 		KeyID: sealed.KeyID, Ciphertext: sealed.Ciphertext,
@@ -192,7 +193,7 @@ const single = `{"attempts":1}`
 func TestDo_SendsToTheUpstreamWithItsCredential(t *testing.T) {
 	h := newHarness(t)
 	s, rec := server(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, r.URL.RequestURI())
+		_, _ = io.WriteString(w, r.URL.RequestURI()) //nolint:gosec // G705: a test server
 	})
 	h.add(t, 1, s.URL+"/base", "")
 
@@ -628,5 +629,47 @@ func TestMetrics_LabelsAreIDsNeverURLs(t *testing.T) {
 		if !names[want] {
 			t.Errorf("no metric %s", want)
 		}
+	}
+}
+
+func TestDo_BaseWithATrailingSlash(t *testing.T) {
+	h := newHarness(t)
+	s, rec := server(t, ok)
+	h.add(t, 1, s.URL+"/base/", "")
+
+	_, err := h.do(t.Context(), 1)
+
+	if hits := rec.all(); err != nil || len(hits) != 1 || hits[0].path != "/base/System/Info" {
+		t.Errorf("sent %+v, %v", hits, err)
+	}
+}
+
+func TestProbe_IsCountedAsARequest(t *testing.T) {
+	h := newHarness(t)
+	s, _ := server(t, ok)
+	h.add(t, 1, s.URL, "")
+
+	_, err := h.manager.Probe(t.Context(), 1, outbound.Request{Path: "/x"})
+	families, gatherErr := h.registry.Gather()
+
+	counted := slices.ContainsFunc(families, func(f *dto.MetricFamily) bool {
+		return f.GetName() == "tallyfin_upstream_requests_total"
+	})
+	if err != nil || gatherErr != nil || !counted {
+		t.Errorf("probe not counted: %v, %v", err, gatherErr)
+	}
+}
+
+func TestDo_ConditionalRequestReturnsNotModified(t *testing.T) {
+	h := newHarness(t)
+	s, rec := server(t, answers(http.StatusNotModified))
+	h.add(t, 1, s.URL, "")
+
+	resp, err := h.manager.Do(t.Context(), 1, outbound.Request{
+		Path: "/x", Header: http.Header{"If-None-Match": {`"v1"`}},
+	})
+
+	if err != nil || resp.Outcome != upstream.NotModified || rec.all()[0].header.Get("If-None-Match") != `"v1"` {
+		t.Errorf("Do = %+v, %v", resp, err)
 	}
 }

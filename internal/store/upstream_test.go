@@ -54,7 +54,7 @@ func TestUpstreams_CreateAndReadBack(t *testing.T) {
 func TestUpstreams_UnknownID(t *testing.T) {
 	_, err := store.NewUpstreams(testdb.New(t)).Upstream(t.Context(), 42)
 
-	if !errors.Is(err, outbound.ErrNoUpstream) {
+	if !errors.Is(err, upstream.ErrNoUpstream) {
 		t.Errorf("err = %v", err)
 	}
 }

@@ -351,9 +351,10 @@ integration workflow green on all four images; `make check` green.
   injection, send, read and classify, retry, record); `Probe` for connection
   tests; the typed outcomes of A §2.4; one breaker; persisted holds and quota
   counters keyed by HMAC; per-upstream Prometheus metrics; the User-Agent
-  source; the default-install test for C22.
-- **Implements:** A §2.1, 2.3, 2.4, 2.5; B1, B3–B6, B8–B10, B20–B29, B44–B46;
-  C4, C19 (per-upstream concurrency, rate, breaker), C20 (outcome part), C22.
+  source.
+- **Implements:** A §2.1, 2.3, 2.4, 2.5; B1, B3–B5, B8–B10, B20–B25, B26 (caller deadline), B28, B29, B44–B46
+  (B6 and B27 arrive with M0.13);
+  C4, C19 (per-upstream concurrency, rate, breaker), C20 (outcome part).
 - **Acceptance tests:**
   - [ ] `TestDo_NotConfiguredSendsNothing`.
   - [ ] `TestDo_HoldSharedAcrossCallers` and `…HoldPastDeadlineReturnsHeldAtOnce`.
@@ -366,9 +367,6 @@ integration workflow green on all four images; `make check` green.
   - [ ] `TestQuota_TakenImmediatelyBeforeSend_ProbeIsFree`.
   - [ ] `TestState_HoldAndQuotaSurviveRestart`; `TestState_NeverWritesUpstreamRow`.
   - [ ] `TestMetrics_LabelsAreIDsNeverURLs`.
-  - [ ] `TestDefaultInstall_ZeroOutboundRequests`: start `serve` with a fresh
-    database and no upstreams, run for the length of every scheduled job's first
-    interval with a fake clock, assert the guarded dialer saw no dial (C22).
 - **Depends on:** M0.3, M0.4, M0.5.
 - **Legacy:** none carried beyond `safehttp` (M0.5); the legacy had no registry.
 
@@ -398,6 +396,10 @@ integration workflow green on all four images; `make check` green.
   - [ ] `TestCSP_HasNoUnsafeInline`.
   - [ ] `TestReadyz_FailsWhenCachePathReadOnly`.
   - [ ] `TestShutdown_HTTPThenIngestThenJobsThenPool` with a recorded order.
+  - [ ] `TestDefaultInstall_ZeroOutboundRequests`: start `serve` with a fresh
+    database and no upstreams and assert the guarded dialer saw no dial (C22).
+    M0.13 extends it, with a fake clock, through every scheduled job's first
+    interval.
 - **Depends on:** M0.2, M0.3.
 - **Legacy:** carries `problem`, `respond`, `params`, `patch` with changes (one
   generic cursor, one list envelope) and the middleware with changes (route

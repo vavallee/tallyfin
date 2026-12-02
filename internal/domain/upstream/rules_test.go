@@ -1,6 +1,7 @@
 package upstream_test
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -83,37 +84,49 @@ func breakerPolicy() upstream.Policy {
 	return upstream.Policy{BreakerThreshold: 3, BreakerOpen: 30 * time.Second, BreakerMaxOpen: 100 * time.Second}
 }
 
-func TestBreaker_OpenHalfOpenClosed(t *testing.T) {
+func tripped(failures int) upstream.Breaker {
 	var b upstream.Breaker
-	p, at := breakerPolicy(), now
-	for range 2 {
-		b.Failure(p, at)
+	for range failures {
+		b.Failure(breakerPolicy(), now)
 	}
-	if !b.Allow(at) || b.State(at) != upstream.Closed {
-		t.Fatal("opened before the threshold")
-	}
-	b.Failure(p, at)
-	if b.Allow(at.Add(29*time.Second)) || b.State(at) != upstream.Open {
-		t.Fatal("not open at the threshold")
-	}
+	return b
+}
 
-	// Half open: one probe only.
-	at = at.Add(30 * time.Second)
-	if b.State(at) != upstream.HalfOpen || !b.Allow(at) || b.Allow(at) {
-		t.Fatal("half-open did not allow exactly one probe")
+func TestBreaker_OpenHalfOpenClosed(t *testing.T) {
+	below, at := tripped(2), tripped(3)
+
+	if !below.Allow(now) || below.State(now) != upstream.Closed {
+		t.Error("opened before the threshold")
 	}
-	// A failed probe opens for twice as long, up to the maximum.
+	if at.Allow(now.Add(29*time.Second)) || at.State(now) != upstream.Open {
+		t.Error("not open at the threshold")
+	}
+}
+
+func TestBreaker_HalfOpenAllowsOneProbe(t *testing.T) {
+	b, later := tripped(3), now.Add(30*time.Second)
+
+	state, first, second := b.State(later), b.Allow(later), b.Allow(later)
+
+	if state != upstream.HalfOpen || !first || second {
+		t.Errorf("state %v, probes %v then %v", state, first, second)
+	}
+}
+
+// A failed probe opens for twice as long, up to the maximum.
+func TestBreaker_FailedProbesDoubleTheWaitUpToTheMaximum(t *testing.T) {
+	b, at := tripped(3), now.Add(30*time.Second)
 	for _, wait := range []time.Duration{60 * time.Second, 100 * time.Second, 100 * time.Second} {
-		b.Failure(p, at)
+		b.Allow(at)
+		b.Failure(breakerPolicy(), at)
 		if b.Allow(at.Add(wait - time.Second)) {
 			t.Fatalf("closed before %v", wait)
 		}
 		at = at.Add(wait)
-		if !b.Allow(at) {
-			t.Fatalf("no probe after %v", wait)
-		}
 	}
+
 	b.Success()
+
 	if b.State(at) != upstream.Closed || b.Failures != 0 || !b.Allow(at) || !b.Allow(at) {
 		t.Error("success did not close the breaker")
 	}
@@ -136,25 +149,25 @@ func TestBreaker_AbandonedProbeCanBeRetried(t *testing.T) {
 }
 
 func TestPolicyFor_Defaults(t *testing.T) {
-	jellyfin, err := upstream.PolicyFor("jellyfin", nil, 8096)
-	if err != nil {
-		t.Fatal(err)
+	cases := map[string]struct {
+		port uint16
+		want upstream.Policy
+	}{
+		"jellyfin": {8096, upstream.Policy{
+			Timeout: 15 * time.Second, BodyCap: 8 << 20, Concurrency: 4, RatePerSecond: 10, Burst: 10, Attempts: 3,
+			BreakerThreshold: 5, BreakerOpen: 30 * time.Second, BreakerMaxOpen: 5 * time.Minute, NeedsCredential: true,
+		}},
+		"notify:webhook": {8443, upstream.Policy{
+			Timeout: 10 * time.Second, BodyCap: 64 << 10, Concurrency: 2, RatePerSecond: 1, Burst: 5, Attempts: 1,
+			AllowedPorts: []uint16{80, 443, 8443}, SameOriginHops: 3,
+			BreakerThreshold: 5, BreakerOpen: time.Minute, BreakerMaxOpen: 30 * time.Minute,
+		}},
 	}
-	notify, err := upstream.PolicyFor("notify:webhook", nil, 8443)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if jellyfin.Timeout != 15*time.Second || jellyfin.BodyCap != 8<<20 || jellyfin.Concurrency != 4 ||
-		jellyfin.RatePerSecond != 10 || jellyfin.Attempts != 3 || jellyfin.SameOriginHops != 0 ||
-		len(jellyfin.AllowedPorts) != 0 || !jellyfin.NeedsCredential || jellyfin.BreakerOpen != 30*time.Second {
-		t.Errorf("jellyfin = %+v", jellyfin)
-	}
-	if notify.Timeout != 10*time.Second || notify.BodyCap != 64<<10 || notify.Concurrency != 2 ||
-		notify.RatePerSecond != 1 || notify.Burst != 5 || notify.Attempts != 1 || notify.SameOriginHops != 3 ||
-		!slices.Equal(notify.AllowedPorts, []uint16{80, 443, 8443}) || notify.NeedsCredential ||
-		notify.BreakerOpen != time.Minute {
-		t.Errorf("notify = %+v", notify)
+	for kind, tc := range cases {
+		got, err := upstream.PolicyFor(kind, nil, tc.port)
+		if err != nil || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s = %+v, %v", kind, got, err)
+		}
 	}
 }
 

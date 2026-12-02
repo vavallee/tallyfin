@@ -4,10 +4,14 @@
 package upstream
 
 import (
+	"errors"
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
 )
+
+// ErrNoUpstream is what a store returns for an id it does not know.
+var ErrNoUpstream = errors.New("no such upstream")
 
 // Outcome is what happened to a request. Callers branch on it, never on text.
 type Outcome string
@@ -18,7 +22,7 @@ const (
 	OK                 Outcome = "ok"
 	NotModified        Outcome = "not_modified"
 	NotConfigured      Outcome = "not_configured"
-	CredentialRejected Outcome = "credential_rejected"
+	CredentialRejected Outcome = "credential_rejected" //nolint:gosec // G101: an outcome name
 	NotFound           Outcome = "not_found"
 	RateLimited        Outcome = "rate_limited"
 	QuotaExhausted     Outcome = "quota_exhausted"

@@ -21,6 +21,8 @@ const (
 	CSRF     Purpose = "csrf"
 	Tokens   Purpose = "tokens"
 	Setup    Purpose = "setup"
+	// UpstreamState identifies the credential a hold or quota belongs to.
+	UpstreamState Purpose = "upstream-state"
 )
 
 const minMasterBytes = 32
@@ -66,7 +68,7 @@ func derive(secret []byte) (master, error) {
 		return master{}, err
 	}
 	m := master{id: hex.EncodeToString(id), keys: map[Purpose][]byte{}}
-	for _, purpose := range []Purpose{Sessions, CSRF, Tokens, Setup} {
+	for _, purpose := range []Purpose{Sessions, CSRF, Tokens, Setup, UpstreamState} {
 		m.keys[purpose], err = hkdf.Key(sha256.New, secret, nil, "tallyfin hmac "+string(purpose), sha256.Size)
 		if err != nil {
 			return master{}, err
