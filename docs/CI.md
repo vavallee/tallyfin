@@ -1,0 +1,90 @@
+# Continuous integration
+
+The setup is modelled on [bindery](https://github.com/vavallee/bindery)'s.
+Every workflow declares read-only permissions at the top and widens them per
+job, pins each action to a commit SHA, and starts each job with
+`step-security/harden-runner`, which blocks outbound connections to any host
+that is not on that job's allow-list.
+
+Run `make check` before opening a pull request. It runs the same commands as
+the gating jobs.
+
+## Jobs
+
+### `ci.yml` (CI)
+
+| Job | Runs on | What it does |
+|-----|---------|--------------|
+| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet and gosec. |
+| `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
+| `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
+| `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
+| `race` | `main` | Same as `validate (Go race)`. |
+
+`make go-version-check` fails when a workflow's `go-version`, or a Dockerfile's
+`golang:` tag, differs from the `toolchain` line in `go.mod`, and when a
+`setup-go` step has no `go-version` at all. To change the Go version, change
+`go.mod` and every `go-version` in one commit.
+
+### `security.yml` (Security)
+
+Runs on pull requests, on `main`, weekly, and on manual dispatch.
+
+| Job | What it does |
+|-----|--------------|
+| `Go Vulnerabilities` | `make vuln`: govulncheck at a pinned revision. |
+| `Secrets Scan` | Gitleaks over the whole git history, on every event. |
+| `Security Summary` | Fails when either scan failed or was cancelled. |
+| `Report Scheduled Failure` | Only when the weekly run fails: opens an issue titled "Scheduled security scan failed", or comments on the open one. |
+
+### Other workflows
+
+| Workflow | Runs on | What it does |
+|----------|---------|--------------|
+| `codeql.yml`, job `Analyze (go)` | pull requests, `main`, weekly | CodeQL static analysis for Go. Findings go to the Security tab. |
+| `dependency-review.yml`, job `dependency-review` | pull requests | Fails when the pull request adds a dependency version with a known vulnerability. |
+| `scorecard.yml`, job `Scorecard Analysis` | `main`, weekly | OpenSSF Scorecard, published to scorecard.dev and the Security tab. Not run on pull requests. |
+
+Dependabot (`.github/dependabot.yml`) opens weekly grouped pull requests for Go
+modules and monthly ones for GitHub Actions.
+
+## What gates a merge
+
+Mark these status checks as required on `main`:
+
+- `lint`
+- `validate (Go)`
+- `Security Summary`
+
+Codecov posts `codecov/patch` (70% of changed lines covered) and
+`codecov/project/backend` (no drop of more than 1%) once it is activated. Add
+them as required checks after they have appeared on a pull request.
+
+The other jobs are advisory: read a red one, but it does not block.
+
+## Manual prerequisites
+
+1. Enable the repository on [Codecov](https://app.codecov.io/gh/vavallee) and
+   install the Codecov GitHub App for it.
+2. Copy the repository upload token from Codecov into a repository secret named
+   `CODECOV_TOKEN` (Settings → Secrets and variables → Actions). Add the same
+   secret under Dependabot secrets if Dependabot pull requests should upload.
+
+Without the secret, the upload step warns and its failure is tolerated. With
+the secret, a failed upload fails the job.
+
+## Pins that Dependabot does not update
+
+- golangci-lint: `version:` in `ci.yml`.
+- govulncheck: `GOVULNCHECK_VERSION` in the `Makefile`.
+- Gitleaks: `GITLEAKS_VERSION` and `GITLEAKS_SHA256` in `security.yml`.
+- Go: `toolchain` in `go.mod` and every `go-version` in the workflows.
+
+## Not here yet
+
+| Addition | Add when |
+|----------|----------|
+| `validate (frontend)` job and the `frontend` Codecov upload; npm in Dependabot; frontend SAST; `javascript-typescript` in CodeQL | `web/` exists |
+| Dockerfile lint, image scan, SBOM; docker in Dependabot | a Dockerfile exists |
+| Image publishing, release build, tag-triggered `test` | the first release |
+| Fuzzing workflow | the first fuzz target exists |
