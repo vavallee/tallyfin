@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/domain/upstream"
 	"github.com/vavallee/tallyfin/internal/redact"
 )
 
@@ -60,9 +61,10 @@ type Config struct {
 
 // Response is a completed response with its whole body.
 type Response struct {
-	Status int
-	Header http.Header
-	Body   []byte
+	Status  int
+	Header  http.Header
+	Body    []byte
+	Outcome upstream.Outcome // set by Manager
 }
 
 type connectFunc func(ctx context.Context, network, address string) (net.Conn, error)
