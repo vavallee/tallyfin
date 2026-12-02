@@ -19,7 +19,7 @@ import (
 // Canary secrets: distinct, valid values whose text must never appear in a
 // dump, a formatted Config, JSON or a log line.
 var (
-	canaryDatabaseURL = "postgres://tallyfin:canary-db-password@db.invalid/tallyfin"
+	canaryDatabaseURL = "postgres://tallyfin:canary-db-password@db.invalid/tallyfin" //nolint:gosec // G101: a test canary, not a credential
 	canaryKey1        = key(0x11)
 	canaryKey2        = key(0x22)
 	canarySessionKey  = key(0x33)
@@ -133,9 +133,9 @@ func TestLoad_SecretFromFile(t *testing.T) {
 	for _, name := range []string{"TALLYFIN_DATABASE_URL", "TALLYFIN_KEYRING", "TALLYFIN_SESSION_KEY"} {
 		t.Run(name, func(t *testing.T) {
 			env := validEnv(t)
+			want := mustLoad(t, env)
 			// The trailing newline is what `echo` and most editors write.
 			env[name+"_FILE"] = writeFile(t, env[name]+"\n")
-			want := mustLoad(t, env)
 			delete(env, name)
 
 			got := mustLoad(t, env)
@@ -285,7 +285,7 @@ func TestLoad_UnwritableDirectoryFailsClosed(t *testing.T) {
 	}
 	env := validEnv(t)
 	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o500); err != nil {
+	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // G302: a read-only directory is the case under test
 		t.Fatal(err)
 	}
 	env["TALLYFIN_EXPORT_DIR"] = dir
@@ -355,6 +355,14 @@ func TestDump_ShowsPlainValuesAndSecretState(t *testing.T) {
 	}
 }
 
+func TestDump_UnsetSecretShowsNotSet(t *testing.T) {
+	for _, s := range (config.Config{}).Dump() {
+		if s.Name == "TALLYFIN_KEYRING" && s.Value != "not set" {
+			t.Errorf("TALLYFIN_KEYRING row of a zero Config = %q, want not set", s.Value)
+		}
+	}
+}
+
 func TestConfig_SecretsNeverFormatted(t *testing.T) {
 	cfg := mustLoad(t, validEnv(t))
 	var logged bytes.Buffer
@@ -367,7 +375,7 @@ func TestConfig_SecretsNeverFormatted(t *testing.T) {
 	assertNoCanary(t, "%v", fmt.Sprintf("%v", cfg))
 	assertNoCanary(t, "%+v", fmt.Sprintf("%+v", cfg))
 	assertNoCanary(t, "%#v", fmt.Sprintf("%#v", cfg))
-	assertNoCanary(t, "%s of the active key", fmt.Sprintf("%s", cfg.Keyring.Active().Material))
+	assertNoCanary(t, "%s and %q of the active key", fmt.Sprintf("%s %q", cfg.Keyring.Active().Material, cfg.Keyring.Active().Material))
 	assertNoCanary(t, "JSON", string(asJSON))
 	assertNoCanary(t, "slog", logged.String())
 }
