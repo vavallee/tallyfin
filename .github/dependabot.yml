@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+      time: "06:00"
+    commit-message:
+      prefix: "chore(ci)"
+      include: scope
+    # init, autobuild, analyze and upload-sarif must run the same release:
+    # bumped one at a time, CodeQL refuses a config written by a newer init.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
+
+  # Add when the files exist:
+  #   - npm, directory "/web", grouped like gomod.
+  #   - docker, directory "/", ignoring minor and major bumps of `golang`: the
+  #     builder image follows go.mod's toolchain (`make go-version-check`).
