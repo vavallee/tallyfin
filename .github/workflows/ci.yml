@@ -62,6 +62,10 @@ jobs:
         with:
           version: v2.11.4
           args: --timeout=5m
+      # A rule that silently stops matching is worse than no rule: this runs
+      # the rules against fixtures that must trip them (scripts/ci/testdata/lint).
+      - name: Lint rules still fire
+        run: make lint-rules
 
   # -- Pull requests -----------------------------------------------------------
   # Go tests with coverage. The race detector is a separate job so neither
