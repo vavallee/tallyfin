@@ -53,7 +53,7 @@ func seedCredential(t *testing.T, databaseURL string) {
 	}
 }
 
-func rekey(t *testing.T, databaseURL, keyring string) (string, error) {
+func runRekey(t *testing.T, databaseURL, keyring string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
 	err := run(context.Background(), []string{"rekey"}, env(map[string]string{
@@ -70,7 +70,7 @@ func TestRekeyCommand(t *testing.T) {
 	}
 	seedCredential(t, databaseURL)
 
-	out, err := rekey(t, databaseURL, keyringValue("k2", "k1"))
+	out, err := runRekey(t, databaseURL, keyringValue("k2", "k1"))
 
 	if err != nil || out != "re-encrypted 1 of 1 credentials under key k2\n" {
 		t.Errorf("rekey = %q, %v", out, err)
@@ -78,7 +78,7 @@ func TestRekeyCommand(t *testing.T) {
 }
 
 func TestRekeyNeedsAKeyring(t *testing.T) {
-	_, err := rekey(t, "postgres://u@127.0.0.1:1/db", "")
+	_, err := runRekey(t, "postgres://u@127.0.0.1:1/db", "")
 
 	if err == nil || !strings.Contains(err.Error(), "TALLYFIN_KEYRING is required") {
 		t.Errorf("err = %v", err)
@@ -101,12 +101,12 @@ func TestCanary_CredentialNeverInLogsOrResponses(t *testing.T) {
 
 	record(command(t, databaseURL, "migrate"))
 	seedCredential(t, databaseURL)
-	record(rekey(t, databaseURL, keyringValue("k2", "k1")))
-	record(rekey(t, databaseURL, keyringValue("k3"))) // cannot decrypt
+	record(runRekey(t, databaseURL, keyringValue("k2", "k1")))
+	record(runRekey(t, databaseURL, keyringValue("k3"))) // cannot decrypt
 	record(command(t, databaseURL, "db-check"))
 	record(command(t, "postgres://u:"+canarySecret+"@127.0.0.1:1/db", "migrate"))
-	record(rekey(t, databaseURL, "k1:"+canarySecret)) // malformed key
-	record(command(t, databaseURL, canarySecret))     // unknown command
+	record(runRekey(t, databaseURL, "k1:"+canarySecret)) // malformed key
+	record(command(t, databaseURL, canarySecret))        // unknown command
 
 	var stored string
 	pool, err := pgxpool.New(context.Background(), databaseURL)

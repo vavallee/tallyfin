@@ -4,11 +4,13 @@ PostgreSQL 16 or later. Tallyfin needs no extensions.
 
 ## Commands
 
-Both need only `TALLYFIN_DATABASE_URL` (or `TALLYFIN_DATABASE_URL_FILE`).
+`migrate` and `db-check` need only `TALLYFIN_DATABASE_URL` (or
+`TALLYFIN_DATABASE_URL_FILE`); `rekey` also needs the keyring.
 
 | Command | What it does |
 |---|---|
 | `tallyfin migrate` | Applies pending migrations, each in one transaction with its row in `schema_migrations`, then applies the role grants. |
+| `tallyfin rekey` | Re-encrypts stored secrets under the first keyring key ([rotation](CONFIGURATION.md)). |
 | `tallyfin db-check` | Compares the database with the binary and changes nothing. Exits non-zero unless they match. |
 
 `migrate` changes nothing, and says why, when the database has a migration the

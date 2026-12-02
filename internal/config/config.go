@@ -34,6 +34,7 @@ type Config struct {
 
 const (
 	databaseURLName = "TALLYFIN_DATABASE_URL"
+	keyringName     = "TALLYFIN_KEYRING"
 
 	defaultHTTPAddr  = ":8080"
 	defaultPublicURL = "http://localhost:8080"
@@ -54,7 +55,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		HTTPAddr:    l.plain("TALLYFIN_HTTP_ADDR", defaultHTTPAddr),
 		PublicURL:   l.publicURL("TALLYFIN_PUBLIC_URL"),
 		DatabaseURL: Secret{l.secret(databaseURLName)},
-		Keyring:     l.keyring("TALLYFIN_KEYRING"),
+		Keyring:     l.keyring(keyringName),
 		SessionKey:  l.sessionKey("TALLYFIN_SESSION_KEY"),
 		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
 		ExportDir:   l.writableDir("TALLYFIN_EXPORT_DIR", defaultExportDir),
@@ -126,4 +127,8 @@ func DatabaseURL(lookup LookupFunc) (Secret, error) {
 }
 
 // LoadKeyring reads only the keyring.
-func LoadKeyring(LookupFunc) (Keyring, error) { return Keyring{}, nil }
+func LoadKeyring(lookup LookupFunc) (Keyring, error) {
+	l := &loader{lookup: lookup}
+	ring := l.keyring(keyringName)
+	return ring, errors.Join(l.errs...)
+}

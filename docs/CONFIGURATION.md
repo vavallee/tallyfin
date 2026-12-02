@@ -29,8 +29,18 @@ Generate a key with `openssl rand -base64 32`. A keyring with one key:
 TALLYFIN_KEYRING="k1:$(openssl rand -base64 32)"
 ```
 
-To rotate, put a new key first and keep the old one after it
-(`k2:<new>,k1:<old>`) until every stored value has been re-encrypted.
+To rotate encryption keys:
+
+1. Put a new key first and keep the old one after it (`k2:<new>,k1:<old>`).
+2. Stop the service and run `tallyfin rekey`. It re-encrypts every stored
+   secret under the first key in one transaction, or changes nothing.
+3. Remove the old key.
+
+`rekey` needs only `TALLYFIN_DATABASE_URL` and `TALLYFIN_KEYRING` (or their
+`_FILE` forms).
+
+`TALLYFIN_SESSION_KEY` is a single key. Separate keys for sessions, CSRF, API
+tokens and setup are derived from it. Changing it invalidates all of them.
 
 ## Help & Info
 
