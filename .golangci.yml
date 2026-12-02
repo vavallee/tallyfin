@@ -22,6 +22,9 @@ linters:
     - nolintlint
     # The outbound-request rule in CLAUDE.md; see settings.forbidigo.
     - forbidigo
+    # Dependency direction (CLAUDE.md, docs/ARCHITECTURE.md 1.1); see
+    # settings.depguard.
+    - depguard
   settings:
     forbidigo:
       # Resolve identifiers by type, so an aliased import cannot hide a call.
@@ -30,6 +33,44 @@ linters:
         - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Post|Head|PostForm)$
           pkg: ^net/http$
           msg: outbound requests go through the API manager, which owns the only http.Client
+        - pattern: ^http\.(Client|Transport)$
+          pkg: ^net/http$
+          msg: only internal/outbound builds an http.Client or http.Transport (ARCHITECTURE.md 2)
+        - pattern: ^net\.(Dialer|Dial|DialTimeout)$
+          pkg: ^net$
+          msg: only internal/outbound dials connections (ARCHITECTURE.md 2)
+        - pattern: ^tls\.(Dial|DialWithDialer)$
+          pkg: ^crypto/tls$
+          msg: only internal/outbound dials connections (ARCHITECTURE.md 2)
+    depguard:
+      rules:
+        # Domain packages are pure: standard library and other domain
+        # packages only. Network, SQL and every adapter are named explicitly
+        # so the finding says what was imported.
+        domain:
+          list-mode: strict
+          files:
+            - "**/internal/domain/**"
+          allow:
+            - $gostd
+            - github.com/vavallee/tallyfin/internal/domain
+          deny:
+            - pkg: net/http
+              desc: domain code does no I/O; an adapter calls it
+            - pkg: database/sql
+              desc: domain code does no I/O; internal/store calls it
+            - pkg: github.com/jackc/pgx
+              desc: domain code does no I/O; internal/store calls it
+        # Starting processes is code execution next to a Jellyfin
+        # administrator credential (docs/THREAT_MODEL.md). Tests may.
+        no-exec:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+          deny:
+            - pkg: os/exec
+              desc: tallyfin starts no processes (THREAT_MODEL.md, SCOPE.md P4)
     staticcheck:
       checks: ["all"]
     revive:
@@ -50,8 +91,11 @@ linters:
       - web/node_modules
       - web/dist
     rules:
-      # When the API manager package exists, exempt it (and only it) from
-      # forbidigo here, with a `path:` rule naming that package.
+      # The API manager is the one package that builds clients, transports
+      # and dialers.
+      - path: ^internal/outbound/
+        linters:
+          - forbidigo
       # A table of cases is long and repetitive on purpose.
       - path: _test\.go
         linters:
