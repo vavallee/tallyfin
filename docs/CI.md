@@ -105,4 +105,4 @@ the secret, a failed upload fails the job.
 | `validate (frontend)` job and the `frontend` Codecov upload; npm in Dependabot; frontend SAST; `javascript-typescript` in CodeQL | `web/` exists |
 | Dockerfile lint, image scan, SBOM; docker in Dependabot | a Dockerfile exists |
 | Image publishing, release build, tag-triggered `test` | the first release |
-| Fuzzing workflow | the first fuzz target exists |
+| Fuzzing workflow | roadmap M0.20; `FuzzValidateURL` exists and runs only its seed inputs until then |

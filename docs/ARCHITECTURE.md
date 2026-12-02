@@ -71,7 +71,7 @@ Dependencies point inward (CLAUDE.md): domain packages import neither
 
 | Layer | Packages (proposed) | Imports |
 |---|---|---|
-| Domain | `internal/domain/play` (L1–L19 as pure functions over snapshots), `internal/domain/notify` (conditions, templates), `internal/domain/stats` (bucket arithmetic) | standard library only |
+| Domain | `internal/domain/play` (L1–L19 as pure functions over snapshots), `internal/domain/notify` (conditions, templates), `internal/domain/stats` (bucket arithmetic), `internal/domain/netpolicy` (address policy and URL validator, 2.2) | standard library only |
 | Ports | interfaces declared next to their domain consumer | domain |
 | Adapters | `internal/store` (pgx, SQL), `internal/jellyfin` (typed Jellyfin client), `internal/outbound` (API manager, outbound), `internal/inbound` (auth, route table, limits), `internal/notify/agents`, `internal/jobs`, `internal/web` | domain, ports |
 | Composition | `cmd/tallyfin` | everything; wiring only |
