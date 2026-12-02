@@ -1,0 +1,44 @@
+# Database
+
+PostgreSQL 16 or later. Tallyfin needs no extensions.
+
+## Commands
+
+Both need only `TALLYFIN_DATABASE_URL` (or `TALLYFIN_DATABASE_URL_FILE`).
+
+| Command | What it does |
+|---|---|
+| `tallyfin migrate` | Applies pending migrations, each in one transaction with its row in `schema_migrations`, then applies the role grants. |
+| `tallyfin db-check` | Compares the database with the binary and changes nothing. Exits non-zero unless they match. |
+
+`migrate` changes nothing, and says why, when the database has a migration the
+binary does not (an older binary), an applied file differs, or a new file is
+numbered below an applied one. Only one `migrate` runs on a database at a time;
+others wait.
+
+## One role (default)
+
+Point `TALLYFIN_DATABASE_URL` at a role that owns the schema. The audit log is
+then **not** protected from the application by the database.
+
+## Three roles (optional)
+
+1. As a superuser, in the Tallyfin database, run
+   [`internal/store/sql/roles.sql`](../internal/store/sql/roles.sql), then set a
+   password on each role.
+2. Run `tallyfin migrate` as `tallyfin_owner`.
+3. Run the service as `tallyfin_app`.
+
+| Role | May |
+|---|---|
+| `tallyfin_owner` | change the schema |
+| `tallyfin_app` | read and write data; not change the schema or the migration ledger; only add to and read `audit_event` |
+| `tallyfin_ro` | read data, except `credential`, `identity`, `session`, `api_token` and `newsletter` |
+
+`roles.sql` assumes the `public` schema.
+
+## Statement timeout
+
+Tallyfin's connections cancel a statement after 30 seconds. `roles.sql` sets the
+same limit on `tallyfin_app` and `tallyfin_ro` for any other client using them.
+`migrate` has no limit.

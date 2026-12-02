@@ -75,6 +75,22 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    # A throwaway database for internal/testdb; CI=true makes a missing URL fail.
+    services:
+      postgres:
+        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        env:
+          POSTGRES_PASSWORD: tallyfin-ci
+          POSTGRES_DB: tallyfin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tallyfin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TALLYFIN_TEST_DATABASE_URL: postgres://postgres:tallyfin-ci@127.0.0.1:5432/tallyfin_test?sslmode=disable
     steps:
       - name: Harden the runner (block non-allowlisted egress)
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
@@ -132,6 +148,22 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
+    # A throwaway database for internal/testdb; CI=true makes a missing URL fail.
+    services:
+      postgres:
+        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        env:
+          POSTGRES_PASSWORD: tallyfin-ci
+          POSTGRES_DB: tallyfin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tallyfin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TALLYFIN_TEST_DATABASE_URL: postgres://postgres:tallyfin-ci@127.0.0.1:5432/tallyfin_test?sslmode=disable
     steps:
       - name: Harden the runner (block non-allowlisted egress)
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
@@ -165,6 +197,61 @@ jobs:
             go.sum
       - run: make test-race
 
+  # The oldest supported PostgreSQL (docs/ARCHITECTURE.md 6.4); the other jobs
+  # use the newest.
+  postgres-oldest:
+    name: validate (PostgreSQL 16)
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    # A throwaway database for internal/testdb; CI=true makes a missing URL fail.
+    services:
+      postgres:
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        env:
+          POSTGRES_PASSWORD: tallyfin-ci
+          POSTGRES_DB: tallyfin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tallyfin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TALLYFIN_TEST_DATABASE_URL: postgres://postgres:tallyfin-ci@127.0.0.1:5432/tallyfin_test?sslmode=disable
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            go.dev:443
+            golang.org:443
+            dl.google.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          # go.sum does not exist until the first dependency is added.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - run: make test
+
   # When web/ exists, add `validate-frontend` (name: "validate (frontend)")
   # here: setup-node, npm ci, build, tests with lcov coverage, then the same
   # Codecov step with `files: web/coverage/lcov.info` and `flags: frontend`.
@@ -178,6 +265,22 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    # A throwaway database for internal/testdb; CI=true makes a missing URL fail.
+    services:
+      postgres:
+        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        env:
+          POSTGRES_PASSWORD: tallyfin-ci
+          POSTGRES_DB: tallyfin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tallyfin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TALLYFIN_TEST_DATABASE_URL: postgres://postgres:tallyfin-ci@127.0.0.1:5432/tallyfin_test?sslmode=disable
     steps:
       - name: Harden the runner (block non-allowlisted egress)
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
@@ -234,6 +337,22 @@ jobs:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    # A throwaway database for internal/testdb; CI=true makes a missing URL fail.
+    services:
+      postgres:
+        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+        env:
+          POSTGRES_PASSWORD: tallyfin-ci
+          POSTGRES_DB: tallyfin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tallyfin_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TALLYFIN_TEST_DATABASE_URL: postgres://postgres:tallyfin-ci@127.0.0.1:5432/tallyfin_test?sslmode=disable
     steps:
       - name: Harden the runner (block non-allowlisted egress)
         uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3

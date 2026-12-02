@@ -46,7 +46,9 @@ func TestTestDB_RoleIsTheOneAskedFor(t *testing.T) {
 }
 
 func TestTestDB_EachSchemaIsSeparate(t *testing.T) {
-	if testdb.NewSchema(t).Name == testdb.NewSchema(t).Name {
+	first, second := testdb.NewSchema(t), testdb.NewSchema(t)
+
+	if first.Name == second.Name {
 		t.Error("two calls share a schema")
 	}
 }

@@ -15,10 +15,11 @@ import (
 	"github.com/vavallee/tallyfin/internal/testdb"
 )
 
+// files builds a migration set from name, body pairs.
 func files(pairs ...string) fstest.MapFS {
 	fsys := fstest.MapFS{}
-	for i := 0; i < len(pairs); i += 2 {
-		fsys[pairs[i]] = &fstest.MapFile{Data: []byte(pairs[i+1])}
+	for pair := range slices.Chunk(pairs, 2) {
+		fsys[pair[0]] = &fstest.MapFile{Data: []byte(pair[1])}
 	}
 	return fsys
 }

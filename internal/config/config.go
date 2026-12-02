@@ -33,6 +33,8 @@ type Config struct {
 }
 
 const (
+	databaseURLName = "TALLYFIN_DATABASE_URL"
+
 	defaultHTTPAddr  = ":8080"
 	defaultPublicURL = "http://localhost:8080"
 	defaultCacheDir  = "/var/lib/tallyfin/cache"
@@ -51,7 +53,7 @@ func Load(lookup LookupFunc) (Config, error) {
 	cfg := Config{
 		HTTPAddr:    l.plain("TALLYFIN_HTTP_ADDR", defaultHTTPAddr),
 		PublicURL:   l.publicURL("TALLYFIN_PUBLIC_URL"),
-		DatabaseURL: Secret{l.secret("TALLYFIN_DATABASE_URL")},
+		DatabaseURL: Secret{l.secret(databaseURLName)},
 		Keyring:     l.keyring("TALLYFIN_KEYRING"),
 		SessionKey:  l.sessionKey("TALLYFIN_SESSION_KEY"),
 		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
@@ -117,4 +119,8 @@ func (l *loader) fail(format string, args ...any) {
 
 // DatabaseURL reads only the database URL, for the subcommands that need
 // nothing else.
-func DatabaseURL(LookupFunc) (Secret, error) { return Secret{}, nil }
+func DatabaseURL(lookup LookupFunc) (Secret, error) {
+	l := &loader{lookup: lookup}
+	url := Secret{l.secret(databaseURLName)}
+	return url, errors.Join(l.errs...)
+}
