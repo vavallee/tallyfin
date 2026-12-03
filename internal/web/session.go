@@ -3,6 +3,9 @@ package web
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -33,8 +36,41 @@ func (d Deps) sessionToken(r *http.Request) string {
 	return cookie.Value
 }
 
-// Authenticate reads the session cookie. It is inbound.Config.Authenticate.
+// tokenText matches the start of an API token, up to its secret.
+var tokenText = regexp.MustCompile(auth.TokenPrefix + `[A-Za-z0-9]{16}_`)
+
+// tokenInQuery reports whether the URL carries an API token. A credential in a
+// URL reaches access logs and browser histories (C11).
+func tokenInQuery(u *url.URL) bool {
+	query, err := url.QueryUnescape(u.RawQuery)
+	if err != nil {
+		query = u.RawQuery
+	}
+	return tokenText.MatchString(query)
+}
+
+// bearerToken returns the API token of the Authorization header. Other
+// schemes and other issuers' bearer tokens, such as a reverse proxy's own
+// sign-in, are not ours to judge.
+func bearerToken(r *http.Request) (string, bool) {
+	scheme, value, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	value = strings.TrimSpace(value)
+	return value, strings.EqualFold(scheme, "Bearer") && strings.HasPrefix(value, auth.TokenPrefix)
+}
+
+// Authenticate reads the API token or the session cookie. It is
+// inbound.Config.Authenticate.
 func (d Deps) Authenticate(r *http.Request) (authz.Principal, error) {
+	if tokenInQuery(r.URL) {
+		return authz.Principal{}, inbound.ErrBadCredential
+	}
+	if text, sent := bearerToken(r); sent {
+		principal, err := d.Auth.AuthenticateToken(r.Context(), text, inbound.ClientFrom(r.Context()).Addr)
+		if errors.Is(err, auth.ErrNoToken) {
+			return authz.Principal{}, inbound.ErrBadCredential
+		}
+		return principal, err
+	}
 	token := d.sessionToken(r)
 	if token == "" {
 		return authz.Principal{}, nil

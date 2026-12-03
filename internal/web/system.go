@@ -76,6 +76,9 @@ func Routes(deps Deps) []inbound.Route {
 			Roles: everyone, Data: authz.NoData, Self: true, Audit: audit,
 		}
 	}
+	createToken := ownAccount("/api/v1/tokens", "token.created", deps.createToken)
+	revokeToken := ownAccount("/api/v1/tokens/{id}", "token.revoked", deps.revokeToken)
+	revokeToken.Method = http.MethodDelete
 	password := ownAccount("/api/v1/auth/password", "auth.password_changed", deps.changePassword)
 	password.Limit = inbound.Limit{Requests: passwordChanges, Per: time.Hour}
 	table = []inbound.Route{
@@ -86,6 +89,10 @@ func Routes(deps Deps) []inbound.Route {
 		{Method: http.MethodPost, Path: "/api/v1/auth/sign-in", Audit: "auth.sign_in", Handle: deps.signIn},
 		ownAccount("/api/v1/auth/sign-out", "auth.sign_out", deps.signOut),
 		password,
+		// No scope: a token cannot see or make tokens.
+		{Method: http.MethodGet, Path: "/api/v1/tokens", Handle: deps.listTokens, Roles: everyone, Data: authz.NoData},
+		createToken,
+		revokeToken,
 		signedIn("/api/v1/system/info", deps.info),
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),

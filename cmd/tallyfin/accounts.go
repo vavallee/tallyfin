@@ -15,8 +15,11 @@ import (
 	"github.com/vavallee/tallyfin/internal/store"
 )
 
-func newAuth(pool *pgxpool.Pool, keys *mac.Ring) *auth.Service {
-	return auth.New(auth.Config{Store: store.NewAccounts(pool), Keys: keys, Hasher: auth.NewHasher(auth.DefaultParams)})
+func newAuth(pool *pgxpool.Pool, keys *mac.Ring, tokens bool) *auth.Service {
+	return auth.New(auth.Config{
+		Store: store.NewAccounts(pool), Keys: keys, Hasher: auth.NewHasher(auth.DefaultParams),
+		TokensDisabled: !tokens,
+	})
 }
 
 // resetPassword is the way back in for a locked-out account. The password
@@ -27,7 +30,7 @@ func resetPassword(username string, in io.Reader) (databaseCommand, error) {
 		return nil, err
 	}
 	return func(ctx context.Context, _ *store.Migrator, pool *pgxpool.Pool, out io.Writer) error {
-		ended, err := newAuth(pool, nil).ResetPassword(ctx, username, password) // needs no keys
+		ended, err := newAuth(pool, nil, false).ResetPassword(ctx, username, password) // needs no keys
 		if err != nil {
 			return err
 		}

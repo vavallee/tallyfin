@@ -19,22 +19,27 @@ var refusals = map[error]inbound.Problem{
 	auth.ErrOwnerExists: {Status: http.StatusConflict, Code: "already_set_up", Detail: "The owner account already exists."},
 	auth.ErrCredentials: {Status: http.StatusUnauthorized, Code: "invalid_credentials", Detail: "The username or password is not right."},
 	auth.ErrBusy:        {Status: http.StatusServiceUnavailable, Code: "busy", Detail: "Too many sign-ins at once. Try again."},
+	// A session that ended between the sign-in check and the work.
+	auth.ErrNoSession:      {Status: http.StatusUnauthorized, Code: "invalid_credential", Detail: "The credential is not valid."},
+	auth.ErrTokensDisabled: {Status: http.StatusForbidden, Code: "tokens_disabled", Detail: "API tokens are disabled on this server."},
+	auth.ErrTokenNameTaken: {Status: http.StatusConflict, Code: "token_name_taken", Detail: "A token of this account already has that name."},
+}
+
+func invalidField(field string, cause error) error {
+	return &inbound.Problem{
+		Status: http.StatusBadRequest, Code: "validation_failed", Detail: "A field is not valid.",
+		Errors: []inbound.FieldError{{Field: field, Code: "invalid", Message: cause.Error()}},
+	}
 }
 
 // problem turns an error of auth.Service into the answer for it. passwordField
 // names the request field that held a new password.
 func problem(err error, passwordField string) error {
-	invalid := func(field string, cause error) error {
-		return &inbound.Problem{
-			Status: http.StatusBadRequest, Code: "validation_failed", Detail: "A field is not valid.",
-			Errors: []inbound.FieldError{{Field: field, Code: "invalid", Message: cause.Error()}},
-		}
-	}
 	switch {
 	case errors.Is(err, auth.ErrUsername):
-		return invalid("username", auth.ErrUsername)
+		return invalidField("username", auth.ErrUsername)
 	case errors.Is(err, auth.ErrPasswordLength):
-		return invalid(passwordField, auth.ErrPasswordLength)
+		return invalidField(passwordField, auth.ErrPasswordLength)
 	}
 	for known, answer := range refusals {
 		if errors.Is(err, known) {
