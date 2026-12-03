@@ -3,43 +3,46 @@ package web_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/vavallee/tallyfin/internal/testdb"
 	"github.com/vavallee/tallyfin/internal/web"
 )
 
-// C13: no GET changes anything. Every GET route runs as an admin against a
-// database holding rows a careless handler might touch.
+// C13: no GET changes anything but when the session it used was last seen.
 func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
-	schema := testdb.NewSchema(t)
-	schema.Migrate(t)
-	owner, app := schema.Pool(t, testdb.RoleOwner), schema.Pool(t, testdb.RoleApp)
-	for _, statement := range []string{
-		`insert into account (role, is_owner, display_name) values ('admin', true, 'a')`,
-		`insert into session (token_hmac, key_id, account_id, idle_expires_at, expires_at)
-		 select '\x01', 'k', id, now() + interval '1 hour', now() + interval '1 day' from account`,
-		`insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes)
-		 select 'p', '\x02', 'k', id, 'n', '{history:read}' from account`,
-	} {
-		if _, err := owner.Exec(t.Context(), statement); err != nil {
-			t.Fatalf("seed: %v", err)
-		}
-	}
 	d := deps()
-	d.Ready = map[string]web.Check{"database": app.Ping, "cache": web.WritableDir(t.TempDir())}
-	_, call := serveAs(t, d)
-	before := testdb.Snapshot(t, owner)
+	d.Ready = map[string]web.Check{"cache": web.WritableDir(t.TempDir())}
+	w := newWorld(t, d)
+	if _, err := w.owner.Exec(t.Context(), `insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes)
+		select 'p', '\\x02', 'k', id, 'n', '{history:read}' from account where is_owner`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	cookies := w.signedIn("admin")
+	var seen time.Time
+	age := `update session set last_seen_at = $1`
+	if err := w.owner.QueryRow(t.Context(), `select last_seen_at - interval '1 hour' from session`).Scan(&seen); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.owner.Exec(t.Context(), age, seen); err != nil {
+		t.Fatal(err)
+	}
+	before := testdb.Snapshot(t, w.owner)
 
 	for _, route := range web.Routes(d) {
 		if route.Method != http.MethodGet {
 			continue
 		}
-		if w := call("admin", route.Method, route.Path); w.Code != http.StatusOK {
-			t.Errorf("GET %s = %d %s; a route that does not run proves nothing", route.Path, w.Code, w.Body)
+		if got := w.request(request{method: route.Method, path: route.Path, cookies: cookies}); got.Code != http.StatusOK {
+			t.Errorf("GET %s = %d %s; a route that does not run proves nothing", route.Path, got.Code, got.Body)
 		}
 	}
 
-	if after := testdb.Snapshot(t, owner); before == "" || after != before {
-		t.Errorf("a GET changed the database\nbefore:\n%s\nafter:\n%s", before, after)
+	touched := testdb.Snapshot(t, w.owner)
+	if _, err := w.owner.Exec(t.Context(), age, seen); err != nil {
+		t.Fatal(err)
+	}
+	if after := testdb.Snapshot(t, w.owner); after != before || touched == before {
+		t.Errorf("a GET changed more than last_seen_at, or no session was used\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 }

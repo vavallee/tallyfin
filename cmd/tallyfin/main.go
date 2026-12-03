@@ -7,6 +7,9 @@
 //	tallyfin db-check  compare the database with this binary, changing nothing
 //	tallyfin rekey     re-encrypt stored secrets under the first keyring key;
 //	                   run it with the service stopped
+//	tallyfin reset-password NAME
+//	                   set an account's password from standard input, enable
+//	                   the account and end its sessions
 package main
 
 import (
@@ -28,11 +31,11 @@ import (
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
-var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-check | rekey]")
+var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-check | rekey | reset-password NAME]")
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.LookupEnv, os.Stdout)
+	err := run(ctx, os.Args[1:], os.LookupEnv, streams{os.Stdin, os.Stdout, os.Stderr})
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tallyfin:", describe(err))
@@ -40,19 +43,29 @@ func main() {
 	}
 }
 
+// streams are where a command reads and writes. console is for what a person
+// at the terminal must see and no log may keep.
+type streams struct {
+	in           io.Reader
+	out, console io.Writer
+}
+
 type databaseCommand func(context.Context, *store.Migrator, *pgxpool.Pool, io.Writer) error
 
-func run(ctx context.Context, args []string, env config.LookupFunc, out io.Writer) error {
+func run(ctx context.Context, args []string, env config.LookupFunc, std streams) error {
 	if len(args) == 0 {
-		_, err := fmt.Fprintln(out, version.Current())
+		_, err := fmt.Fprintln(std.out, version.Current())
 		return err
+	}
+	if args[0] == "reset-password" {
+		return runResetPassword(ctx, args[1:], env, std)
 	}
 	if len(args) > 1 {
 		return errUsage
 	}
 	switch args[0] {
 	case "serve":
-		return serve(ctx, env, out)
+		return serve(ctx, env, std)
 	case "healthcheck":
 		return healthcheck(ctx, env)
 	}
@@ -60,7 +73,18 @@ func run(ctx context.Context, args []string, env config.LookupFunc, out io.Write
 	if err != nil {
 		return err
 	}
-	return withDatabase(ctx, env, out, command)
+	return withDatabase(ctx, env, std.out, command)
+}
+
+func runResetPassword(ctx context.Context, args []string, env config.LookupFunc, std streams) error {
+	if len(args) != 1 {
+		return errUsage
+	}
+	command, err := resetPassword(args[0], std.in)
+	if err != nil {
+		return err
+	}
+	return withDatabase(ctx, env, std.out, command)
 }
 
 // commandFor reads what a command needs besides the database, so a mistake in

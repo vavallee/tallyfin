@@ -44,13 +44,16 @@ type Route struct {
 	Scope        authz.Scope  // what a token needs; empty refuses every token
 	Data         authz.Data   // whose rows it touches; required unless public
 	BodyCap      int64        // DefaultBodyCap when zero
+	Self         bool         // changes only the caller's own account, so a viewer may
+	DuringSetup  bool         // answers before the owner account exists
+	Limit        Limit        // calls an account may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
 }
 
 // Access is the part of the declaration that says who may call the route.
 func (r Route) Access() authz.Route {
-	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data}
+	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self}
 }
 
 // AuditEvent is a call to a route that declares an audit action.
@@ -64,6 +67,13 @@ type AuditEvent struct {
 // Config is what a Router is built from.
 type Config struct {
 	Routes []Route
+	// SetupComplete reports whether the owner account exists. Until it does,
+	// only routes marked DuringSetup answer. Nil means no setup gate.
+	SetupComplete func(context.Context) (bool, error)
+	// VerifyCSRF reports whether a request made with a session cookie shows it
+	// came from this application. Nil refuses every such unsafe request.
+	VerifyCSRF   func(*http.Request) bool
+	PublicOrigin string // the scheme://host[:port] browsers reach this server on
 	// Authenticate returns who sent a request: the zero Principal when it
 	// carries no credential, ErrBadCredential when the one it carries is not
 	// valid. Nil means every request is anonymous.
@@ -119,8 +129,11 @@ func New(cfg Config) (*Router, error) {
 	rt.mux.NotFound(rt.refuse(http.StatusNotFound, "not_found"))
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
 	rt.routeStages = []routeStage{
+		{"setup", rt.setup},
 		{"authenticate", rt.authenticate},
 		{"authorize", rt.authorize},
+		{"rate_limit", rt.rateLimit},
+		{"csrf", rt.csrf},
 		{"deadline", rt.deadline},
 		{"audit", rt.audit},
 	}
@@ -144,6 +157,9 @@ func (rt *Router) register(route Route) error {
 	if err := authz.Validate(route.Access()); err != nil {
 		return err
 	}
+	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
+		return errors.New("route " + key + ": a limit needs an account to count against")
+	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := route.Handle(w, r); err != nil {
@@ -158,8 +174,7 @@ func (rt *Router) register(route Route) error {
 }
 
 // chain is the middleware order of docs/ARCHITECTURE.md 3.1, outermost first.
-// The stages here run for every request; the route stages follow them. Rate
-// limits and CSRF join between authorize and deadline as they are built.
+// The stages here run for every request; the route stages follow them.
 func (rt *Router) chain() {
 	rt.stages = []stage{
 		{"request_id", rt.requestID},

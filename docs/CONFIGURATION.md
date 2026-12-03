@@ -23,6 +23,7 @@ and trailing whitespace, including the newline `echo` writes, is removed.
 | `TALLYFIN_ALLOWED_HOSTS` | no | none | Comma-separated host names or addresses, without scheme or port, answered to besides the public URL's and `localhost`, `127.0.0.1`, `::1` |
 | `TALLYFIN_TRUSTED_PROXIES` | no | none | Comma-separated addresses or CIDR prefixes of reverse proxies. A prefix of length zero is refused. |
 | `TALLYFIN_MIGRATE_ON_START` | no | `true` | `false` makes `serve` refuse to start while a migration is pending ([three roles](DATABASE.md)) |
+| `TALLYFIN_LOG_SIGNIN_ADDRESS` | no | `true` | Whether the line logged for a failed sign-in carries the client address, for tools such as fail2ban |
 | `TALLYFIN_CACHE_DIR` | no | `/var/lib/tallyfin/cache` | Absolute path; created if missing; must be writable |
 | `TALLYFIN_EXPORT_DIR` | no | `/var/lib/tallyfin/exports` | Absolute path; created if missing; must be writable |
 
@@ -45,16 +46,56 @@ To rotate encryption keys:
 `TALLYFIN_SESSION_KEY` is a single key. Separate keys for sessions, CSRF, API
 tokens and setup are derived from it. Changing it invalidates all of them.
 
+## First run
+
+A new database has no account. While there is none, only `/healthz`, `/readyz`
+and `/api/v1/setup` answer, and each start writes a setup token to standard
+error (not to the log):
+
+```
+setup token: <token>
+```
+
+Create the owner account with it. A restart replaces the token. Container
+runtimes keep standard error with the container's output, so the token can be
+read there until setup is done; it is useless afterwards.
+
+```sh
+curl -sS http://localhost:8080/api/v1/setup -H 'Content-Type: application/json' \
+  -d '{"setupToken":"<token>","username":"admin","password":"<12 to 256 bytes>"}'
+```
+
+Usernames are 3 to 64 characters of `a-z 0-9 . _ -`; capitals and full-width
+forms are folded to those.
+
+## Sign-in
+
+`POST /api/v1/auth/sign-in` sets a session cookie and returns a `csrfToken`,
+which a client sends as `X-CSRF-Token` with every change it makes. A session
+ends after 12 hours without use, and 7 days after it started in any case.
+Changing a password ends every session of the account.
+
+When `TALLYFIN_PUBLIC_URL` is `https`, the cookie is `__Host-tallyfin_session`
+and `Secure`; sign in over that URL, because browsers do not send it over plain
+http. When it is `http`, the cookie is `tallyfin_session` without `Secure`, and
+`serve` logs a warning: anyone who can read the network can take a session.
+
+A locked-out account is reset on the server. The password is read from standard
+input, the account is enabled and its sessions end:
+
+```sh
+printf '%s\n' "$NEW_PASSWORD" | tallyfin reset-password admin
+```
+
 ## Host names
 
-A request whose `Host` is not an allowed name is answered 421
-`host_not_allowed`. This stops DNS rebinding, where a web page points its own
-domain at your server. It includes the server's LAN address: if you browse to
-it by address, add the address to `TALLYFIN_ALLOWED_HOSTS` or set it in
-`TALLYFIN_PUBLIC_URL`. `/healthz` and `/readyz` answer under any name.
-
-Until sign-in is built, those two are also the only routes that answer without a
-credential; the rest of the API returns 401.
+Until the owner account exists, a request whose `Host` is not an allowed name is
+answered 421 `host_not_allowed`. This stops DNS rebinding, where a web page
+points its own domain at your server, from reaching setup. It includes the
+server's LAN address: to set up by address, add the address to
+`TALLYFIN_ALLOWED_HOSTS` or set it in `TALLYFIN_PUBLIC_URL`. `/healthz` and
+`/readyz` answer under any name. Once the owner exists, requests need a session
+or token and any name is answered.
 
 ## Reverse proxies
 
@@ -67,6 +108,7 @@ range can state its own address.
 
 `serve` needs the whole configuration. `healthcheck` reads only
 `TALLYFIN_HTTP_ADDR`, and succeeds when `/readyz` on this host answers 200.
+`reset-password` needs only `TALLYFIN_DATABASE_URL`.
 
 ## Help & Info
 

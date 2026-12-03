@@ -79,9 +79,10 @@ func describes(t *testing.T, key string, route inbound.Route, operation *openapi
 	sort.Strings(roles)
 	sort.Strings(want)
 	scope, _ := operation.Extensions["x-token-scope"].(string)
-	if !slices.Equal(roles, want) || scope != string(route.Scope) || operation.Security != nil {
-		t.Errorf("%s: x-roles %v x-token-scope %q, want %v %q and the global security", key, roles, scope, want, route.Scope)
+	if !slices.Equal(roles, want) || scope != string(route.Scope) {
+		t.Errorf("%s: x-roles %v x-token-scope %q, want %v %q", key, roles, scope, want, route.Scope)
 	}
+	describesSecurity(t, key, route, operation)
 	for _, status := range []string{"401", "403"} {
 		if operation.Responses.Value(status) == nil {
 			t.Errorf("%s does not describe %s", key, status)
@@ -112,6 +113,18 @@ func TestOpenAPI_MatchesRouteTableBothWays(t *testing.T) {
 	}
 }
 
+// describesSecurity: a route no token may call offers the session cookie only.
+func describesSecurity(t *testing.T, key string, route inbound.Route, operation *openapi3.Operation) {
+	t.Helper()
+	sessionOnly := operation.Security != nil && len(*operation.Security) == 1 && (*operation.Security)[0]["sessionCookie"] != nil
+	switch {
+	case route.Scope == "" && !sessionOnly:
+		t.Errorf("%s takes no token: want security sessionCookie only", key)
+	case route.Scope != "" && operation.Security != nil:
+		t.Errorf("%s: want the global security", key)
+	}
+}
+
 // conforms checks a response against what the document promises for it.
 func conforms(t *testing.T, doc *openapi3.T, method, path string, w *httptest.ResponseRecorder) {
 	t.Helper()
@@ -134,8 +147,7 @@ func conforms(t *testing.T, doc *openapi3.T, method, path string, w *httptest.Re
 	}
 }
 
-// Every operation is called, so a new one cannot go unchecked. An operation
-// that needs a request body or a particular row will need its own probe here.
+// Every GET operation is called, so a new one cannot go unchecked.
 func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
 	doc := spec(t)
 	_, call := serveAs(t, deps())
@@ -143,7 +155,9 @@ func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
 	for key := range operations(doc) {
 		method, path, _ := strings.Cut(key, " ")
 		if method != http.MethodGet {
-			t.Errorf("%s has no probe", key)
+			if !probed[key] {
+				t.Errorf("%s has no probe", key)
+			}
 			continue
 		}
 		conforms(t, doc, method, path, call("admin", method, path))
@@ -152,4 +166,37 @@ func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
 			conforms(t, doc, method, path, call("token history:read", method, path))
 		}
 	}
+}
+
+// probed are the other operations, each called by the test below.
+var probed = map[string]bool{
+	"POST /api/v1/setup": true, "POST /api/v1/auth/sign-in": true,
+	"POST /api/v1/auth/sign-out": true, "POST /api/v1/auth/password": true,
+}
+
+func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
+	doc := spec(t)
+	w := emptyWorld(t, deps())
+	token, err := w.deps.Auth.NewSetupToken(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(path, body string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		got := w.request(request{method: http.MethodPost, path: path, body: body, cookies: cookies})
+		conforms(t, doc, http.MethodPost, path, got)
+		return got
+	}
+
+	post(setupPath, setupBody("guess", "owner", password), nil)
+	post(setupPath, setupBody(token, "a b", password), nil)
+	post(setupPath, setupBody(token, "owner", password), nil)
+	post(setupPath, setupBody(token, "owner", password), nil)
+	post("/api/v1/auth/sign-in", credentials("owner", "not the password"), nil)
+	post("/api/v1/auth/sign-in", "{", nil)
+	cookies := post("/api/v1/auth/sign-in", credentials("owner", password), nil).Result().Cookies()
+	post(passwordPath, body(map[string]string{"currentPassword": "x", "newPassword": "y"}), cookies)
+	post(passwordPath, body(map[string]string{"currentPassword": password, "newPassword": "short"}), cookies)
+	fresh := post(passwordPath, body(map[string]string{"currentPassword": password, "newPassword": "a whole new password"}), cookies)
+	post(signOutPath, "", nil)
+	post(signOutPath, "", fresh.Result().Cookies())
 }

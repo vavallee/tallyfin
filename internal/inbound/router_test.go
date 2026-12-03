@@ -43,6 +43,9 @@ func router(t *testing.T, cfg inbound.Config) *inbound.Router {
 			return authz.Principal{AccountID: 1, Role: authz.Admin, Method: authz.Session}, nil
 		}
 	}
+	if cfg.VerifyCSRF == nil { // tests of the CSRF stage refuse by header
+		cfg.VerifyCSRF = func(req *http.Request) bool { return req.Header.Get("X-Test-No-Csrf") == "" }
+	}
 	r, err := inbound.New(cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -108,7 +111,7 @@ func expectProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code 
 func TestMiddleware_OrderIsFixed(t *testing.T) {
 	want := []string{
 		"request_id", "forwarded", "host", "recover", "security_headers",
-		"body_cap", "content_type", "authenticate", "authorize", "deadline", "audit",
+		"body_cap", "content_type", "setup", "authenticate", "authorize", "rate_limit", "csrf", "deadline", "audit",
 	}
 
 	got := router(t, inbound.Config{}).Stages()

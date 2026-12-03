@@ -1,0 +1,189 @@
+package web_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vavallee/tallyfin/internal/auth"
+	"github.com/vavallee/tallyfin/internal/crypto/mac"
+	"github.com/vavallee/tallyfin/internal/domain/authz"
+	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/store"
+	"github.com/vavallee/tallyfin/internal/testdb"
+	"github.com/vavallee/tallyfin/internal/web"
+)
+
+const password = "correct horse battery"
+
+// world is the real router, sign-in service and database.
+type world struct {
+	t      *testing.T
+	owner  *pgxpool.Pool // the database owner, for setting up and looking
+	deps   web.Deps
+	router *inbound.Router
+	ids    map[string]int64 // accounts by role
+}
+
+// emptyWorld has no account yet.
+func emptyWorld(t *testing.T, deps web.Deps) *world {
+	t.Helper()
+	schema := testdb.NewSchema(t)
+	schema.Migrate(t)
+	app := schema.Pool(t, testdb.RoleApp)
+	ring, err := mac.NewRing([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &world{t: t, owner: schema.Pool(t, testdb.RoleOwner), ids: map[string]int64{}}
+	deps.Auth = auth.New(auth.Config{
+		Store: store.NewAccounts(app), Keys: ring,
+		Hasher: auth.NewHasher(auth.Params{MemoryKiB: 8 * 1024, Iterations: 1, Parallelism: 1}),
+	})
+	w.deps = deps
+	w.router, err = inbound.New(inbound.Config{
+		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
+		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: w.authenticate,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return w
+}
+
+// newWorld has an owner, a viewer and a user.
+func newWorld(t *testing.T, deps web.Deps) *world {
+	t.Helper()
+	w := emptyWorld(t, deps)
+	token, err := w.deps.Auth.NewSetupToken(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.ids["admin"], err = w.deps.Auth.CreateOwner(t.Context(), token, "owner", password); err != nil {
+		t.Fatalf("CreateOwner: %v", err)
+	}
+	for _, role := range []string{"viewer", "user"} {
+		var id int64
+		err := w.owner.QueryRow(t.Context(), `insert into account (role, display_name) values ($1, $1) returning id`, role).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.ids[role] = id
+	}
+	return w
+}
+
+// authenticate stands in for stored tokens, which arrive with M0.10, and reads
+// everything else as the service does.
+func (w *world) authenticate(r *http.Request) (authz.Principal, error) {
+	if name := r.Header.Get("X-Test-As"); name != "" {
+		c := callers()[name]
+		if c.rejected {
+			return authz.Principal{}, inbound.ErrBadCredential
+		}
+		return c.principal, nil
+	}
+	return w.deps.Authenticate(r)
+}
+
+// signedIn starts a session for the account with this role.
+func (w *world) signedIn(role string) []*http.Cookie {
+	w.t.Helper()
+	signed, err := w.deps.Auth.StartSession(w.t.Context(), w.ids[role], netip.Addr{})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	name := "tallyfin_session"
+	if w.deps.SecureCookie {
+		name = "__Host-tallyfin_session"
+	}
+	return []*http.Cookie{{Name: name, Value: signed.Token}}
+}
+
+type request struct {
+	method, path, body string
+	cookies            []*http.Cookie
+	header             map[string]string
+	noCSRF             bool
+}
+
+func (w *world) request(c request) *httptest.ResponseRecorder {
+	if c.method == "" {
+		c.method = http.MethodGet
+	}
+	var body io.Reader
+	if c.body != "" {
+		body = strings.NewReader(c.body)
+	}
+	req := httptest.NewRequestWithContext(w.t.Context(), c.method, regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(c.path, "1"), body)
+	req.Host = "stats.example"
+	if c.body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, cookie := range c.cookies {
+		req.AddCookie(cookie)
+		if !c.noCSRF {
+			req.Header.Set(web.CSRFHeader, w.deps.Auth.CSRFToken(cookie.Value))
+		}
+	}
+	for name, value := range c.header {
+		req.Header.Set(name, value)
+	}
+	out := httptest.NewRecorder()
+	w.router.ServeHTTP(out, req)
+	return out
+}
+
+// as calls a route as one of callers().
+func (w *world) as(who, method, path string) *httptest.ResponseRecorder {
+	w.t.Helper()
+	c := request{method: method, path: path}
+	switch who {
+	case "anonymous":
+	case "admin", "viewer", "user":
+		c.cookies = w.signedIn(who) // a fresh one: signing out is a route too
+	default:
+		c.header = map[string]string{"X-Test-As": who}
+	}
+	return w.request(c)
+}
+
+func body(v map[string]string) string {
+	encoded, _ := json.Marshal(v)
+	return string(encoded)
+}
+
+func credentials(username, password string) string {
+	return body(map[string]string{"username": username, "password": password})
+}
+
+func (w *world) signIn(username, password string) *httptest.ResponseRecorder {
+	return w.request(request{method: http.MethodPost, path: "/api/v1/auth/sign-in", body: credentials(username, password)})
+}
+
+// logs collects what is logged, from any goroutine.
+type logs struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logs) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logs) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}

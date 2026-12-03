@@ -130,7 +130,7 @@ func runRekey(t *testing.T, databaseURL, keyring string) (string, error) {
 	err := run(context.Background(), []string{"rekey"}, env(map[string]string{
 		"TALLYFIN_DATABASE_URL": databaseURL,
 		"TALLYFIN_KEYRING":      keyring,
-	}), &out)
+	}), streams{out: &out})
 	return out.String(), err
 }
 
@@ -180,7 +180,7 @@ func TestCanary_CredentialNeverInLogsOrResponses(t *testing.T) {
 	record(command(t, databaseURL, canarySecret))        // unknown command
 	callRefusingUpstream(t, databaseURL, log, record)
 	record("", run(context.Background(), []string{"serve"},
-		env(serveEnv(t, "postgres://u:"+canarySecret+"@127.0.0.1:1/db")), &seen))
+		env(serveEnv(t, "postgres://u:"+canarySecret+"@127.0.0.1:1/db")), streams{out: &seen, console: &seen}))
 	serveAndSendCanary(t, databaseURL, record)
 
 	var stored string

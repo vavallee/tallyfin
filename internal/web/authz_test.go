@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -23,8 +22,8 @@ type caller struct {
 	rejected  bool // a credential that does not authenticate
 }
 
-// callers are every kind of caller. M0.9 and M0.10 add real sessions and
-// tokens behind the same names.
+// callers are every kind of caller. Sessions are real; M0.10 replaces the
+// tokens, which a test authenticator stands in for, with stored ones.
 func callers() map[string]caller {
 	all := map[string]caller{
 		"anonymous":     {},
@@ -45,32 +44,11 @@ func callers() map[string]caller {
 	return all
 }
 
-// serveAs builds the real router; the X-Test-As header chooses the caller.
+// serveAs builds the real router over a fresh database with an owner.
 func serveAs(t *testing.T, deps web.Deps) (*inbound.Router, func(who, method, path string) *httptest.ResponseRecorder) {
 	t.Helper()
-	known := callers()
-	r, err := inbound.New(inbound.Config{
-		Routes: web.Routes(deps), AllowedHosts: []string{"stats.example"}, Logger: deps.Logger,
-		Authenticate: func(req *http.Request) (authz.Principal, error) {
-			c := known[req.Header.Get("X-Test-As")]
-			if c.rejected {
-				return authz.Principal{}, inbound.ErrBadCredential
-			}
-			return c.principal, nil
-		},
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	parameter := regexp.MustCompile(`\{[^}]*\}`)
-	return r, func(who, method, path string) *httptest.ResponseRecorder {
-		req := httptest.NewRequestWithContext(t.Context(), method, parameter.ReplaceAllString(path, "1"), nil)
-		req.Host = "stats.example"
-		req.Header.Set("X-Test-As", who)
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		return w
-	}
+	w := newWorld(t, deps)
+	return w.router, w.as
 }
 
 func deps() web.Deps {
@@ -128,12 +106,17 @@ func TestSecurityMatrix(t *testing.T) {
 // The matrix follows the declarations, so this pins them: widening a route
 // means editing this list.
 func TestRoutes_PolicyIsPinned(t *testing.T) {
-	want := map[string]string{
-		"GET /healthz":             "public",
-		"GET /readyz":              "public",
-		"GET /api/v1/system/info":  "viewer,user * none",
-		"GET /api/v1/me":           "viewer,user * none",
-		"GET /api/v1/openapi.json": "viewer,user * none",
+	want := map[string]string{ //nolint:gosec // G101: route names, not credentials
+		"GET /healthz":               "public",
+		"GET /readyz":                "public",
+		"GET /api/v1/setup":          "public",
+		"POST /api/v1/setup":         "public",
+		"POST /api/v1/auth/sign-in":  "public",
+		"POST /api/v1/auth/sign-out": "viewer,user  none self",
+		"POST /api/v1/auth/password": "viewer,user  none self",
+		"GET /api/v1/system/info":    "viewer,user * none",
+		"GET /api/v1/me":             "viewer,user * none",
+		"GET /api/v1/openapi.json":   "viewer,user * none",
 	}
 
 	got := map[string]string{}
@@ -145,6 +128,9 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 				roles = append(roles, string(role))
 			}
 			policy = strings.Join(roles, ",") + " " + string(route.Scope) + " " + string(route.Data)
+			if route.Self {
+				policy += " self"
+			}
 		}
 		got[route.Method+" "+route.Path] = policy
 	}

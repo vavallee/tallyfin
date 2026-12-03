@@ -35,6 +35,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix `env:"TALLYFIN_TRUSTED_PROXIES" secret:"false"`
 	AllowedHosts   []string       `env:"TALLYFIN_ALLOWED_HOSTS" secret:"false"`
 	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
+	// LogSignInAddress puts the client address in the failed sign-in line.
+	LogSignInAddress bool `env:"TALLYFIN_LOG_SIGNIN_ADDRESS" secret:"false"`
 }
 
 const (
@@ -68,6 +70,8 @@ func Load(lookup LookupFunc) (Config, error) {
 		TrustedProxies: l.trustedProxies("TALLYFIN_TRUSTED_PROXIES"),
 		AllowedHosts:   l.hostList("TALLYFIN_ALLOWED_HOSTS"),
 		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
+
+		LogSignInAddress: l.boolean("TALLYFIN_LOG_SIGNIN_ADDRESS", true),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {

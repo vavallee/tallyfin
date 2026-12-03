@@ -298,7 +298,7 @@ Each method can be disabled; disabled methods are hidden from the sign-in page.
 | Method | Mechanism | Notes |
 |---|---|---|
 | Local password | argon2id (m=64 MiB, t=3, p=2), rehash on parameter change, at most 4 concurrent hashes, dummy hash for unknown accounts | |
-| Session cookie | 32 random bytes; only the HMAC is stored; idle 12 h, absolute 7 d; `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`; revoked on logout, password change, role change, admin action | |
+| Session cookie | 32 random bytes; only the HMAC is stored; idle 12 h, absolute 7 d; `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`; revoked on logout, password change, role change, admin action | A plain-http public URL gets `tallyfin_session` without the prefix and `Secure`, with a startup warning. A session is created only while the password it was earned with is current (`identity.password_version`). |
 | OpenID Connect | authorisation code with PKCE, `state` and `nonce`; discovery and token calls through the outbound manager (`operator-service` policy); ID token signature, issuer, audience and expiry checked | Identity = (issuer, subject). Role from a configured group claim mapping. Automatic account creation optional, as role `user` with no linked Jellyfin user. |
 | Trusted proxy header | configured header (e.g. `Remote-User`) accepted only when the TCP peer is in `trusted_proxies`; optional groups header | Identity = (proxy, header value). |
 | Jellyfin credential | Quick Connect (no password passes through Tallyfin) or `AuthenticateByName`; Tallyfin rate-limits per account and address before forwarding; the returned Jellyfin token is logged out at once | Identity = (server SystemId, Jellyfin user id). Jellyfin has no per-IP limit and its per-user lockout disables the account permanently (JF `UserManager.cs:676-700`), so Tallyfin's limiter protects Jellyfin accounts too. |
@@ -307,7 +307,13 @@ Each method can be disabled; disabled methods are hidden from the sign-in page.
 One function, `authz.Decide(principal, route)`, answers every access question;
 the middleware and `/api/v1/me` use it (B33). A verified-credential flag in the
 request context (cookie versus token) drives CSRF: cookie-authenticated unsafe
-methods need the CSRF header; token requests do not (B13).
+methods need the CSRF header; token requests do not (B13). The header is
+`X-CSRF-Token`, an HMAC of the session token. Unsafe requests without a verified
+token, including setup and sign-in, are also refused when `Sec-Fetch-Site`, or
+failing that `Origin`, shows another site.
+
+Until the owner account exists, a route answers only if it is marked
+`DuringSetup`; others return 409 `setup_required`.
 
 ### 3.3 Tokens
 
@@ -339,7 +345,9 @@ inbound.Route{Method: "POST", Path: "/api/v1/activity/{id}/stop",
 | `Scope` | The scope a token needs. `authz.AnyToken` accepts any valid token; empty refuses every token. |
 | `Data` | `authz.NoData`, `authz.OwnData` (rows filtered to the caller's linked users) or `authz.AllData`. Required unless the route is unauthenticated. |
 
-A rate-limit class joins the declaration with the limiter (3.5). Building the
+`Self` marks a change to the caller's own account: a `viewer` may make it and no
+token may. `Limit` counts calls per account (password change); M0.11 adds the
+classes and address keys of 3.5. Building the
 router fails on a declaration that cannot be enforced as written: an unknown
 role, scope or data scope; `viewer` on a method other than GET; `user` on
 `AllData`; roles or a scope on an unauthenticated route.

@@ -26,7 +26,7 @@ func env(pairs map[string]string) func(string) (string, bool) {
 func command(t *testing.T, databaseURL string, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := run(context.Background(), args, env(map[string]string{"TALLYFIN_DATABASE_URL": databaseURL}), &out)
+	err := run(context.Background(), args, env(map[string]string{"TALLYFIN_DATABASE_URL": databaseURL}), streams{out: &out})
 	return out.String(), err
 }
 
@@ -53,7 +53,7 @@ func TestRunPrintsTheBuildOnOneLine(t *testing.T) {
 }
 
 func TestRunReturnsTheWriteError(t *testing.T) {
-	if err := run(context.Background(), nil, env(nil), failingWriter{}); err == nil {
+	if err := run(context.Background(), nil, env(nil), streams{out: failingWriter{}}); err == nil {
 		t.Error("run() error = nil, want the writer's error")
 	}
 }
@@ -82,16 +82,16 @@ func TestMigrateThenDBCheck(t *testing.T) {
 	again, againErr := command(t, databaseURL, "migrate")
 	after, afterErr := command(t, databaseURL, "db-check")
 
-	if !errors.Is(beforeErr, store.ErrPending) || !strings.Contains(before, "pending: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql") {
+	if !errors.Is(beforeErr, store.ErrPending) || !strings.Contains(before, "pending: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql") {
 		t.Errorf("db-check before = %q, %v", before, beforeErr)
 	}
-	if applyErr != nil || applied != "applied 001_schema.sql\napplied 002_credential_owner.sql\napplied 003_upstream_state.sql\n" {
+	if applyErr != nil || applied != "applied 001_schema.sql\napplied 002_credential_owner.sql\napplied 003_upstream_state.sql\napplied 004_sign_in.sql\n" {
 		t.Errorf("migrate = %q, %v", applied, applyErr)
 	}
 	if againErr != nil || again != "nothing to apply\n" {
 		t.Errorf("second migrate = %q, %v", again, againErr)
 	}
-	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql\n" {
+	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql\n" {
 		t.Errorf("db-check after = %q, %v", after, afterErr)
 	}
 }
