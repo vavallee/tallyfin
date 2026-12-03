@@ -147,8 +147,8 @@ func TestRateLimit_PerAccountAndRoute(t *testing.T) {
 	}
 }
 
-// Limits are keyed by account, so a route without one cannot have a limit yet:
-// keys chosen by anonymous callers need a bounded table (M0.11).
+// Limit counts per account, so a route without one cannot have it; AddressLimit
+// is for those.
 func TestRateLimit_RefusedOnARouteWithoutAnAccount(t *testing.T) {
 	_, err := inbound.New(inbound.Config{Routes: []inbound.Route{
 		{Method: http.MethodPost, Path: "/api/v1/setup", Handle: ok, Limit: inbound.Limit{Requests: 1, Per: time.Hour}},

@@ -111,7 +111,7 @@ func expectProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code 
 func TestMiddleware_OrderIsFixed(t *testing.T) {
 	want := []string{
 		"request_id", "forwarded", "host", "recover", "security_headers",
-		"body_cap", "content_type", "setup", "authenticate", "authorize", "rate_limit", "csrf", "deadline", "audit",
+		"body_cap", "content_type", "setup", "address_limit", "authenticate", "authorize", "rate_limit", "csrf", "deadline", "audit",
 	}
 
 	got := router(t, inbound.Config{}).Stages()

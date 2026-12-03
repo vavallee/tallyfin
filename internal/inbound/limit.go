@@ -10,11 +10,12 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// Limit allows an account a number of calls to one route in a period. The zero
-// Limit allows any number.
+// Limit allows a number of calls in a period. The zero Limit allows any
+// number.
 type Limit struct {
 	Requests int
 	Per      time.Duration
+	Burst    int // calls that may come at once; Requests when zero
 }
 
 // rateLimit counts calls to one route per account. The table holds at most one

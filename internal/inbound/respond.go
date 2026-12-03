@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -32,6 +33,8 @@ type Problem struct {
 	Code   string
 	Detail string
 	Errors []FieldError
+	// RetryAfter, when set, is sent as the Retry-After header.
+	RetryAfter time.Duration
 }
 
 func (p *Problem) Error() string { return p.Code }

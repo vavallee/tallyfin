@@ -47,6 +47,7 @@ type Route struct {
 	Self         bool         // changes only the caller's own account, so a viewer may
 	DuringSetup  bool         // answers before the owner account exists
 	Limit        Limit        // calls an account may make
+	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
 }
@@ -87,7 +88,8 @@ type Config struct {
 	CredentialLess func(context.Context) bool
 	HSTS           bool // set when the public URL is https
 	Audit          func(context.Context, AuditEvent)
-	Deadline       time.Duration // HandlerDeadline when zero
+	Deadline       time.Duration    // HandlerDeadline when zero
+	Now            func() time.Time // the limiters' clock; time.Now when nil
 }
 
 type stage struct {

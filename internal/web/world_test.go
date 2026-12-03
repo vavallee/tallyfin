@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -34,6 +35,27 @@ type world struct {
 	ids    map[string]int64 // accounts by role
 	store  *store.Accounts
 	tokens map[string]string // minted, by caller name
+	clock  *clock
+}
+
+// clock is the limiters' clock. It moves on by step before each request, by
+// default far enough that no limit is met; a test of a limit sets step to zero.
+type clock struct {
+	mu   sync.Mutex
+	at   time.Time
+	step time.Duration
+}
+
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.at
+}
+
+func (c *clock) tick() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at = c.at.Add(c.step)
 }
 
 type option func(*auth.Config)
@@ -51,6 +73,7 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	w := &world{
 		t: t, owner: schema.Pool(t, testdb.RoleOwner), ids: map[string]int64{},
 		store: store.NewAccounts(app), tokens: map[string]string{},
+		clock: &clock{at: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), step: time.Hour},
 	}
 	config := auth.Config{
 		Store: w.store, Keys: ring,
@@ -60,10 +83,12 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 		apply(&config)
 	}
 	deps.Auth = auth.New(config)
+	deps.Now = w.clock.now
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
 		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: deps.Authenticate,
+		Now: w.clock.now,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -171,6 +196,7 @@ type request struct {
 	cookies            []*http.Cookie
 	header             map[string]string
 	noCSRF             bool
+	peer               string // the client address; httptest's when empty
 }
 
 func (w *world) request(c request) *httptest.ResponseRecorder {
@@ -183,6 +209,9 @@ func (w *world) request(c request) *httptest.ResponseRecorder {
 	}
 	req := httptest.NewRequestWithContext(w.t.Context(), c.method, regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(c.path, "999999"), body)
 	req.Host = "stats.example"
+	if c.peer != "" {
+		req.RemoteAddr = c.peer
+	}
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -196,6 +225,7 @@ func (w *world) request(c request) *httptest.ResponseRecorder {
 		req.Header.Set(name, value)
 	}
 	out := httptest.NewRecorder()
+	w.clock.tick()
 	w.router.ServeHTTP(out, req)
 	return out
 }

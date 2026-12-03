@@ -36,6 +36,7 @@ type Deps struct {
 	// LogSignInAddress puts the client address in the line written for a failed
 	// sign-in, for tools that ban addresses.
 	LogSignInAddress bool
+	Now              func() time.Time // the limiter's clock; time.Now when nil
 }
 
 // Endpoint names one route.
