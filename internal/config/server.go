@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"log/slog"
 	"net"
 	"net/netip"
 	"net/url"
@@ -42,9 +43,9 @@ func (l *loader) list(name string) []string {
 	return entries
 }
 
-// trustedProxies reads addresses and CIDR prefixes. A prefix of length zero is
-// refused: it would let every client state its own address and identity.
-func (l *loader) trustedProxies(name string) []netip.Prefix {
+// networks reads addresses and CIDR prefixes. A prefix of length zero is
+// refused: whatever the list grants, it would grant to everyone.
+func (l *loader) networks(name string) []netip.Prefix {
 	var prefixes []netip.Prefix
 	for _, entry := range l.list(name) {
 		prefix, err := netip.ParsePrefix(entry)
@@ -98,6 +99,19 @@ func (l *loader) days(name string, fallback, min int) int {
 		return fallback
 	}
 	return value
+}
+
+// logLevels are the names a log level may be given by.
+var logLevels = map[string]slog.Level{
+	"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError,
+}
+
+func (l *loader) logLevel(name string) slog.Level {
+	level, known := logLevels[strings.ToLower(l.plain(name, "info"))]
+	if !known {
+		l.fail("%s must be debug, info, warn or error", name)
+	}
+	return level
 }
 
 // Hosts are the names the service answers to while it asks for no credential:

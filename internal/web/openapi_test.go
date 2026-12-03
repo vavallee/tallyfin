@@ -172,11 +172,14 @@ func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
 	}
 }
 
+const logPath = "/api/v1/system/log"
+
 // probed are the other operations, each called by the test below.
 var probed = map[string]bool{
 	"POST /api/v1/setup": true, "POST /api/v1/auth/sign-in": true,
 	"POST /api/v1/auth/sign-out": true, "POST /api/v1/auth/password": true,
 	"POST /api/v1/tokens": true, "DELETE /api/v1/tokens/{id}": true,
+	"PUT /api/v1/system/log": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
@@ -208,6 +211,11 @@ func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
 	for _, id := range []string{tokenID(t, created), "999999", "x"} {
 		conforms(t, doc, http.MethodDelete, tokensPath+"/{id}",
 			w.request(request{method: http.MethodDelete, path: tokensPath + "/" + id, cookies: cookies}))
+	}
+
+	for _, change := range []string{`{"level":"warn"}`, `{"level":"loud"}`} {
+		conforms(t, doc, http.MethodPut, logPath,
+			w.request(request{method: http.MethodPut, path: logPath, body: change, cookies: cookies}))
 	}
 
 	post(passwordPath, body(map[string]string{"currentPassword": "x", "newPassword": "y"}), cookies)

@@ -21,6 +21,9 @@ type Client struct {
 	Addr            netip.Addr
 	ViaTrustedProxy bool
 	Proto           string // http or https, as the client used it
+	// Relayed means a peer that is not trusted said it forwarded the request,
+	// so Addr is that peer and not necessarily whoever sent it.
+	Relayed bool
 }
 
 // ClientFrom returns the client of the request ctx belongs to.
@@ -51,6 +54,8 @@ func (rt *Router) client(r *http.Request) Client {
 		client.Addr = peer.Addr().Unmap()
 	}
 	if !rt.trusted(client.Addr) {
+		client.Relayed = slices.ContainsFunc([]string{"Forwarded", "X-Forwarded-For", "X-Real-Ip"},
+			func(name string) bool { return len(r.Header.Values(name)) > 0 })
 		return client
 	}
 	client.ViaTrustedProxy = true

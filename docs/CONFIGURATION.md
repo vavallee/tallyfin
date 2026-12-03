@@ -30,6 +30,9 @@ and trailing whitespace, including the newline `echo` writes, is removed.
 | `TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS` | no | `30` | How long Jellyfin's raw documents are kept; at least 1 |
 | `TALLYFIN_AUDIT_RETENTION_DAYS` | no | `365` | How long audit entries are kept; at least 30 |
 | `TALLYFIN_HISTORY_RETENTION_DAYS` | no | `0` | Age at which plays are deleted; `0` keeps all history |
+| `TALLYFIN_LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error` (see Logs) |
+| `TALLYFIN_LOG_MASK_USERNAMES` | no | `false` | Write `[masked]` for usernames in logs |
+| `TALLYFIN_METRICS_ALLOWED_NETWORKS` | no | none | Addresses or CIDRs that may read `/metrics` without a token (see Metrics) |
 | `TALLYFIN_CACHE_DIR` | no | `/var/lib/tallyfin/cache` | Absolute path; created if missing; must be writable |
 | `TALLYFIN_EXPORT_DIR` | no | `/var/lib/tallyfin/exports` | Absolute path; created if missing; must be writable |
 
@@ -183,6 +186,46 @@ With `TALLYFIN_STORE_ADDRESSES=false` no address is written to sessions, tokens
 or the audit log, and the job removes those already stored; audit entries keep
 theirs until they are 7 days old. It does not change what is logged
 (`TALLYFIN_LOG_SIGNIN_ADDRESS`), and rate limits still count addresses in memory.
+
+## Logs
+
+JSON lines on standard output, with credentials replaced. A successful sign-in
+logs the username; `TALLYFIN_LOG_MASK_USERNAMES=true` masks it and every other
+field that names a user. A name inside a message or an error's text is not
+found. `debug` adds one line per request with its route, status and duration.
+
+`PUT /api/v1/system/log` with `{"level":"debug"}` (`admin`, scope
+`settings:write`) changes the level without a restart; the next start returns
+to `TALLYFIN_LOG_LEVEL`.
+
+## Metrics
+
+`GET /metrics` is in the Prometheus format: requests and their duration by
+route, the Go runtime and the process. Calls to Jellyfin are added once a server
+can be configured. It needs a session
+or a token with `metrics:read` of an `admin` or `viewer`, unless the caller's
+address is in `TALLYFIN_METRICS_ALLOWED_NETWORKS`. It answers once the owner
+account exists.
+
+The network list grants nothing when:
+
+- a proxy that is not in `TALLYFIN_TRUSTED_PROXIES` forwarded the request, or a
+  trusted one did without naming the client;
+- the `Host` is a name that is neither the public URL's nor in
+  `TALLYFIN_ALLOWED_HOSTS`. An IP address is always accepted. To scrape by a
+  service name, list it.
+
+A proxy that adds no forwarding header cannot be told apart from a client: do
+not list its address.
+
+```yaml
+scrape_configs:
+  - job_name: tallyfin
+    authorization:
+      credentials_file: /etc/prometheus/tallyfin.token
+    static_configs:
+      - targets: ["tallyfin:8080"]
+```
 
 ## Commands that need less
 

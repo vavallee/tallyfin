@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vavallee/tallyfin/internal/retention"
+	"log/slog"
 	"net/netip"
 	"net/url"
 )
@@ -46,6 +47,10 @@ type Config struct {
 	RawRetentionDays     int  `env:"TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS" secret:"false"`
 	AuditRetentionDays   int  `env:"TALLYFIN_AUDIT_RETENTION_DAYS" secret:"false"`
 	HistoryRetentionDays int  `env:"TALLYFIN_HISTORY_RETENTION_DAYS" secret:"false"` // zero keeps all
+
+	LogLevel         slog.Level     `env:"TALLYFIN_LOG_LEVEL" secret:"false"`
+	LogMaskUsernames bool           `env:"TALLYFIN_LOG_MASK_USERNAMES" secret:"false"`
+	MetricsNetworks  []netip.Prefix `env:"TALLYFIN_METRICS_ALLOWED_NETWORKS" secret:"false"`
 }
 
 const (
@@ -76,7 +81,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
 		ExportDir:   l.writableDir("TALLYFIN_EXPORT_DIR", defaultExportDir),
 
-		TrustedProxies: l.trustedProxies("TALLYFIN_TRUSTED_PROXIES"),
+		TrustedProxies: l.networks("TALLYFIN_TRUSTED_PROXIES"),
 		AllowedHosts:   l.hostList("TALLYFIN_ALLOWED_HOSTS"),
 		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
 
@@ -88,6 +93,10 @@ func Load(lookup LookupFunc) (Config, error) {
 		RawRetentionDays:     l.days("TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS", 30, 1),
 		AuditRetentionDays:   l.days("TALLYFIN_AUDIT_RETENTION_DAYS", 365, retention.MinAuditDays),
 		HistoryRetentionDays: l.days("TALLYFIN_HISTORY_RETENTION_DAYS", 0, 0),
+
+		LogLevel:         l.logLevel("TALLYFIN_LOG_LEVEL"),
+		LogMaskUsernames: l.boolean("TALLYFIN_LOG_MASK_USERNAMES", false),
+		MetricsNetworks:  l.networks("TALLYFIN_METRICS_ALLOWED_NETWORKS"),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {

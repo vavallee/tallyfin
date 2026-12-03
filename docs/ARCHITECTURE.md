@@ -271,7 +271,8 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 
 ### 3.1 Middleware order
 
-Fixed, tested as a whole (B15): request id → trusted-proxy resolution (B14) →
+Fixed, tested as a whole (B15): request id → route metrics and debug request
+line → trusted-proxy resolution (B14) →
 Host allowlist (B34) → panic recovery to a problem document → security headers
 → body cap (default 64 KiB, per-route override) → content-type enforcement →
 address rate limit → authentication → route policy (role, scope, data scope) →
@@ -432,7 +433,9 @@ Server-Sent Events at `/api/v1/events`, authenticated like any route, with
 authorisation re-checked per event against the subscriber's data scope and a
 periodic re-validation of the session. CORS: explicit allowlist of origins,
 empty by default (B43). `/metrics` requires a token with `metrics:read` or a
-configured network allowlist (B51).
+configured network allowlist (B51). The allowlist grants nothing to a relayed
+request whose client is unknown, or under a `Host` that is neither an address
+nor a configured name.
 
 ## 4. Data model
 

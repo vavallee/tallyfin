@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
@@ -50,11 +51,14 @@ type Route struct {
 	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
+	// Networks may call the route without a credential.
+	Networks []netip.Prefix
 }
 
 // Access is the part of the declaration that says who may call the route.
 func (r Route) Access() authz.Route {
-	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self}
+	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self,
+		Networks: len(r.Networks) > 0}
 }
 
 // AuditEvent is a call to a route that declares an audit action.
@@ -97,8 +101,9 @@ type Config struct {
 	CredentialLess func(context.Context) bool
 	HSTS           bool // set when the public URL is https
 	Audit          func(context.Context, AuditEvent)
-	Deadline       time.Duration    // HandlerDeadline when zero
-	Now            func() time.Time // the limiters' clock; time.Now when nil
+	Metrics        prometheus.Registerer // route metrics; none when nil
+	Deadline       time.Duration         // HandlerDeadline when zero
+	Now            func() time.Time      // the limiters' clock; time.Now when nil
 }
 
 type stage struct {
@@ -124,6 +129,7 @@ type Router struct {
 	routeStages []routeStage
 	handler     http.Handler
 	limits      limiters
+	metrics     routeMetrics
 }
 
 // New builds a Router.
@@ -135,6 +141,11 @@ func New(cfg Config) (*Router, error) {
 		cfg.Deadline = HandlerDeadline
 	}
 	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}, limits: newLimiters(cfg.Now)}
+	metrics, err := newRouteMetrics(cfg.Metrics)
+	if err != nil {
+		return nil, err
+	}
+	rt.metrics = metrics
 	for _, host := range cfg.AllowedHosts {
 		rt.hosts[hostName(host)] = true
 	}
@@ -196,6 +207,7 @@ func (rt *Router) register(route Route) error {
 func (rt *Router) chain() {
 	rt.stages = []stage{
 		{"request_id", rt.requestID},
+		{"observe", rt.observe},
 		{"forwarded", rt.forwarded},
 		{"host", rt.host},
 		{"recover", rt.recoverPanics},

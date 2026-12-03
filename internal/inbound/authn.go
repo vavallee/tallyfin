@@ -43,7 +43,9 @@ func (rt *Router) authenticate(route Route, next http.Handler) http.Handler {
 func (rt *Router) authorize(route Route, next http.Handler) http.Handler {
 	access := route.Access()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch authz.Decide(PrincipalFrom(r.Context()), access) {
+		asked := access
+		asked.FromNetwork = asked.Networks && rt.fromNetwork(route, r)
+		switch authz.Decide(PrincipalFrom(r.Context()), asked) {
 		case authz.Allow:
 			next.ServeHTTP(w, r)
 		case authz.Unauthenticated:

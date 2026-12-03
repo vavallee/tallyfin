@@ -61,6 +61,9 @@ type Route struct {
 	Scope        Scope  // what a token needs; empty refuses every token
 	Data         Data
 	Self         bool // changes only the caller's own account
+	// Networks says the route may be opened to listed networks without a
+	// credential; FromNetwork says this request comes from one.
+	Networks, FromNetwork bool
 }
 
 // Decision is the answer for one principal and one route.
@@ -119,6 +122,8 @@ func Decide(p Principal, route Route) Decision {
 	switch {
 	case Public(route.Method, route.Path):
 		return Allow
+	case route.Networks && route.FromNetwork:
+		return Allow
 	case p.Anonymous():
 		return Unauthenticated
 	case !roleMay(p.Role, route):
@@ -162,6 +167,8 @@ func Validate(route Route) error {
 
 func declarationProblem(route Route) string {
 	switch {
+	case route.Networks && (route.Method != "GET" || route.Data != NoData || Public(route.Method, route.Path)):
+		return "may be opened to networks only if it reads nothing of any user"
 	case Public(route.Method, route.Path):
 		if len(route.Roles) > 0 || route.Scope != "" {
 			return "is public, so it cannot declare roles or a scope"

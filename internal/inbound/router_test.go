@@ -110,7 +110,7 @@ func expectProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code 
 
 func TestMiddleware_OrderIsFixed(t *testing.T) {
 	want := []string{
-		"request_id", "forwarded", "host", "recover", "security_headers",
+		"request_id", "observe", "forwarded", "host", "recover", "security_headers",
 		"body_cap", "content_type", "setup", "address_limit", "authenticate", "authorize", "rate_limit", "csrf", "deadline", "audit",
 	}
 
@@ -165,7 +165,7 @@ func forged() map[string]string {
 func TestForwarded_IgnoredFromUntrustedPeer(t *testing.T) {
 	got := observe(t, call{peer: "198.51.100.7:4000", header: forged()})
 
-	want := inbound.Client{Addr: netip.MustParseAddr("198.51.100.7"), Proto: "http"}
+	want := inbound.Client{Addr: netip.MustParseAddr("198.51.100.7"), Proto: "http", Relayed: true}
 	if got.client != want {
 		t.Errorf("client = %+v, want %+v", got.client, want)
 	}

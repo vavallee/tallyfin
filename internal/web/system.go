@@ -7,9 +7,12 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -40,8 +43,14 @@ type Deps struct {
 	LogSignInAddress bool
 	Now              func() time.Time // the limiter's clock; time.Now when nil
 
-	Audit        *audit.Recorder
-	Schedules    func(context.Context) ([]jobs.ScheduleStatus, error)
+	Audit     *audit.Recorder
+	Schedules func(context.Context) ([]jobs.ScheduleStatus, error)
+	// Metrics is what /metrics serves. MetricsNetworks may read it without a
+	// credential.
+	Metrics         prometheus.Gatherer
+	MetricsNetworks []netip.Prefix
+	LogLevel        *slog.LevelVar // the logger's level, changeable at run time
+
 	signInByName *inbound.Limiter // set by Routes
 }
 
@@ -66,6 +75,9 @@ func Permitted(p authz.Principal, table []inbound.Route) []Endpoint {
 func Routes(deps Deps) []inbound.Route {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
+	}
+	if deps.LogLevel == nil {
+		deps.LogLevel = new(slog.LevelVar)
 	}
 	deps.signInByName = inbound.NewLimiter(signInLimit, maxNames, deps.Now)
 	var table []inbound.Route
@@ -105,6 +117,13 @@ func Routes(deps Deps) []inbound.Route {
 		revokeToken,
 		{Method: http.MethodGet, Path: "/api/v1/system/jobs", Handle: deps.listJobs,
 			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodGet, Path: "/api/v1/system/log", Handle: deps.getLogSettings,
+			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodPut, Path: "/api/v1/system/log", Handle: deps.setLogSettings,
+			Scope: "settings:write", Data: authz.NoData, Audit: audit.SettingsChange},
+		{Method: http.MethodGet, Path: "/metrics", Handle: metrics(deps.Metrics),
+			Roles: []authz.Role{authz.Viewer}, Scope: "metrics:read", Data: authz.NoData,
+			Networks: deps.MetricsNetworks},
 		{Method: http.MethodGet, Path: "/api/v1/audit", Handle: deps.listAudit,
 			Roles: []authz.Role{authz.Viewer}, Scope: "audit:read", Data: authz.AllData},
 		signedIn("/api/v1/system/info", deps.info),
