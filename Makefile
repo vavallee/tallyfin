@@ -1,4 +1,4 @@
-.PHONY: help build test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
+.PHONY: help build image container-test test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
 
 # Pinned so `make vuln` locally and the govulncheck job in
 # .github/workflows/security.yml resolve the same tool; @latest would let a
@@ -16,6 +16,12 @@ help: ## Show this help
 build: ## Build bin/tallyfin
 	CGO_ENABLED=0 go build $(LDFLAGS) -o bin/tallyfin ./cmd/tallyfin
 
+image: ## Build the container image as tallyfin:local
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t tallyfin:local .
+
+container-test: ## Boot compose.example.yaml with tallyfin:local and check the container (needs docker)
+	bash scripts/ci/container-test.sh tallyfin:local
+
 test: ## Run the Go tests
 	go test ./...
 
@@ -32,7 +38,7 @@ lint-rules: ## Prove the layering and forbidden-construct lint rules still fire 
 	bash scripts/ci/lint-rules_test.sh
 
 ci-scripts: ## Shellcheck scripts/ci and run their tests
-	shellcheck scripts/ci/*.sh
+	shellcheck scripts/*.sh scripts/ci/*.sh
 	bash scripts/ci/go-version-check_test.sh
 	bash scripts/ci/integration-needed_test.sh
 

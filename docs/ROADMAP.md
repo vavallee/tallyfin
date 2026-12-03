@@ -734,6 +734,12 @@ integration workflow green on every image; `make check` green.
 - **Depends on:** M0.7.
 - **Legacy:** carries the Dockerfiles with changes (digest-pinned images, no root
   init container).
+- **Done with:** UID and GID are set when the container is run (`user:` in
+  Compose), not at build; `/var/lib/tallyfin` has mode 1777 so that a new volume
+  accepts any of them. The container test inspects the running process from a
+  second container in its process namespace, as the image has no shell. The scan
+  was seen to fail on a `debian:12.0` base, locally and once in CI. The jobs are
+  `container tests` (CI), `Dockerfile Lint` and `Container Scan` (Security).
 
 ### M0.20 Fuzz workflow and licence gate (S)
 

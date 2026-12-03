@@ -4,6 +4,36 @@ Tallyfin reads its configuration from environment variables when it starts
 (`internal/config`). It refuses to start if any value is invalid, and reports
 every problem in one message. No message contains a secret value.
 
+## Docker Compose
+
+`compose.example.yaml` runs Tallyfin with PostgreSQL. No image is published yet,
+so it builds one from the checkout.
+
+```sh
+scripts/compose-secrets.sh ./secrets
+docker compose -f compose.example.yaml up -d --build
+docker compose -f compose.example.yaml logs tallyfin   # holds the setup token
+```
+
+The script writes the database password, database URL, keyring and session key.
+The directory is readable by you only; the files in it are readable by all, so
+that the containers' users can read them once mounted. Back up the keyring apart
+from the database.
+
+The `tallyfin` container runs as UID and GID 65532, with a read-only root
+filesystem, no capabilities and one writable volume, `/var/lib/tallyfin`.
+
+| Variable (read by Compose) | Default | Meaning |
+|---|---|---|
+| `TALLYFIN_UID`, `TALLYFIN_GID` | `65532` | User of the `tallyfin` container. Set it before the first start; to change it later, `chown` the volume's contents first. |
+| `TALLYFIN_PORT` | `8080` | Port published on `127.0.0.1` |
+| `TALLYFIN_PUBLIC_URL` | `http://localhost:8080` | As below; set it with `TALLYFIN_PORT` |
+| `TALLYFIN_SECRETS_DIR` | `./secrets` | Where the secret files are |
+| `TALLYFIN_IMAGE` | `tallyfin:local` | Image to run, or the name to build |
+
+So that any UID can write a new volume, the image's `/var/lib/tallyfin` has mode
+1777. With a bind mount instead of a volume, give the host directory to that UID.
+
 ## Secrets from files
 
 Each secret can be set as `NAME` or as `NAME_FILE`, the path of a file holding

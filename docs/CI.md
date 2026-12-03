@@ -7,7 +7,7 @@ job, pins each action to a commit SHA, and starts each job with
 that is not on that job's allow-list.
 
 Run `make check` before opening a pull request. It runs the same commands as
-the gating jobs.
+the gating jobs, except the container ones: `make image container-test`.
 
 The database tests are **skipped** unless `TALLYFIN_TEST_DATABASE_URL` holds a
 superuser URL of a throwaway PostgreSQL (in CI a missing URL fails them):
@@ -30,6 +30,7 @@ export TALLYFIN_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:55432/tall
 | `validate (PostgreSQL 16)` | pull requests, `main` | `make test` against PostgreSQL 16, the oldest supported. The other test jobs use PostgreSQL 18. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
 | `race` | `main` | Same as `validate (Go race)`. |
+| `container tests` | pull requests, `main` | `make image container-test`: builds the image, boots `compose.example.yaml` and checks the running container: `/readyz` answers 200, every UID is the configured one (65532 and another), all capability sets are empty, the process cannot gain privileges, only the data volume is writable, and `tallyfin healthcheck` fails with the database stopped. |
 
 `make go-version-check` fails when a workflow's `go-version`, or a Dockerfile's
 `golang:` tag, differs from the `toolchain` line in `go.mod`, and when a
@@ -44,7 +45,9 @@ Runs on pull requests, on `main`, weekly, and on manual dispatch.
 |-----|--------------|
 | `Go Vulnerabilities` | `make vuln`: govulncheck at a pinned revision. |
 | `Secrets Scan` | Gitleaks over the whole git history, on every event. |
-| `Security Summary` | Fails when either scan failed or was cancelled. |
+| `Dockerfile Lint` | Hadolint over every Dockerfile; fails on a warning or worse. |
+| `Container Scan` | Builds the image, uploads its SBOM (software bill of materials, SPDX from Syft) as the artifact `sbom`, and fails on a high or critical Grype finding that has a fixed version. |
+| `Security Summary` | Fails when any scan failed or was cancelled. |
 | `Report Scheduled Failure` | Only when the weekly run fails: opens an issue titled "Scheduled security scan failed", or comments on the open one. |
 
 ### Other workflows
@@ -56,7 +59,8 @@ Runs on pull requests, on `main`, weekly, and on manual dispatch.
 | `scorecard.yml`, job `Scorecard Analysis` | `main`, weekly | OpenSSF Scorecard, published to scorecard.dev and the Security tab. Not run on pull requests. |
 
 Dependabot (`.github/dependabot.yml`) opens weekly grouped pull requests for Go
-modules and monthly ones for GitHub Actions.
+modules and monthly ones for GitHub Actions, and weekly ones for the images the
+Dockerfiles and `compose.example.yaml` name.
 
 ## What gates a merge
 
@@ -96,13 +100,14 @@ the secret, a failed upload fails the job.
 - govulncheck: `GOVULNCHECK_VERSION` in the `Makefile`.
 - Gitleaks: `GITLEAKS_VERSION` and `GITLEAKS_SHA256` in `security.yml`.
 - PostgreSQL service images: the `image:` digests in `ci.yml`.
-- Go: `toolchain` in `go.mod` and every `go-version` in the workflows.
+- Hadolint, Syft and Grype: the versions and checksums in `security.yml`.
+- Go: `toolchain` in `go.mod`, every `go-version` in the workflows and the
+  `golang:` tag in the `Dockerfile`.
 
 ## Not here yet
 
 | Addition | Add when |
 |----------|----------|
 | `validate (frontend)` job and the `frontend` Codecov upload; npm in Dependabot; frontend SAST; `javascript-typescript` in CodeQL | `web/` exists |
-| Dockerfile lint, image scan, SBOM; docker in Dependabot | a Dockerfile exists |
 | Image publishing, release build, tag-triggered `test` | the first release |
 | Fuzzing workflow | roadmap M0.20; `FuzzValidateURL` exists and runs only its seed inputs until then |
