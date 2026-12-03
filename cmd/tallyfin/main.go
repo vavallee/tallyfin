@@ -7,6 +7,9 @@
 //	tallyfin db-check  compare the database with this binary, changing nothing
 //	tallyfin rekey     re-encrypt stored secrets under the first keyring key;
 //	                   run it with the service stopped
+//	tallyfin reset-password NAME
+//	                   set an account's password from standard input, enable
+//	                   the account and end its sessions
 package main
 
 import (
@@ -28,7 +31,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
-var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-check | rekey]")
+var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-check | rekey | reset-password NAME]")
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -54,6 +57,9 @@ func run(ctx context.Context, args []string, env config.LookupFunc, std streams)
 		_, err := fmt.Fprintln(std.out, version.Current())
 		return err
 	}
+	if args[0] == "reset-password" {
+		return runResetPassword(ctx, args[1:], env, std)
+	}
 	if len(args) > 1 {
 		return errUsage
 	}
@@ -64,6 +70,17 @@ func run(ctx context.Context, args []string, env config.LookupFunc, std streams)
 		return healthcheck(ctx, env)
 	}
 	command, err := commandFor(args[0], env)
+	if err != nil {
+		return err
+	}
+	return withDatabase(ctx, env, std.out, command)
+}
+
+func runResetPassword(ctx context.Context, args []string, env config.LookupFunc, std streams) error {
+	if len(args) != 1 {
+		return errUsage
+	}
+	command, err := resetPassword(args[0], std.in)
 	if err != nil {
 		return err
 	}

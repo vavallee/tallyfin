@@ -4,16 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/config"
+	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/outbound"
@@ -68,11 +72,13 @@ func lifecycle(ctx context.Context, p parts, failed <-chan error) error {
 
 // service holds what the parts share.
 type service struct {
-	cfg    config.Config
-	log    *slog.Logger
-	pool   *pgxpool.Pool
-	server *http.Server
-	failed chan error
+	cfg     config.Config
+	log     *slog.Logger
+	console io.Writer
+	auth    *auth.Service
+	pool    *pgxpool.Pool
+	server  *http.Server
+	failed  chan error
 }
 
 func serve(ctx context.Context, env config.LookupFunc, std streams) error {
@@ -80,7 +86,10 @@ func serve(ctx context.Context, env config.LookupFunc, std streams) error {
 	if err != nil {
 		return err
 	}
-	s := &service{cfg: cfg, log: redact.NewLogger(std.out, slog.LevelInfo), failed: make(chan error, 1)}
+	s := &service{
+		cfg: cfg, log: redact.NewLogger(std.out, slog.LevelInfo), console: std.console,
+		failed: make(chan error, 1),
+	}
 	err = lifecycle(ctx, parts{
 		database: component{"database", s.openDatabase, s.closeDatabase},
 		jobs:     idle("jobs"),
@@ -108,7 +117,12 @@ func (s *service) openDatabase(ctx context.Context) error {
 		pool.Close()
 		return err
 	}
-	s.pool = pool
+	keys, err := mac.NewRing(s.cfg.SessionKey.Reveal())
+	if err != nil {
+		pool.Close()
+		return err
+	}
+	s.pool, s.auth = pool, newAuth(pool, keys)
 	return nil
 }
 
@@ -145,23 +159,60 @@ func (s *service) closeDatabase(ctx context.Context) error {
 }
 
 func (s *service) router() (*inbound.Router, error) {
+	public, err := url.Parse(s.cfg.PublicURL)
+	if err != nil {
+		return nil, err
+	}
+	secure := public.Scheme == "https"
+	if !secure {
+		s.log.Warn("sign-in cookies are not Secure because TALLYFIN_PUBLIC_URL is plain http; " +
+			"anyone who can read the network can take a session")
+	}
+	deps := web.Deps{
+		Version:          version.Current(),
+		Logger:           s.log,
+		Ready:            map[string]web.Check{"database": s.pool.Ping, "cache": web.WritableDir(s.cfg.CacheDir)},
+		Auth:             s.auth,
+		SecureCookie:     secure,
+		LogSignInAddress: s.cfg.LogSignInAddress,
+	}
 	return inbound.New(inbound.Config{
-		Routes: web.Routes(web.Deps{
-			Version: version.Current(),
-			Logger:  s.log,
-			Ready:   map[string]web.Check{"database": s.pool.Ping, "cache": web.WritableDir(s.cfg.CacheDir)},
-		}),
+		Routes:         web.Routes(deps),
 		Logger:         s.log,
 		TrustedProxies: s.cfg.TrustedProxies,
 		AllowedHosts:   s.cfg.Hosts(),
-		HSTS:           strings.HasPrefix(s.cfg.PublicURL, "https://"),
+		HSTS:           secure,
+		PublicOrigin:   public.Scheme + "://" + public.Host,
+		Authenticate:   deps.Authenticate,
+		VerifyCSRF:     deps.VerifyCSRF,
+		SetupComplete:  s.auth.SetupComplete,
+		// The Host allowlist guards what asks for no credential. When it cannot
+		// be told whether there is an owner, it stays.
+		CredentialLess: func(ctx context.Context) bool {
+			complete, err := s.auth.SetupComplete(ctx)
+			return err != nil || !complete
+		},
 	})
+}
+
+// offerSetup shows the setup token to whoever runs the service, while there is
+// no owner. It goes to the console and never to the log (C12).
+func (s *service) offerSetup(ctx context.Context) error {
+	token, err := s.auth.NewSetupToken(ctx)
+	if err != nil || token == "" {
+		return err
+	}
+	_, err = fmt.Fprintf(s.console, "No owner account yet. Create it with this token (a restart replaces it).\nsetup token: %s\n", token)
+	return err
 }
 
 // listen binds before returning, so an address in use is a failure to start.
 func (s *service) listen(ctx context.Context) error {
 	router, err := s.router()
 	if err != nil {
+		return err
+	}
+	if err := s.offerSetup(ctx); err != nil {
 		return err
 	}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.cfg.HTTPAddr)

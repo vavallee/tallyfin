@@ -70,6 +70,8 @@ func Load(lookup LookupFunc) (Config, error) {
 		TrustedProxies: l.trustedProxies("TALLYFIN_TRUSTED_PROXIES"),
 		AllowedHosts:   l.hostList("TALLYFIN_ALLOWED_HOSTS"),
 		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
+
+		LogSignInAddress: l.boolean("TALLYFIN_LOG_SIGNIN_ADDRESS", true),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {
