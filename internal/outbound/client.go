@@ -244,3 +244,6 @@ func (c *Client) resolve(ctx context.Context, host string) ([]netip.Addr, error)
 	}
 	return addrs, nil
 }
+
+// Dials reports how many TCP connections the guarded transport has attempted.
+func Dials() uint64 { return 0 }

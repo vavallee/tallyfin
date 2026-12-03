@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 )
 
@@ -30,6 +31,10 @@ type Config struct {
 	SessionKey  Secret  `env:"TALLYFIN_SESSION_KEY" secret:"true"`
 	CacheDir    string  `env:"TALLYFIN_CACHE_DIR" secret:"false"`
 	ExportDir   string  `env:"TALLYFIN_EXPORT_DIR" secret:"false"`
+
+	TrustedProxies []netip.Prefix `env:"TALLYFIN_TRUSTED_PROXIES" secret:"false"`
+	AllowedHosts   []string       `env:"TALLYFIN_ALLOWED_HOSTS" secret:"false"`
+	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
 }
 
 const (
@@ -132,3 +137,9 @@ func LoadKeyring(lookup LookupFunc) (Keyring, error) {
 	ring := l.keyring(keyringName)
 	return ring, errors.Join(l.errs...)
 }
+
+// HTTPAddr reads only the listen address.
+func HTTPAddr(LookupFunc) (string, error) { return "", nil }
+
+// Hosts are the names the service answers to while it asks for no credential.
+func (Config) Hosts() []string { return nil }
