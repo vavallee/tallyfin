@@ -37,6 +37,7 @@ func TestDecide(t *testing.T) {
 		"anonymous, protected":             {authz.Principal{}, anyToken, authz.Unauthenticated},
 		"no role is anonymous":             {authz.Principal{AccountID: 1, Method: authz.Session}, anyToken, authz.Unauthenticated},
 		"no method is anonymous":           {authz.Principal{AccountID: 1, Role: authz.Admin}, anyToken, authz.Unauthenticated},
+		"unknown method is anonymous":      {authz.Principal{AccountID: 1, Role: authz.Admin, Method: "basic"}, noToken, authz.Unauthenticated},
 		"admin session":                    {session(authz.Admin), adminOnly, authz.Allow},
 		"viewer, admin route":              {session(authz.Viewer), adminOnly, authz.Forbidden},
 		"user, admin route":                {session(authz.User), adminOnly, authz.Forbidden},
