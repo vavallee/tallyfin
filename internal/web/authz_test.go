@@ -1,0 +1,215 @@
+package web_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/vavallee/tallyfin/internal/domain/authz"
+	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/version"
+	"github.com/vavallee/tallyfin/internal/web"
+)
+
+var admin = authz.Principal{AccountID: 1, Role: authz.Admin, Owner: true, Method: authz.Session}
+
+// caller is one column of the security matrix.
+type caller struct {
+	principal authz.Principal
+	rejected  bool // a credential that does not authenticate
+}
+
+// callers are every kind of caller. M0.9 and M0.10 add real sessions and
+// tokens behind the same names.
+func callers() map[string]caller {
+	all := map[string]caller{
+		"anonymous":     {},
+		"admin":         {principal: admin},
+		"viewer":        {principal: authz.Principal{AccountID: 2, Role: authz.Viewer, Method: authz.Session}},
+		"user":          {principal: authz.Principal{AccountID: 3, Role: authz.User, Method: authz.Session}},
+		"revoked token": {rejected: true},
+		"expired token": {rejected: true},
+		"demoted owner's token": {principal: authz.Principal{
+			AccountID: 1, Role: authz.User, Method: authz.Token, Scopes: authz.Scopes(),
+		}},
+	}
+	for _, scope := range authz.Scopes() {
+		all["token "+string(scope)] = caller{principal: authz.Principal{
+			AccountID: 1, Role: authz.Admin, Method: authz.Token, Scopes: []authz.Scope{scope},
+		}}
+	}
+	return all
+}
+
+// serveAs builds the real router; the X-Test-As header chooses the caller.
+func serveAs(t *testing.T, deps web.Deps) (*inbound.Router, func(who, method, path string) *httptest.ResponseRecorder) {
+	t.Helper()
+	known := callers()
+	r, err := inbound.New(inbound.Config{
+		Routes: web.Routes(deps), AllowedHosts: []string{"stats.example"}, Logger: deps.Logger,
+		Authenticate: func(req *http.Request) (authz.Principal, error) {
+			c := known[req.Header.Get("X-Test-As")]
+			if c.rejected {
+				return authz.Principal{}, inbound.ErrBadCredential
+			}
+			return c.principal, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	parameter := regexp.MustCompile(`\{[^}]*\}`)
+	return r, func(who, method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), method, parameter.ReplaceAllString(path, "1"), nil)
+		req.Host = "stats.example"
+		req.Header.Set("X-Test-As", who)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+}
+
+func deps() web.Deps {
+	return web.Deps{Version: version.Info{Version: "1.2.3", Commit: "abc1234"}}
+}
+
+func TestRouter_EveryRouteInTableAndEveryRowRegistered(t *testing.T) {
+	r, _ := serveAs(t, deps())
+	var table []string
+	for _, route := range web.Routes(deps()) {
+		table = append(table, route.Method+" "+route.Path)
+	}
+	slices.Sort(table)
+
+	registered := r.Registered()
+
+	if len(table) == 0 || !slices.Equal(registered, table) {
+		t.Errorf("registered %v\ntable      %v", registered, table)
+	}
+}
+
+// expected states the rule a second time, from the declaration, so the matrix
+// does not ask authz.Decide what authz.Decide should answer.
+func expected(route inbound.Route, c caller) int {
+	switch {
+	case authz.Public(route.Method, route.Path):
+		return http.StatusOK
+	case c.rejected || c.principal.Role == "":
+		return http.StatusUnauthorized
+	case c.principal.Role != authz.Admin && !slices.Contains(route.Roles, c.principal.Role):
+		return http.StatusForbidden
+	case c.principal.Method == authz.Token &&
+		(route.Scope == "" || route.Scope != authz.AnyToken && !slices.Contains(c.principal.Scopes, route.Scope)):
+		return http.StatusForbidden
+	}
+	return http.StatusOK
+}
+
+func TestSecurityMatrix(t *testing.T) {
+	_, call := serveAs(t, deps())
+
+	for _, route := range web.Routes(deps()) {
+		for name, c := range callers() {
+			got := call(name, route.Method, route.Path).Code
+			if got != http.StatusUnauthorized && got != http.StatusForbidden {
+				got = http.StatusOK // allowed; what the handler answers is its own test
+			}
+			if want := expected(route, c); got != want {
+				t.Errorf("%s %s as %s: %d, want %d", route.Method, route.Path, name, got, want)
+			}
+		}
+	}
+}
+
+// The matrix follows the declarations, so this pins them: widening a route
+// means editing this list.
+func TestRoutes_PolicyIsPinned(t *testing.T) {
+	want := map[string]string{
+		"GET /healthz":             "public",
+		"GET /readyz":              "public",
+		"GET /api/v1/system/info":  "viewer,user * none",
+		"GET /api/v1/me":           "viewer,user * none",
+		"GET /api/v1/openapi.json": "viewer,user * none",
+	}
+
+	got := map[string]string{}
+	for _, route := range web.Routes(deps()) {
+		policy := "public"
+		if !authz.Public(route.Method, route.Path) {
+			var roles []string
+			for _, role := range route.Roles {
+				roles = append(roles, string(role))
+			}
+			policy = strings.Join(roles, ",") + " " + string(route.Scope) + " " + string(route.Data)
+		}
+		got[route.Method+" "+route.Path] = policy
+	}
+
+	for route, policy := range got {
+		if want[route] != policy {
+			t.Errorf("%s is %q, pinned %q", route, policy, want[route])
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("%d routes, %d pinned", len(got), len(want))
+	}
+}
+
+func TestPermitted_IsWhatDecideAllows(t *testing.T) {
+	table := []inbound.Route{
+		{Method: "GET", Path: "/healthz"},
+		{Method: "GET", Path: "/own", Roles: []authz.Role{authz.User}, Scope: "history:read", Data: authz.OwnData},
+		{Method: "PUT", Path: "/settings", Scope: "settings:write", Data: authz.NoData},
+	}
+	for name, want := range map[string][]string{
+		"admin":                 {"/healthz", "/own", "/settings"},
+		"user":                  {"/healthz", "/own"},
+		"viewer":                {"/healthz"},
+		"token settings:write":  {"/healthz", "/settings"},
+		"demoted owner's token": {"/healthz", "/own"},
+	} {
+		var got []string
+		for _, endpoint := range web.Permitted(callers()[name].principal, table) {
+			got = append(got, endpoint.Path)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestMe_DescribesThePrincipal(t *testing.T) {
+	_, call := serveAs(t, deps())
+
+	w := call("token history:read", http.MethodGet, "/api/v1/me")
+	var me struct {
+		AccountID int64
+		Role      string
+		Owner     bool
+		Method    string
+		Scopes    []string
+		Routes    []web.Endpoint
+	}
+	err := json.Unmarshal(w.Body.Bytes(), &me)
+
+	want := web.Permitted(callers()["token history:read"].principal, web.Routes(deps()))
+	if err != nil || w.Code != http.StatusOK || me.AccountID != 1 || me.Role != "admin" || me.Owner ||
+		me.Method != "token" || !slices.Equal(me.Scopes, []string{"history:read"}) ||
+		len(want) == 0 || !slices.Equal(me.Routes, want) {
+		t.Errorf("me = %d %s (%v)", w.Code, w.Body, err)
+	}
+}
+
+func TestMe_SessionHasAnEmptyScopeList(t *testing.T) {
+	_, call := serveAs(t, deps())
+
+	w := call("admin", http.MethodGet, "/api/v1/me")
+
+	if !strings.Contains(w.Body.String(), `"scopes":[]`) {
+		t.Errorf("me = %s", w.Body)
+	}
+}

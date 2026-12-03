@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 )
 
@@ -23,7 +24,7 @@ func ok(w http.ResponseWriter, _ *http.Request) error {
 }
 
 func get(path string, h inbound.Handler) inbound.Route {
-	return inbound.Route{Method: http.MethodGet, Path: path, Handle: h}
+	return inbound.Route{Method: http.MethodGet, Path: path, Handle: h, Data: authz.NoData}
 }
 
 func router(t *testing.T, cfg inbound.Config) *inbound.Router {
@@ -31,11 +32,16 @@ func router(t *testing.T, cfg inbound.Config) *inbound.Router {
 	if cfg.Routes == nil {
 		cfg.Routes = []inbound.Route{
 			get("/x", ok),
-			{Method: http.MethodPost, Path: "/x", Handle: ok},
+			{Method: http.MethodPost, Path: "/x", Data: authz.NoData, Handle: ok},
 		}
 	}
 	if cfg.AllowedHosts == nil {
 		cfg.AllowedHosts = []string{"stats.example"}
+	}
+	if cfg.Authenticate == nil { // tests of other stages run as an admin
+		cfg.Authenticate = func(*http.Request) (authz.Principal, error) {
+			return authz.Principal{AccountID: 1, Role: authz.Admin, Method: authz.Session}, nil
+		}
 	}
 	r, err := inbound.New(cfg)
 	if err != nil {
@@ -102,7 +108,7 @@ func expectProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code 
 func TestMiddleware_OrderIsFixed(t *testing.T) {
 	want := []string{
 		"request_id", "forwarded", "host", "recover", "security_headers",
-		"body_cap", "content_type", "deadline", "audit",
+		"body_cap", "content_type", "authenticate", "authorize", "deadline", "audit",
 	}
 
 	got := router(t, inbound.Config{}).Stages()
@@ -215,7 +221,7 @@ func TestHost_ForwardedHostFromTrustedProxyIsCheckedToo(t *testing.T) {
 func TestHost_AnyAcceptedWhenCredentialsAreRequiredOrTheRouteSaysSo(t *testing.T) {
 	signedIn := router(t, inbound.Config{CredentialLess: func(context.Context) bool { return false }})
 	open := router(t, inbound.Config{Routes: []inbound.Route{
-		{Method: http.MethodGet, Path: "/x", Handle: ok, AnyHost: true},
+		{Method: http.MethodGet, Path: "/x", Data: authz.NoData, Handle: ok, AnyHost: true},
 	}})
 
 	for _, w := range []*httptest.ResponseRecorder{
@@ -324,8 +330,8 @@ func post(body, contentType string) call {
 
 func TestBodyCap_DefaultAndPerRoute(t *testing.T) {
 	r := router(t, inbound.Config{Routes: []inbound.Route{
-		{Method: http.MethodPost, Path: "/x", Handle: ok},
-		{Method: http.MethodPost, Path: "/small", Handle: ok, BodyCap: 4},
+		{Method: http.MethodPost, Path: "/x", Data: authz.NoData, Handle: ok},
+		{Method: http.MethodPost, Path: "/small", Data: authz.NoData, Handle: ok, BodyCap: 4},
 	}})
 	tooBig := strings.Repeat("a", inbound.DefaultBodyCap+1)
 	small := post("12345", "application/json")
@@ -354,7 +360,7 @@ func TestContentType_JSONRequiredForABody(t *testing.T) {
 
 func TestDecodeJSON(t *testing.T) {
 	r := router(t, inbound.Config{Routes: []inbound.Route{
-		{Method: http.MethodPost, Path: "/x", BodyCap: 32, Handle: func(w http.ResponseWriter, req *http.Request) error {
+		{Method: http.MethodPost, Path: "/x", Data: authz.NoData, BodyCap: 32, Handle: func(w http.ResponseWriter, req *http.Request) error {
 			var in struct{ Name string }
 			if err := inbound.DecodeJSON(req, &in); err != nil {
 				return err
@@ -419,7 +425,7 @@ func TestAudit_HookRunsForDeclaredRoutesWithTheStatus(t *testing.T) {
 		Audit: func(_ context.Context, e inbound.AuditEvent) { events = append(events, e) },
 		Routes: []inbound.Route{
 			get("/x", ok),
-			{Method: http.MethodPost, Path: "/x", Audit: "thing.created", Handle: failing(
+			{Method: http.MethodPost, Path: "/x", Data: authz.NoData, Audit: "thing.created", Handle: failing(
 				&inbound.Problem{Status: http.StatusConflict, Code: "conflict"})},
 		},
 	})
@@ -450,7 +456,7 @@ func TestAudit_EscapedPathParameter(t *testing.T) {
 	var actions []string
 	r := router(t, inbound.Config{
 		Audit:  func(_ context.Context, e inbound.AuditEvent) { actions = append(actions, e.Action) },
-		Routes: []inbound.Route{{Method: http.MethodPost, Path: "/x/{id}", Handle: ok, Audit: "x.changed"}},
+		Routes: []inbound.Route{{Method: http.MethodPost, Path: "/x/{id}", Data: authz.NoData, Handle: ok, Audit: "x.changed"}},
 	})
 
 	w := serve(r, call{method: http.MethodPost, target: "/x/a%2Fb"})

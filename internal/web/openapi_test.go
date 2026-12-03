@@ -1,0 +1,155 @@
+package web_test
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+
+	"github.com/vavallee/tallyfin/internal/domain/authz"
+	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/web"
+)
+
+// spec is the document as the server serves it.
+func spec(t *testing.T) *openapi3.T {
+	t.Helper()
+	_, call := serveAs(t, deps())
+	w := call("admin", http.MethodGet, "/api/v1/openapi.json")
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("openapi.json = %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	loader := openapi3.NewLoader() // external references stay refused
+	doc, err := loader.LoadFromData(w.Body.Bytes())
+	if err != nil {
+		t.Fatalf("load the document: %v", err)
+	}
+	return doc
+}
+
+// operations is the document's "METHOD path" set.
+func operations(doc *openapi3.T) map[string]*openapi3.Operation {
+	found := map[string]*openapi3.Operation{}
+	for path, item := range doc.Paths.Map() {
+		for method, operation := range item.Operations() {
+			found[method+" "+path] = operation
+		}
+	}
+	return found
+}
+
+func TestOpenAPI_DocumentIsValid(t *testing.T) {
+	doc := spec(t)
+
+	if err := doc.Validate(t.Context()); err != nil {
+		t.Errorf("not a valid document: %v", err)
+	}
+	if !strings.HasPrefix(doc.OpenAPI, "3.1") {
+		t.Errorf("openapi = %q", doc.OpenAPI)
+	}
+}
+
+// describes checks one operation states the route's rule.
+func describes(t *testing.T, key string, route inbound.Route, operation *openapi3.Operation) {
+	t.Helper()
+	if authz.Public(route.Method, route.Path) {
+		if operation.Security == nil || len(*operation.Security) != 0 || operation.Extensions["x-roles"] != nil {
+			t.Errorf("%s is public: want security [] and no x-roles", key)
+		}
+		return
+	}
+	var roles []string
+	listed, _ := operation.Extensions["x-roles"].([]any)
+	for _, role := range listed {
+		name, _ := role.(string)
+		roles = append(roles, name)
+	}
+	want := []string{"admin"}
+	for _, role := range route.Roles {
+		want = append(want, string(role))
+	}
+	sort.Strings(roles)
+	sort.Strings(want)
+	scope, _ := operation.Extensions["x-token-scope"].(string)
+	if !slices.Equal(roles, want) || scope != string(route.Scope) || operation.Security != nil {
+		t.Errorf("%s: x-roles %v x-token-scope %q, want %v %q and the global security", key, roles, scope, want, route.Scope)
+	}
+	for _, status := range []string{"401", "403"} {
+		if operation.Responses.Value(status) == nil {
+			t.Errorf("%s does not describe %s", key, status)
+		}
+	}
+}
+
+func TestOpenAPI_MatchesRouteTableBothWays(t *testing.T) {
+	doc := spec(t)
+	documented := operations(doc)
+
+	for _, route := range web.Routes(deps()) {
+		key := route.Method + " " + route.Path
+		operation, ok := documented[key]
+		if !ok {
+			t.Errorf("%s is not in the document", key)
+			continue
+		}
+		describes(t, key, route, operation)
+		delete(documented, key)
+	}
+
+	for key := range documented {
+		t.Errorf("%s is documented and not routed", key)
+	}
+	if len(doc.Security) == 0 {
+		t.Error("the document has no global security requirement")
+	}
+}
+
+// conforms checks a response against what the document promises for it.
+func conforms(t *testing.T, doc *openapi3.T, method, path string, w *httptest.ResponseRecorder) {
+	t.Helper()
+	item := doc.Paths.Value(path)
+	operation := item.GetOperation(method)
+	if operation.Responses.Status(w.Code) == nil {
+		t.Errorf("%s %s answered an undocumented %d", method, path, w.Code)
+		return
+	}
+	err := openapi3filter.ValidateResponse(t.Context(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{
+			Request: httptest.NewRequestWithContext(t.Context(), method, path, nil),
+			Route:   &routers.Route{Spec: doc, Path: path, PathItem: item, Method: method, Operation: operation},
+		},
+		Status: w.Code, Header: w.Header(), Body: io.NopCloser(bytes.NewReader(w.Body.Bytes())),
+		Options: &openapi3filter.Options{IncludeResponseStatus: true},
+	})
+	if err != nil {
+		t.Errorf("%s %s %d does not match the document: %v\n%s", method, path, w.Code, err, w.Body)
+	}
+}
+
+// Every operation is called, so a new one cannot go unchecked. An operation
+// that needs a request body or a particular row will need its own probe here.
+func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
+	doc := spec(t)
+	_, call := serveAs(t, deps())
+
+	for key := range operations(doc) {
+		method, path, _ := strings.Cut(key, " ")
+		if method != http.MethodGet {
+			t.Errorf("%s has no probe", key)
+			continue
+		}
+		conforms(t, doc, method, path, call("admin", method, path))
+		if !authz.Public(method, path) {
+			conforms(t, doc, method, path, call("anonymous", method, path))
+			conforms(t, doc, method, path, call("token history:read", method, path))
+		}
+	}
+}

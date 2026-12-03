@@ -71,7 +71,7 @@ Dependencies point inward (CLAUDE.md): domain packages import neither
 
 | Layer | Packages (proposed) | Imports |
 |---|---|---|
-| Domain | `internal/domain/play` (L1–L19 as pure functions over snapshots), `internal/domain/notify` (conditions, templates), `internal/domain/stats` (bucket arithmetic), `internal/domain/netpolicy` (address policy and URL validator, 2.2) | standard library only |
+| Domain | `internal/domain/play` (L1–L19 as pure functions over snapshots), `internal/domain/notify` (conditions, templates), `internal/domain/stats` (bucket arithmetic), `internal/domain/netpolicy` (address policy and URL validator, 2.2), `internal/domain/upstream` (request classification, breaker, 2.4), `internal/domain/authz` (who may call a route, 3.4) | standard library only |
 | Ports | interfaces declared next to their domain consumer | domain |
 | Adapters | `internal/store` (pgx, SQL), `internal/jellyfin` (typed Jellyfin client), `internal/outbound` (API manager, outbound), `internal/inbound` (auth, route table, limits), `internal/notify/agents`, `internal/jobs`, `internal/web` | domain, ports |
 | Composition | `cmd/tallyfin` | everything; wiring only |
@@ -328,15 +328,32 @@ methods need the CSRF header; token requests do not (B13).
 Every route is declared once:
 
 ```go
-route{Method: "POST", Path: "/api/v1/activity/{id}/stop",
-      Roles: roles(Admin), Scope: "sessions:control", Data: All,
-      Limit: limitWrite, Body: 4 << 10, Audit: "play.stop_requested"}
+inbound.Route{Method: "POST", Path: "/api/v1/activity/{id}/stop",
+      Scope: "sessions:control", Data: authz.AllData,
+      BodyCap: 4 << 10, Audit: "play.stop_requested", Handle: stopPlay}
 ```
+
+| Field | Meaning |
+|---|---|
+| `Roles` | Roles besides `admin` that may call the route. Empty means `admin` only. |
+| `Scope` | The scope a token needs. `authz.AnyToken` accepts any valid token; empty refuses every token. |
+| `Data` | `authz.NoData`, `authz.OwnData` (rows filtered to the caller's linked users) or `authz.AllData`. Required unless the route is unauthenticated. |
+
+A rate-limit class joins the declaration with the limiter (3.5). Building the
+router fails on a declaration that cannot be enforced as written: an unknown
+role, scope or data scope; `viewer` on a method other than GET; `user` on
+`AllData`; roles or a scope on an unauthenticated route.
+
+Authentication, authorisation, deadline and audit are built into each route's
+own handler, so what is enforced is the declaration of the route that was
+dispatched to. A refused request does not reach the audit hook. Lint forbids
+importing the router library outside `internal/inbound` and registering on
+`net/http`'s multiplexer.
 
 The router is built from this table; enforcement is derived from the
 declaration, not added separately (legacy design: declaration and enforcement
 were separate and could drift). Unauthenticated routes are an explicit
-method-and-path list (B12). Lower roles are allow-listed: a new route is closed
+method-and-path list in `internal/domain/authz` (B12). Lower roles are allow-listed: a new route is closed
 to `user` and `viewer` until listed.
 
 Tests: (a) walk the chi router and assert every registered route is in the table

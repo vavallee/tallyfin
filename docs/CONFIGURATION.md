@@ -53,6 +53,9 @@ domain at your server. It includes the server's LAN address: if you browse to
 it by address, add the address to `TALLYFIN_ALLOWED_HOSTS` or set it in
 `TALLYFIN_PUBLIC_URL`. `/healthz` and `/readyz` answer under any name.
 
+Until sign-in is built, those two are also the only routes that answer without a
+credential; the rest of the API returns 401.
+
 ## Reverse proxies
 
 `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `Remote-User` and

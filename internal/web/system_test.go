@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/version"
 	"github.com/vavallee/tallyfin/internal/web"
@@ -19,7 +20,10 @@ import (
 
 func get(t *testing.T, deps web.Deps, path, host string) *httptest.ResponseRecorder {
 	t.Helper()
-	r, err := inbound.New(inbound.Config{Routes: web.Routes(deps), AllowedHosts: []string{"stats.example"}, Logger: deps.Logger})
+	r, err := inbound.New(inbound.Config{
+		Routes: web.Routes(deps), AllowedHosts: []string{"stats.example"}, Logger: deps.Logger,
+		Authenticate: func(*http.Request) (authz.Principal, error) { return admin, nil },
+	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
