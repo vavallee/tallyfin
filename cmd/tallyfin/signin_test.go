@@ -81,6 +81,10 @@ func TestServe_SetupSignInAndSignOut(t *testing.T) {
 		map[string]string{"setupToken": token, "username": "owner", "password": ownerPassword})
 	signedIn, signedBody := c.call(http.MethodPost, "/api/v1/auth/sign-in", account)
 	me, meBody := c.call(http.MethodGet, "/api/v1/me", nil)
+	if status, audited := c.call(http.MethodGet, "/api/v1/audit", nil); status != http.StatusOK ||
+		!strings.Contains(audited, `"auth.sign_in"`) {
+		t.Errorf("audit = %d %s", status, audited)
+	}
 	cookie := c.cookie
 	out, outBody := c.call(http.MethodPost, "/api/v1/auth/sign-out", nil)
 	c.cookie = cookie
@@ -117,6 +121,10 @@ func resetThenSignIn(t *testing.T, databaseURL string, vars map[string]string) {
 	b := &client{t: t, base: "http://" + s.addr}
 	old, _ := b.call(http.MethodPost, "/api/v1/auth/sign-in", map[string]string{"username": "owner", "password": ownerPassword})
 	fresh, _ := b.call(http.MethodPost, "/api/v1/auth/sign-in", map[string]string{"username": "owner", "password": "a whole new password"})
+	status, audited := b.call(http.MethodGet, "/api/v1/audit", nil)
+	if status != http.StatusOK || !strings.Contains(audited, `"account.password_reset"`) {
+		t.Errorf("audit = %d %s", status, audited)
+	}
 	if err := s.stop(); err != nil {
 		t.Fatal(err)
 	}

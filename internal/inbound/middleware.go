@@ -1,6 +1,7 @@
 package inbound
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -18,6 +19,7 @@ type contextKey int
 const (
 	requestIDKey contextKey = iota
 	clientKey
+	subjectKey
 	principalKey
 )
 
@@ -202,6 +204,18 @@ func (rt *Router) deadline(_ Route, next http.Handler) http.Handler {
 	})
 }
 
+// Annotate adds to what the audit event of this request will say. Zero fields
+// leave what is there. It does nothing on a route that is not audited.
+func Annotate(ctx context.Context, s Subject) {
+	noted, ok := ctx.Value(subjectKey).(*Subject)
+	if !ok {
+		return
+	}
+	noted.AccountID = cmp.Or(s.AccountID, noted.AccountID)
+	noted.Method = cmp.Or(s.Method, noted.Method)
+	noted.Target = cmp.Or(s.Target, noted.Target)
+}
+
 // audit reports each call to a route that declares an action, including one
 // that panicked.
 func (rt *Router) audit(route Route, next http.Handler) http.Handler {
@@ -211,9 +225,12 @@ func (rt *Router) audit(route Route, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		status := http.StatusInternalServerError
+		subject := &Subject{}
+		r = r.WithContext(context.WithValue(r.Context(), subjectKey, subject))
 		defer func() {
 			rt.cfg.Audit(context.WithoutCancel(r.Context()), AuditEvent{
 				Action: action, Status: status, RequestID: RequestID(r.Context()), Client: ClientFrom(r.Context()),
+				Subject: *subject,
 			})
 		}()
 		next.ServeHTTP(w, r)

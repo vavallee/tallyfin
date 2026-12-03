@@ -6,10 +6,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/netip"
 	"sync/atomic"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
@@ -109,12 +111,17 @@ type Config struct {
 	Now    func() time.Time // time.Now when nil
 	// TokensDisabled refuses every API token and the minting of new ones.
 	TokensDisabled bool
+	// Audit records what happens outside a request that records itself.
+	Audit *audit.Recorder
 }
 
 // Signed is a new session as its owner receives it.
 type Signed struct {
 	Token   string
 	Expires time.Time
+	// AccountID is set whenever the account is known, also when SignIn refuses
+	// it, so that the refusal can be recorded against it.
+	AccountID int64
 }
 
 const (
@@ -198,13 +205,14 @@ func (s *Service) SignIn(ctx context.Context, username, password string, from ne
 	if err != nil && !errors.Is(err, ErrNoAccount) {
 		return Signed{}, err
 	}
+	refused := Signed{AccountID: account.ID}
 	rehash, err := s.check(ctx, account, password)
 	if err != nil {
-		return Signed{}, err
+		return refused, err
 	}
 	if rehash {
 		if err := s.rehash(ctx, account, password); err != nil {
-			return Signed{}, err
+			return refused, err
 		}
 	}
 	return s.start(ctx, account.ID, from, &account.PasswordVersion)
@@ -259,7 +267,7 @@ func (s *Service) start(ctx context.Context, accountID int64, from netip.Addr, v
 	if err != nil {
 		return Signed{}, err
 	}
-	return Signed{Token: token, Expires: expires}, nil
+	return Signed{Token: token, Expires: expires, AccountID: accountID}, nil
 }
 
 // Authenticate returns who holds the session token.
@@ -324,9 +332,17 @@ func (s *Service) ResetPassword(ctx context.Context, username, replacement strin
 	if err != nil {
 		return Changed{}, err
 	}
-	return s.cfg.Store.ChangePassword(ctx, PasswordChange{
+	changed, err := s.cfg.Store.ChangePassword(ctx, PasswordChange{
 		AccountID: account.ID, Hash: hash, Enable: true, RevokeTokens: true,
 	})
+	if err != nil {
+		return Changed{}, err
+	}
+	s.cfg.Audit.Record(ctx, audit.Event{
+		Action: audit.PasswordReset, Outcome: audit.Success, Method: "cli",
+		Target: fmt.Sprintf("account %d, %d sessions ended, %d tokens revoked", account.ID, changed.Revoked, changed.Tokens),
+	})
+	return changed, nil
 }
 
 // CSRFToken is the value a browser sends back to show a request is its own. It

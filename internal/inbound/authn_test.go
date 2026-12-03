@@ -181,3 +181,22 @@ func TestRouter_RegisteredListsWhatIsServed(t *testing.T) {
 		t.Errorf("Registered() = %v, want %v", got, want)
 	}
 }
+
+func TestAudit_HandlerNamesTheSubject(t *testing.T) {
+	var got inbound.Subject
+	r := router(t, inbound.Config{
+		Audit: func(_ context.Context, e inbound.AuditEvent) { got = e.Subject },
+		Routes: []inbound.Route{{Method: http.MethodPost, Path: "/api/v1/auth/sign-in", Audit: "auth.sign_in",
+			Handle: func(w http.ResponseWriter, req *http.Request) error {
+				inbound.Annotate(req.Context(), inbound.Subject{AccountID: 4, Method: "password"})
+				inbound.Annotate(req.Context(), inbound.Subject{Target: "thing"})
+				return ok(w, req)
+			}}},
+	})
+
+	serve(r, call{method: http.MethodPost, target: "/api/v1/auth/sign-in"})
+
+	if got != (inbound.Subject{AccountID: 4, Method: "password", Target: "thing"}) {
+		t.Errorf("subject = %+v", got)
+	}
+}

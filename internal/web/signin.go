@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -80,10 +81,12 @@ func (d Deps) createOwner(w http.ResponseWriter, r *http.Request) error {
 	if err := inbound.DecodeJSON(r, &in); err != nil {
 		return err
 	}
+	inbound.Annotate(r.Context(), inbound.Subject{Method: "setup"})
 	id, err := d.Auth.CreateOwner(r.Context(), in.SetupToken, in.Username, in.Password)
 	if err != nil {
 		return problem(err, "password")
 	}
+	inbound.Annotate(r.Context(), inbound.Subject{AccountID: id})
 	return inbound.WriteJSON(w, http.StatusCreated, struct {
 		AccountID int64 `json:"accountId"`
 	}{id})
@@ -98,6 +101,7 @@ func (d Deps) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err := inbound.DecodeJSON(r, &in); err != nil {
 		return err
 	}
+	inbound.Annotate(r.Context(), inbound.Subject{Method: "password"})
 	// Counted whether or not the account exists, so a refusal says nothing
 	// about which names do. A name no account can have is counted by address
 	// only.
@@ -108,6 +112,7 @@ func (d Deps) signIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	from := inbound.ClientFrom(r.Context()).Addr
 	signed, err := d.Auth.SignIn(r.Context(), in.Username, in.Password, from)
+	inbound.Annotate(r.Context(), inbound.Subject{AccountID: signed.AccountID})
 	if err != nil {
 		if errors.Is(err, auth.ErrCredentials) {
 			d.logFailedSignIn(r)
@@ -146,7 +151,9 @@ func (d Deps) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := inbound.DecodeJSON(r, &in); err != nil {
 		return err
 	}
-	signed, err := d.Auth.ChangePassword(r.Context(), inbound.PrincipalFrom(r.Context()).AccountID,
+	account := inbound.PrincipalFrom(r.Context()).AccountID
+	inbound.Annotate(r.Context(), inbound.Subject{Target: "account " + strconv.FormatInt(account, 10)})
+	signed, err := d.Auth.ChangePassword(r.Context(), account,
 		in.CurrentPassword, in.NewPassword, inbound.ClientFrom(r.Context()).Addr)
 	if errors.Is(err, auth.ErrCredentials) {
 		// Not 401: the session is good, and a client must not drop it.

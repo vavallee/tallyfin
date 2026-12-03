@@ -154,6 +154,16 @@ they know, which keeps its owner from signing in while they keep it up.
 Sessions already open and API tokens are not affected. Each table holds 10 000
 keys; while one is full, keys it does not hold are refused.
 
+## Audit log
+
+Setup, sign-ins (successful and not), sign-out, password changes and resets,
+token creation, revocation and use from a new address are recorded with the
+time, account, client address and outcome. `admin` and `viewer` accounts read it
+at `GET /api/v1/audit?limit=50`, following `nextCursor` with `&cursor=`.
+Requests refused by a rate limit or for lack of permission are not recorded.
+Entries are kept; the retention purge is not built yet. With the three-role
+database setup the service cannot change or remove them.
+
 ## Commands that need less
 
 `serve` needs the whole configuration. `healthcheck` reads only

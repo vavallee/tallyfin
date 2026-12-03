@@ -538,6 +538,11 @@ integration workflow green on all four images; `make check` green.
     (M0.3) passes against the writer.
 - **Depends on:** M0.3, M0.8.
 - **Legacy:** carries audit as is.
+- **Moved:** settings change events are recorded where settings are first
+  written (M0.15); upstream policy changes and address-policy refusals where the
+  outbound manager and server API are wired (M1.3). The writers for settings and
+  refusals exist (`audit.SettingsChanged`, `audit.Upstreams`). Role changes have
+  no route yet.
 
 ### M0.13 Job runner and retention jobs (M)
 
@@ -588,6 +593,7 @@ integration workflow green on all four images; `make check` green.
   write-only (`configured: true`, empty keeps, explicit clear removes).
 - **Implements:** A §2.6 (write-only), A §4.4 (`setting`); B7, B32; C3, C17;
   S §3.12 `get_settings`.
+- **Also:** record each change with `audit.SettingsChanged` (from M0.12).
 - **Acceptance tests:**
   - [ ] `TestSettings_UnknownKeyRefused`.
   - [ ] `TestSettings_SecretNeverReturned_ConfiguredFlagOnly` (contract test
@@ -766,6 +772,8 @@ and C20 tests green; frontend CI live.
   S §3.12 `get_server_list`, `get_servers_info`, `get_server_identity`,
   `get_server_info`, `get_server_id`, `get_server_friendly_name`,
   `server_status`; S §3.13 server tab and server identifier rows; B8, B9; C4.
+- **Also:** give the outbound manager `audit.Upstreams` as its events, and
+  audit server and upstream policy changes (from M0.12).
 - **Acceptance tests:**
   - [ ] `TestServers_SameSystemIDTwiceRefused`.
   - [ ] `TestServers_CredentialWriteOnly` (contract).

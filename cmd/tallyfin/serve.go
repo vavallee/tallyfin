@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
@@ -76,6 +77,7 @@ type service struct {
 	log     *slog.Logger
 	console io.Writer
 	auth    *auth.Service
+	audit   *audit.Recorder
 	pool    *pgxpool.Pool
 	server  *http.Server
 	failed  chan error
@@ -122,7 +124,8 @@ func (s *service) openDatabase(ctx context.Context) error {
 		pool.Close()
 		return err
 	}
-	s.pool, s.auth = pool, newAuth(pool, keys, s.cfg.APIEnabled)
+	s.pool, s.audit = pool, newAudit(pool, s.log)
+	s.auth = newAuth(pool, keys, s.cfg.APIEnabled, s.audit)
 	return nil
 }
 
@@ -175,6 +178,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Auth:             s.auth,
 		SecureCookie:     secure,
 		LogSignInAddress: s.cfg.LogSignInAddress,
+		Audit:            s.audit,
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
@@ -186,6 +190,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Authenticate:   deps.Authenticate,
 		VerifyCSRF:     deps.VerifyCSRF,
 		SetupComplete:  s.auth.SetupComplete,
+		Audit:          deps.RecordAudit,
 		// The Host allowlist guards what asks for no credential. When it cannot
 		// be told whether there is an owner, it stays.
 		CredentialLess: func(ctx context.Context) bool {

@@ -71,13 +71,19 @@ func TestAccounts_TouchListAndRevokeToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	touchErr := accounts.TouchToken(ctx, id, created, netip.Addr{}, time.Minute)
+	from := netip.MustParseAddr("192.0.2.1")
+	newFirst, firstErr := accounts.TouchToken(ctx, id, created, from, time.Minute)
+	newSoon, soonErr := accounts.TouchToken(ctx, id, created, netip.Addr{}, time.Minute)
+	newSame, sameErr := accounts.TouchToken(ctx, id, created.Add(time.Hour), from, time.Minute)
+	newNone, noneErr := accounts.TouchToken(ctx, id, created.Add(2*time.Hour), netip.Addr{}, time.Minute)
+	touchErr := errors.Join(firstErr, soonErr, sameErr, noneErr)
 	listed, listErr := accounts.Tokens(ctx, owner)
 	revokeErr := accounts.RevokeToken(ctx, owner, id, created)
 	revoked, _ := accounts.Token(ctx, "abc")
 	again := accounts.RevokeToken(ctx, owner, id, created)
 
-	if touchErr != nil || listErr != nil || len(listed) != 1 || listed[0].LastUsed == nil || listed[0].LastUsedAddress.IsValid() {
+	if touchErr != nil || listErr != nil || len(listed) != 1 || listed[0].LastUsed == nil || listed[0].LastUsedAddress.IsValid() ||
+		!newFirst || newSoon || newSame || !newNone {
 		t.Errorf("listed %+v, %v %v", listed, touchErr, listErr)
 	}
 	if revokeErr != nil || !revoked.Revoked || !errors.Is(again, auth.ErrNoToken) {
