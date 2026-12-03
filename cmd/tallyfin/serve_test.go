@@ -192,7 +192,7 @@ func TestServe_MigratesServesAndStops(t *testing.T) {
 	if status != http.StatusConflict || !strings.Contains(body, `"setup_required"`) || err != nil {
 		t.Errorf("info = %d %s, stop = %v", status, body, err)
 	}
-	for _, want := range []string{"004_session_idle.sql", "listening", "stopped"} {
+	for _, want := range []string{"004_sign_in.sql", "listening", "stopped"} {
 		if !strings.Contains(s.log.String(), want) {
 			t.Errorf("log does not mention %q:\n%s", want, s.log)
 		}

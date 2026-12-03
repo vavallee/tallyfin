@@ -91,13 +91,13 @@ func (a *Accounts) CreateOwner(ctx context.Context, username, passwordHash strin
 	return id, nil
 }
 
-const localAccount = `select a.id, a.role, a.is_owner, a.disabled, coalesce(i.password_hash, '')
+const localAccount = `select a.id, a.role, a.is_owner, a.disabled, coalesce(i.password_hash, ''), i.password_version
 	from account a join identity i on i.account_id = a.id and i.provider = 'local' `
 
 func (a *Accounts) account(ctx context.Context, where string, value any) (auth.Account, error) {
 	var found auth.Account
 	err := a.pool.QueryRow(ctx, localAccount+where, value).
-		Scan(&found.ID, &found.Role, &found.Owner, &found.Disabled, &found.PasswordHash)
+		Scan(&found.ID, &found.Role, &found.Owner, &found.Disabled, &found.PasswordHash, &found.PasswordVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return auth.Account{}, auth.ErrNoAccount
 	}
@@ -114,31 +114,37 @@ func (a *Accounts) AccountByID(ctx context.Context, id int64) (auth.Account, err
 	return a.account(ctx, `where a.id = $1`, id)
 }
 
-const setPasswordHash = `update identity set password_hash = $2 where account_id = $1 and provider = 'local'`
+const revokeAccountSessions = `update session set revoked_at = now() where account_id = $1 and revoked_at is null`
 
 // Rehash implements auth.Store.
-func (a *Accounts) Rehash(ctx context.Context, accountID int64, passwordHash string) error {
-	_, err := a.pool.Exec(ctx, setPasswordHash, accountID, passwordHash)
+func (a *Accounts) Rehash(ctx context.Context, accountID, version int64, passwordHash string) error {
+	_, err := a.pool.Exec(ctx, `update identity set password_hash = $3
+		where account_id = $1 and provider = 'local' and password_version = $2`, accountID, version, passwordHash)
 	return err
 }
 
-const revokeAccountSessions = `update session set revoked_at = now() where account_id = $1 and revoked_at is null`
-
 // ChangePassword implements auth.Store.
-func (a *Accounts) ChangePassword(ctx context.Context, accountID int64, passwordHash string, enable bool) (int64, error) {
-	var revoked int64
+func (a *Accounts) ChangePassword(ctx context.Context, change auth.PasswordChange) (auth.Changed, error) {
+	var done auth.Changed
 	err := pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, setPasswordHash, accountID, passwordHash); err != nil {
+		err := tx.QueryRow(ctx, `update identity set password_hash = $2, password_version = password_version + 1
+			where account_id = $1 and provider = 'local' and ($3::bigint is null or password_version = $3)
+			returning password_version`, change.AccountID, change.Hash, change.IfVersion).Scan(&done.Version)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.ErrCredentials
+		}
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update account set disabled = disabled and not $2 where id = $1`, accountID, enable); err != nil {
+		if _, err := tx.Exec(ctx, `update account set disabled = disabled and not $2 where id = $1`,
+			change.AccountID, change.Enable); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, revokeAccountSessions, accountID)
-		revoked = tag.RowsAffected()
+		tag, err := tx.Exec(ctx, revokeAccountSessions, change.AccountID)
+		done.Revoked = tag.RowsAffected()
 		return err
 	})
-	return revoked, err
+	return done, err
 }
 
 // SetRole changes an account's role and ends its sessions.
@@ -152,15 +158,30 @@ func (a *Accounts) SetRole(ctx context.Context, accountID int64, role authz.Role
 	})
 }
 
-// CreateSession implements auth.Store.
+// CreateSession implements auth.Store. The share lock on the identity row
+// makes a concurrent password change wait for this insert, and so revoke it, or
+// makes this insert wait for the change, and so find the version stale.
 func (a *Accounts) CreateSession(ctx context.Context, s auth.NewSession) error {
 	var address *netip.Addr
 	if s.Address.IsValid() {
 		address = &s.Address
 	}
-	_, err := a.pool.Exec(ctx, `insert into session (token_hmac, key_id, account_id, address, created_at, last_seen_at, expires_at)
-		values ($1, $2, $3, $4, $5, $5, $6)`, s.Token.MAC, s.Token.KeyID, s.AccountID, address, s.Created, s.Expires)
-	return err
+	return pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
+		if s.PasswordVersion != nil {
+			var current int64
+			err := tx.QueryRow(ctx, `select password_version from identity
+				where account_id = $1 and provider = 'local' for share`, s.AccountID).Scan(&current)
+			if errors.Is(err, pgx.ErrNoRows) || err == nil && current != *s.PasswordVersion {
+				return auth.ErrCredentials
+			}
+			if err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `insert into session (token_hmac, key_id, account_id, address, created_at, last_seen_at, expires_at)
+			values ($1, $2, $3, $4, $5, $5, $6)`, s.Token.MAC, s.Token.KeyID, s.AccountID, address, s.Created, s.Expires)
+		return err
+	})
 }
 
 // Session implements auth.Store.

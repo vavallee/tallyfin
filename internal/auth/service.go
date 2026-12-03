@@ -36,6 +36,8 @@ type Account struct {
 	Owner        bool
 	Disabled     bool
 	PasswordHash string
+	// PasswordVersion changes when the password does, not when it is rehashed.
+	PasswordVersion int64
 }
 
 // Session is a stored session with the account it belongs to.
@@ -52,6 +54,22 @@ type NewSession struct {
 	AccountID        int64
 	Address          netip.Addr
 	Created, Expires time.Time
+	// PasswordVersion, when set, is the password the session was earned with:
+	// the session is not created if it has changed since.
+	PasswordVersion *int64
+}
+
+// PasswordChange replaces a password and revokes every session of the account.
+type PasswordChange struct {
+	AccountID int64
+	Hash      string
+	IfVersion *int64 // the password that was proven, when one was
+	Enable    bool   // also enable a disabled account
+}
+
+// Changed is what a PasswordChange did.
+type Changed struct {
+	Revoked, Version int64
 }
 
 // Store keeps accounts, sessions and the setup token.
@@ -66,11 +84,12 @@ type Store interface {
 	// LocalAccount and AccountByID return ErrNoAccount.
 	LocalAccount(ctx context.Context, username string) (Account, error)
 	AccountByID(ctx context.Context, id int64) (Account, error)
-	// Rehash replaces a hash made with old costs.
-	Rehash(ctx context.Context, accountID int64, passwordHash string) error
-	// ChangePassword replaces the hash, enables the account if enable is set,
-	// and revokes every session, returning how many.
-	ChangePassword(ctx context.Context, accountID int64, passwordHash string, enable bool) (int64, error)
+	// Rehash replaces a hash made with old costs, unless the password has
+	// changed since version.
+	Rehash(ctx context.Context, accountID, version int64, passwordHash string) error
+	// ChangePassword returns ErrCredentials when change.IfVersion is stale.
+	ChangePassword(ctx context.Context, change PasswordChange) (Changed, error)
+	// CreateSession returns ErrCredentials when its PasswordVersion is stale.
 	CreateSession(ctx context.Context, session NewSession) error
 	// Session returns ErrNoSession.
 	Session(ctx context.Context, token mac.Sum) (Session, error)
@@ -179,11 +198,11 @@ func (s *Service) SignIn(ctx context.Context, username, password string, from ne
 		return Signed{}, err
 	}
 	if rehash {
-		if err := s.rehash(ctx, account.ID, password); err != nil {
+		if err := s.rehash(ctx, account, password); err != nil {
 			return Signed{}, err
 		}
 	}
-	return s.StartSession(ctx, account.ID, from)
+	return s.start(ctx, account.ID, from, &account.PasswordVersion)
 }
 
 func (s *Service) lookup(ctx context.Context, username string) (Account, error) {
@@ -209,7 +228,7 @@ func (s *Service) check(ctx context.Context, account Account, password string) (
 
 // rehash stores the password under the current costs. A password accepted
 // before today's length rules is left as it is.
-func (s *Service) rehash(ctx context.Context, accountID int64, password string) error {
+func (s *Service) rehash(ctx context.Context, account Account, password string) error {
 	hash, err := s.cfg.Hasher.Hash(ctx, password)
 	switch {
 	case errors.Is(err, ErrPasswordLength), errors.Is(err, ErrBusy):
@@ -217,15 +236,20 @@ func (s *Service) rehash(ctx context.Context, accountID int64, password string) 
 	case err != nil:
 		return err
 	}
-	return s.cfg.Store.Rehash(ctx, accountID, hash)
+	return s.cfg.Store.Rehash(ctx, account.ID, account.PasswordVersion, hash)
 }
 
 // StartSession starts a session for an account already proven.
 func (s *Service) StartSession(ctx context.Context, accountID int64, from netip.Addr) (Signed, error) {
+	return s.start(ctx, accountID, from, nil)
+}
+
+func (s *Service) start(ctx context.Context, accountID int64, from netip.Addr, version *int64) (Signed, error) {
 	token, now := randomToken(), s.cfg.Now()
 	expires := now.Add(AbsoluteLifetime)
 	err := s.cfg.Store.CreateSession(ctx, NewSession{
 		Token: s.sessionSum(token), AccountID: accountID, Address: from, Created: now, Expires: expires,
+		PasswordVersion: version,
 	})
 	if err != nil {
 		return Signed{}, err
@@ -274,10 +298,13 @@ func (s *Service) ChangePassword(ctx context.Context, accountID int64, current, 
 	if err != nil {
 		return Signed{}, err
 	}
-	if _, err := s.cfg.Store.ChangePassword(ctx, accountID, hash, false); err != nil {
+	changed, err := s.cfg.Store.ChangePassword(ctx, PasswordChange{
+		AccountID: accountID, Hash: hash, IfVersion: &account.PasswordVersion,
+	})
+	if err != nil {
 		return Signed{}, err
 	}
-	return s.StartSession(ctx, accountID, from)
+	return s.start(ctx, accountID, from, &changed.Version)
 }
 
 // ResetPassword sets a password without the old one, enables the account and
@@ -292,7 +319,8 @@ func (s *Service) ResetPassword(ctx context.Context, username, replacement strin
 	if err != nil {
 		return 0, err
 	}
-	return s.cfg.Store.ChangePassword(ctx, account.ID, hash, true)
+	changed, err := s.cfg.Store.ChangePassword(ctx, PasswordChange{AccountID: account.ID, Hash: hash, Enable: true})
+	return changed.Revoked, err
 }
 
 // CSRFToken is the value a browser sends back to show a request is its own. It
