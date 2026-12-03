@@ -122,7 +122,7 @@ func (s *service) openDatabase(ctx context.Context) error {
 		pool.Close()
 		return err
 	}
-	s.pool, s.auth = pool, newAuth(pool, keys)
+	s.pool, s.auth = pool, newAuth(pool, keys, s.cfg.APIEnabled)
 	return nil
 }
 

@@ -124,7 +124,7 @@ func resetThenSignIn(t *testing.T, databaseURL string, vars map[string]string) {
 	if setupTokenLine.MatchString(s.console.String()) {
 		t.Error("a setup token was printed although the owner exists")
 	}
-	if resetErr != nil || reset.String() != "password reset; 0 sessions ended\n" || old != http.StatusUnauthorized || fresh != http.StatusOK {
+	if resetErr != nil || reset.String() != "password reset; 0 sessions ended, 0 tokens revoked\n" || old != http.StatusUnauthorized || fresh != http.StatusOK {
 		t.Errorf("reset %q %v, old password %d, new %d", reset.String(), resetErr, old, fresh)
 	}
 }
@@ -196,5 +196,25 @@ func TestResetPassword_Refusals(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestServe_TokensCanBeDisabled(t *testing.T) {
+	vars := serveEnv(t, schemaURL(t))
+	vars["TALLYFIN_API_TOKENS_ENABLED"] = "false"
+	s := startServe(t, vars)
+	c := &client{t: t, base: "http://" + s.addr}
+	account := map[string]string{"username": "owner", "password": ownerPassword}
+	c.call(http.MethodPost, "/api/v1/setup",
+		map[string]string{"setupToken": setupToken(t, s.console.String()), "username": "owner", "password": ownerPassword})
+	c.call(http.MethodPost, "/api/v1/auth/sign-in", account)
+
+	status, body := c.call(http.MethodPost, "/api/v1/tokens", map[string]string{"name": "x"})
+	if err := s.stop(); err != nil {
+		t.Fatal(err)
+	}
+
+	if status != http.StatusForbidden || !strings.Contains(body, "tokens_disabled") {
+		t.Errorf("create = %d %s", status, body)
 	}
 }

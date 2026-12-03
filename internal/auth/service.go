@@ -65,15 +65,18 @@ type PasswordChange struct {
 	Hash      string
 	IfVersion *int64 // the password that was proven, when one was
 	Enable    bool   // also enable a disabled account
+	// RevokeTokens also revokes the account's API tokens.
+	RevokeTokens bool
 }
 
 // Changed is what a PasswordChange did.
 type Changed struct {
-	Revoked, Version int64
+	Revoked, Version, Tokens int64 // sessions and tokens revoked
 }
 
-// Store keeps accounts, sessions and the setup token.
+// Store keeps accounts, sessions, API tokens and the setup token.
 type Store interface {
+	TokenStore
 	OwnerExists(ctx context.Context) (bool, error)
 	SetSetupToken(ctx context.Context, token mac.Sum) error
 	// SetupToken returns the zero Sum when there is none.
@@ -104,6 +107,8 @@ type Config struct {
 	Hasher *Hasher
 	Keys   *mac.Ring
 	Now    func() time.Time // time.Now when nil
+	// TokensDisabled refuses every API token and the minting of new ones.
+	TokensDisabled bool
 }
 
 // Signed is a new session as its owner receives it.
@@ -308,19 +313,20 @@ func (s *Service) ChangePassword(ctx context.Context, accountID int64, current, 
 }
 
 // ResetPassword sets a password without the old one, enables the account and
-// ends all its sessions, returning how many. It is for the operator at the
-// command line.
-func (s *Service) ResetPassword(ctx context.Context, username, replacement string) (int64, error) {
+// ends all its sessions and tokens. It is for the operator at the command
+// line.
+func (s *Service) ResetPassword(ctx context.Context, username, replacement string) (Changed, error) {
 	account, err := s.lookup(ctx, username)
 	if err != nil {
-		return 0, err
+		return Changed{}, err
 	}
 	hash, err := s.cfg.Hasher.Hash(ctx, replacement)
 	if err != nil {
-		return 0, err
+		return Changed{}, err
 	}
-	changed, err := s.cfg.Store.ChangePassword(ctx, PasswordChange{AccountID: account.ID, Hash: hash, Enable: true})
-	return changed.Revoked, err
+	return s.cfg.Store.ChangePassword(ctx, PasswordChange{
+		AccountID: account.ID, Hash: hash, Enable: true, RevokeTokens: true,
+	})
 }
 
 // CSRFToken is the value a browser sends back to show a request is its own. It

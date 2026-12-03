@@ -24,6 +24,7 @@ and trailing whitespace, including the newline `echo` writes, is removed.
 | `TALLYFIN_TRUSTED_PROXIES` | no | none | Comma-separated addresses or CIDR prefixes of reverse proxies. A prefix of length zero is refused. |
 | `TALLYFIN_MIGRATE_ON_START` | no | `true` | `false` makes `serve` refuse to start while a migration is pending ([three roles](DATABASE.md)) |
 | `TALLYFIN_LOG_SIGNIN_ADDRESS` | no | `true` | Whether the line logged for a failed sign-in carries the client address, for tools such as fail2ban |
+| `TALLYFIN_API_TOKENS_ENABLED` | no | `true` | `false` refuses every API token and the creation of new ones |
 | `TALLYFIN_CACHE_DIR` | no | `/var/lib/tallyfin/cache` | Absolute path; created if missing; must be writable |
 | `TALLYFIN_EXPORT_DIR` | no | `/var/lib/tallyfin/exports` | Absolute path; created if missing; must be writable |
 
@@ -81,11 +82,34 @@ http. When it is `http`, the cookie is `tallyfin_session` without `Secure`, and
 `serve` logs a warning: anyone who can read the network can take a session.
 
 A locked-out account is reset on the server. The password is read from standard
-input, the account is enabled and its sessions end:
+input, the account is enabled, its sessions end and its API tokens are revoked:
 
 ```sh
 printf '%s\n' "$NEW_PASSWORD" | tallyfin reset-password admin
 ```
+
+## API tokens
+
+A signed-in account creates tokens for scripts; a token cannot create, list or
+revoke tokens. `POST /api/v1/tokens` takes `name`, `scopes` and optionally
+`expiresInDays` (1 to 3650, 90 when absent) or `neverExpires`. The answer holds
+the token (`tfy_<id>_<secret>`) and no later one does. `GET /api/v1/tokens`
+lists them with when and from where each was last used;
+`DELETE /api/v1/tokens/{id}` revokes one.
+
+Send a token as `Authorization: Bearer <token>`. A request with a token in its
+query string is refused: the URL is already in access logs by then, so revoke
+that token. Other `Authorization` headers, such as a reverse proxy's, are
+ignored.
+
+An account may give a token the scopes its role can use: `admin` all of them,
+`viewer` those ending `:read`, `user` `activity:read`, `history:read`,
+`stats:read` and `catalogue:read`. Each request is also limited by the
+account's role at that moment. An account has at most 50 tokens that are not
+revoked, expired ones included.
+
+Changing your own password does not revoke tokens. Tokens are stored as MACs
+under `TALLYFIN_SESSION_KEY`, so changing that key ends them all.
 
 ## Host names
 

@@ -349,7 +349,7 @@ func TestResetPassword_EnablesAndRevokes(t *testing.T) {
 	revoked, err := f.service.ResetPassword(f.ctx, " Owner", "a whole new password")
 	_, signIn := f.service.SignIn(f.ctx, "owner", "a whole new password", home)
 
-	if !errors.Is(nobody, auth.ErrNoAccount) || err != nil || revoked != 1 || signIn != nil || f.alive(signed.Token) {
+	if !errors.Is(nobody, auth.ErrNoAccount) || err != nil || revoked.Revoked != 1 || signIn != nil || f.alive(signed.Token) {
 		t.Errorf("nobody %v, reset %d %v, sign in %v", nobody, revoked, err, signIn)
 	}
 }

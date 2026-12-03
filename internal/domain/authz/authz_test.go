@@ -127,3 +127,22 @@ func TestValidate_RefusesDeclarationsThatCannotBeEnforced(t *testing.T) {
 		}
 	}
 }
+
+// A token cannot be given a scope its account's role could never use, so that
+// promoting the account later does not silently widen an old token.
+func TestGrantable(t *testing.T) {
+	want := map[authz.Role][]authz.Scope{
+		authz.Admin: authz.Scopes(),
+		authz.Viewer: {
+			"activity:read", "history:read", "stats:read", "catalogue:read", "users:read",
+			"notifications:read", "settings:read", "audit:read", "metrics:read",
+		},
+		authz.User: {"activity:read", "history:read", "stats:read", "catalogue:read"},
+		"operator": nil,
+	}
+	for role, scopes := range want {
+		if got := authz.Grantable(role); !slices.Equal(got, scopes) {
+			t.Errorf("%s: %v, want %v", role, got, scopes)
+		}
+	}
+}

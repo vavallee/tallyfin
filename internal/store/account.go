@@ -140,8 +140,19 @@ func (a *Accounts) ChangePassword(ctx context.Context, change auth.PasswordChang
 			change.AccountID, change.Enable); err != nil {
 			return err
 		}
+		// Sessions first: a token being minted holds a lock on its session, so
+		// it is committed before this returns and the next statement sees it.
 		tag, err := tx.Exec(ctx, revokeAccountSessions, change.AccountID)
+		if err != nil {
+			return err
+		}
 		done.Revoked = tag.RowsAffected()
+		if !change.RevokeTokens {
+			return nil
+		}
+		tag, err = tx.Exec(ctx, `update api_token set revoked_at = now() where account_id = $1 and revoked_at is null`,
+			change.AccountID)
+		done.Tokens = tag.RowsAffected()
 		return err
 	})
 	return done, err

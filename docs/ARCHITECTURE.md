@@ -319,14 +319,14 @@ Until the owner account exists, a route answers only if it is marked
 
 | Property | Rule |
 |---|---|
-| Owner | an account; a token never exceeds its owner's current role and data scope |
+| Owner | an account; a token never exceeds its owner's current role and data scope, and never counts as the instance owner. It can be given only scopes the role can use when it is made. At most 50 unrevoked per account |
 | Name | required, unique per account |
 | Format | `tfy_` prefix (detectable by secret scanners), public id, 32 random bytes |
 | Storage | HMAC-SHA256 of the secret under a dedicated key (key id stored); the plaintext is shown once at creation |
 | Scopes | closed set: `activity:read`, `history:read`, `stats:read`, `catalogue:read`, `users:read`, `history:write`, `sessions:control`, `notifications:read`, `notifications:write`, `newsletters:write`, `exports:write`, `imports:write`, `settings:read`, `settings:write`, `servers:write`, `audit:read`, `metrics:read` |
 | Expiry | optional; default 90 days; non-expiring tokens need an explicit choice |
 | Last used | time and address, written at most once per minute |
-| Revocation | individual; revocation is checked on every request (legacy defect: revoked tokens still authenticated) |
+| Revocation | individual; revocation is checked on every request (legacy defect: revoked tokens still authenticated). `reset-password` revokes all of an account's tokens; a password change by the user does not |
 | Minting | only from a cookie-authenticated session, never with a token |
 
 ### 3.4 Route table
