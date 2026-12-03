@@ -312,7 +312,7 @@ func TestFake_SilentSocketStaysOpenAndSaysNothing(t *testing.T) {
 
 func TestFake_ShapesPerVersion(t *testing.T) {
 	ids := map[fake.Version]string{}
-	for _, version := range []fake.Version{fake.V1010, fake.V1011, fake.V12} {
+	for _, version := range []fake.Version{fake.V1011, fake.V12} {
 		transcoding := session(0, 0)
 		transcoding.Transcoding = true
 		f := start(t, fake.Options{Version: version, State: fake.State{Sessions: []fake.Session{transcoding, session(1, 0)}}})
@@ -417,7 +417,7 @@ func TestFake_DocumentsPassTheScannerAndCanBeReplaced(t *testing.T) {
 		Items:     []fake.Item{*movie()},
 		Libraries: []fake.Library{{ID: fixture.ID(2), Name: "synthetic library 1", Locations: []string{"/media/synthetic-1"}}},
 	}
-	for _, version := range []fake.Version{fake.V1010, fake.V12} {
+	for _, version := range []fake.Version{fake.V1011, fake.V12} {
 		f := start(t, fake.Options{Version: version, State: state})
 		for _, route := range []string{
 			"GET /System/Info/Public", "GET /System/Info", "GET /System/Configuration", "GET /System/Configuration/network",

@@ -3,6 +3,7 @@ package jellyfin_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -273,5 +274,22 @@ func TestClient_RefusesWhatIsNotAnIdentifier(t *testing.T) {
 	}
 	if len(f.Requests()) != 0 {
 		t.Errorf("%d requests sent", len(f.Requests()))
+	}
+}
+
+// A server older than 10.11 would be accepted and then show no live activity:
+// 10.10 sends an API key no session snapshots.
+func TestClient_ConnectionTestRefusesAServerOlderThan1011(t *testing.T) {
+	for version, refused := range map[fake.Version]bool{"10.10.7": true, "10.11.0": false, "12.4.0": false} {
+		c, f, _ := setup(t, fake.Options{Version: version}, "")
+
+		info, err := c.TestConnection(within(t))
+
+		if errors.Is(err, jellyfin.ErrUnsupportedVersion) != refused || info.Version != string(version) {
+			t.Errorf("%s: info %q, error %v, want refused = %v", version, info.Version, err, refused)
+		}
+		if sent := f.Count("GET /System/Info"); refused && sent != 0 {
+			t.Errorf("%s: the key was used %d times", version, sent)
+		}
 	}
 }

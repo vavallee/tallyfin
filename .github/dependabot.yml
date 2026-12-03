@@ -31,22 +31,6 @@ updates:
         patterns:
           - "github/codeql-action*"
 
-  # Integration test server, 10.10: stays on its line.
-  - package-ecosystem: docker
-    directory: "/test/integration/jellyfin/10.10"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-    commit-message:
-      prefix: "chore(test)"
-      include: scope
-    ignore:
-      - dependency-name: "jellyfin/jellyfin"
-        update-types:
-          - "version-update:semver-major"
-          - "version-update:semver-minor"
-
   # Integration test server, 10.11: stays on its line.
   - package-ecosystem: docker
     directory: "/test/integration/jellyfin/10.11"

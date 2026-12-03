@@ -44,40 +44,11 @@ func awaitSession(t *testing.T, c *jellyfin.Client, user string, want func(jelly
 	return found
 }
 
-// pushesToAPIKeys reports whether the server sends session snapshots to an API
-// key. 10.10.7 reads the key's user before asking whether it is a key, so
-// SessionsStart throws and no snapshot ever comes (ROADMAP.md V13).
-func pushesToAPIKeys() bool { return shared.version.AtLeast(10, 11) }
-
 // filtersBySaveDate reports whether minDateLastSaved narrows the answer to an
-// API key; 10.10 and 10.11 return everything.
+// API key; 10.11 returns everything.
 func filtersBySaveDate() bool { return shared.version.AtLeast(12, 0) }
 
-func TestIntegration_BeforeJellyfin1011AnAPIKeyHasNoSnapshots(t *testing.T) {
-	if pushesToAPIKeys() {
-		t.Skip("snapshots are pushed from 10.11")
-	}
-	c := client(t)
-	subscription, err := c.Subscribe(within(t, 10*time.Second), time.Second)
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	t.Cleanup(func() { _ = subscription.Close() })
-
-	shared.play(t, "bob", shared.item(t, smallMovie), "DirectPlay").progress(t, time.Minute)
-
-	// Polling sees the play; the subscription says nothing of it.
-	awaitSession(t, c, "bob", func(jellyfin.Session) bool { return true })
-	event, err := subscription.Next(within(t, 8*time.Second))
-	if err == nil && event.Type == jellyfin.MessageSessions {
-		t.Errorf("a snapshot arrived: %+v. Update pushesToAPIKeys and the documents", event)
-	}
-}
-
 func TestIntegration_APIKeySubscribesAndSeesASimulatedPlay(t *testing.T) {
-	if !pushesToAPIKeys() {
-		t.Skip("no snapshots for an API key before 10.11")
-	}
 	c := client(t)
 	what := shared.item(t, smallMovie)
 	ctx := within(t, 30*time.Second)
@@ -171,7 +142,7 @@ func checkServer(ctx context.Context, t *testing.T, c *jellyfin.Client) {
 		}
 	}
 	version, err := jellyfin.ParseVersion(public.Version)
-	if err != nil || !version.AtLeast(10, 10) || public.ID != info.ID || tested.ID != info.ID {
+	if err != nil || !version.AtLeast(10, 11) || public.ID != info.ID || tested.ID != info.ID {
 		t.Errorf("%v %+v %+v %+v", err, public, tested, info)
 	}
 	if thresholds.MaxResumePct <= thresholds.MinResumePct || thresholds.MinResumeDurationSeconds <= 0 {

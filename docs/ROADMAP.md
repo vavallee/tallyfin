@@ -112,24 +112,21 @@ inspect`:
 
 | Supported line | Image | Index digest (Docker Hub) | Architectures | Also on `ghcr.io/jellyfin/jellyfin` |
 |---|---|---|---|---|
-| 10.10 | `docker.io/jellyfin/jellyfin:10.10.7` | `sha256:7ae36aab93ef9b6aaff02b37f8bb23df84bb2d7a3f6054ec8fc466072a648ce2` | amd64, arm64, arm | yes |
 | 10.11 | `docker.io/jellyfin/jellyfin:10.11.11` | `sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db` | amd64, arm64 | yes |
 | 12.x, oldest | `docker.io/jellyfin/jellyfin:12.0` | `sha256:baba630419915985442f315f08b0cf46d9f4c8a0cc4bd38e94a6d35751dd5ef5` | amd64, arm64 | yes |
 | 12.x, current | `docker.io/jellyfin/jellyfin:12.4` | `sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771` | amd64, arm64 | yes |
 
 Facts observed while checking:
 
-- 10.10.7 and 10.11.11 are the newest patch tags of their lines (tags 10.10.0–10.10.7
-  and 10.11.0–10.11.11 exist).
+- 10.11.11 is the newest patch tag of its line (tags 10.11.0–10.11.11 exist).
 - The 12.x line publishes minor tags (`12.0` … `12.4`) that are rebuilt, plus
   dated tags (`12.4.20261026-211555`); there is no `12.4.0` tag. Tests therefore
   pin by digest.
 - The floating tag `12` exists and tracks the newest 12.x minor.
 - The 12.4 image ships `ffmpeg` and `ffprobe` under `/usr/lib/jellyfin-ffmpeg/`,
   which the harness uses to generate synthetic media inside the container. The
-  same path is in the 10.10.7, 10.11.11 and 12.0 images (M0.18).
-- CI pulls from GHCR (default 7). Index digests there, 2026-12-03: 10.10.7
-  `sha256:e4d1dc53…`, 10.11.11 `sha256:45f648c3…`, 12.0 `sha256:74f4d87d…`,
+  same path is in the 10.11.11 and 12.0 images (M0.18).
+- CI pulls from GHCR (default 7). Index digests there, 2026-12-03: 10.11.11 `sha256:45f648c3…`, 12.0 `sha256:74f4d87d…`,
   12.4 `sha256:fea863d0…`; the full values are in the Dockerfiles.
 - PostgreSQL images `postgres:16`, `postgres:17` and `postgres:18` exist; CI
   tests the minimum (16, A §6.4) and the newest (18).
@@ -190,22 +187,22 @@ until the fixture is merged.
 
 | Id | Behaviour to verify | Method | Versions | Recorded in | Gates |
 |---|---|---|---|---|---|
-| V1 | Whether `NowPlayingItem` carries `ExtraType` for a local trailer or extra | automated: play a `-trailer` file next to a movie | all four | M1.1 | L2 extra filter (M1.5) |
+| V1 | Whether `NowPlayingItem` carries `ExtraType` for a local trailer or extra | automated: play a `-trailer` file next to a movie | all three | M1.1 | L2 extra filter (M1.5) |
 | V2 | Which clients restart playback (new session or new play) on an audio or subtitle track change | manual recording with real clients | 12.4, plus 10.11 for any client that differs | M1.2 | L13 rejoin (M1.5) |
-| V3 | Whether 10.10 and 10.11 apply the same played-threshold rule as 12.4 (`MinResumePct`, `MaxResumePct`, `MinResumeDurationSeconds`, audiobook values) | automated differential test: report stops at boundary positions, read `UserData.Played`, compare with Tallyfin's server-mode L9 function on the same inputs | all four | M1.1 | L9 `server` mode, the default (P1) (M1.6) |
-| V4 | Body of `GET /System/Configuration/network` (or `/System/Configuration/{key}`), in particular `LocalNetworkSubnets` and `KnownProxies` | automated | all four | M1.1 | LAN/WAN from server subnets (M1.7); RFC 1918 fallback is not gated |
-| V5 | Activity-log query parameters (`minDate`, paging, `hasUserId`) and whether `ActivityLogEntryStart` is open to an API key before 12.4 | automated | all four | M1.1 | activity-log backfill (M5.6) |
-| V6 | Whether `GET /Devices` returns populated `AccessToken` values | automated | all four | M1.1 | nothing to implement (Tallyfin does not call `/Devices`); decides whether the redactor's secret list must cover `AccessToken` in device payloads (M0.4 adds it regardless) |
-| V7 | Live TV session shape: `NowPlayingItem` of type `TvChannel`, `ChannelName`, `CurrentProgram`, position and runtime | automated if an M3U tuner served from a sidecar container yields a playable channel; otherwise manual | all four | M1.2 | Live TV fields (M1.7), live grouping in L12 (M2.2) |
+| V3 | Whether 10.11 applies the same played-threshold rule as 12.4 (`MinResumePct`, `MaxResumePct`, `MinResumeDurationSeconds`, audiobook values) | automated differential test: report stops at boundary positions, read `UserData.Played`, compare with Tallyfin's server-mode L9 function on the same inputs | all three | M1.1 | L9 `server` mode, the default (P1) (M1.6) |
+| V4 | Body of `GET /System/Configuration/network` (or `/System/Configuration/{key}`), in particular `LocalNetworkSubnets` and `KnownProxies` | automated | all three | M1.1 | LAN/WAN from server subnets (M1.7); RFC 1918 fallback is not gated |
+| V5 | Activity-log query parameters (`minDate`, paging, `hasUserId`) and whether `ActivityLogEntryStart` is open to an API key before 12.4 | automated | all three | M1.1 | activity-log backfill (M5.6) |
+| V6 | Whether `GET /Devices` returns populated `AccessToken` values | automated | all three | M1.1 | nothing to implement (Tallyfin does not call `/Devices`); decides whether the redactor's secret list must cover `AccessToken` in device payloads (M0.4 adds it regardless) |
+| V7 | Live TV session shape: `NowPlayingItem` of type `TvChannel`, `ChannelName`, `CurrentProgram`, position and runtime | automated if an M3U tuner served from a sidecar container yields a playable channel; otherwise manual | all three | M1.2 | Live TV fields (M1.7), live grouping in L12 (M2.2) |
 | V8 | Trickplay endpoints | not scheduled: video preview thumbnails are **later** (S §3.2) | — | — | nothing baseline |
 | V9 | SyncPlay: how a group of clients appears in `Sessions` (one session per member, `NowPlayingItem` per member, check-ins) | manual recording with two web clients | 12.4 | M1.2 | the SyncPlay timeline test of L3 and L16 (M1.5); the rules themselves follow documented fields and are not gated |
-| V10 | *(roadmap)* How to resolve the library of a `NowPlayingItem` for library exclusion: `GET /Items/{id}/Ancestors` versus the catalogue | automated | all four | M1.1 | library exclusion at ingest (M1.4, M1.8) |
+| V10 | *(roadmap)* How to resolve the library of a `NowPlayingItem` for library exclusion: `GET /Items/{id}/Ancestors` versus the catalogue | automated | all three | M1.1 | library exclusion at ingest (M1.4, M1.8) |
 | V11 | *(roadmap)* Which Playback Reporting plugin endpoints return per-play rows without `submit_custom_query`, and the field set per plugin version | automated if the plugin installs in the harness, otherwise manual | 10.11, 12.4 | M5.5 | Playback Reporting import (M5.5) |
-| V12 | *(roadmap)* What `/System/Info/Public` and the websocket answer while a 10.11 or 12.0 first-boot migration runs | automated: upgrade a populated 10.10.7 volume to 12.0 and a 10.11.11 volume to 12.4 | upgrade paths | M1.1 | `ServerUpgrading` classification (M0.16 lands a provisional rule behind this fixture) and the `Upgrading` state (M1.8) |
-| V13 | *(roadmap)* Whether `SessionsStart` with an API key works on 10.10.0–10.10.6, or only from 10.10.7 | automated, against the 10.10.0 tag (exists) | 10.10.0, 10.10.7 | M1.1 | the documented minimum supported 10.10 patch (M6.9) |
+| V12 | *(roadmap)* What `/System/Info/Public` and the websocket answer while a 12.0 first-boot migration runs | automated: upgrade a populated 10.11.11 volume to 12.0 and to 12.4 | upgrade paths | M1.1 | `ServerUpgrading` classification (M0.16 lands a provisional rule behind this fixture) and the `Upgrading` state (M1.8) |
 
-Answered in part by M0.18 (2026-12-03): V13, `SessionsStart` with an API key
-fails on 10.10.7, the last 10.10 patch. 10.10.0–10.10.6 were not run.
+V13 (whether `SessionsStart` with an API key works on 10.10) was answered by
+M0.18 on 2026-12-03: it fails on 10.10.7. 10.10 support was dropped the same
+day, which closes V13.
 
 ## 4. M0 Foundation
 
@@ -214,7 +211,7 @@ present with their tests, as placed in Appendix D (the OpenID Connect part of
 C7 and the Jellyfin-credential part of C8 land with those features in M3; C19
 and C20 are completed in M1 before ingest merges; C26 lands with the first
 import surface in M5); the
-integration workflow green on all four images; `make check` green.
+integration workflow green on every image; `make check` green.
 
 ### M0.1 Package layout, layering rule and forbidden-construct lint (S)
 
@@ -661,7 +658,7 @@ integration workflow green on all four images; `make check` green.
   scripted timelines (sessions, users, items, sign-in), with fault injection
   (drops, 401, 503, oversize bodies, redirects to a refused address, startup
   page, silence past the keep-alive limit) and per-version response shapes
-  (10.10, 10.11, 12.x); a recorder that captures real traffic into fixtures; an
+  (10.11, 12.x); a recorder that captures real traffic into fixtures; an
   allowlist redactor; the fixture scanner (RFC 5737 / RFC 3849 addresses only,
   synthetic names, no tokens) run by `make check`; `testtime`.
 - **Implements:** A §5.3; C19 (request-count assertions need it); ARCHITECTURE
@@ -677,14 +674,14 @@ integration workflow green on all four images; `make check` green.
   is. Nothing environment-specific is copied; legacy fixtures are not carried,
   they are re-recorded.
 - **Done with:** shapes written from the field names of `SessionInfoDto`, not
-  recorded. 10.10 and 10.11 are alike in the fake; 12.x lacks
+  recorded. 12.x lacks
   `NowPlayingQueueFullItems` and derives session ids per user. The startup page
   is provisional until V12.
 
 ### M0.18 Real-Jellyfin integration workflow (L)
 
 - **Labels:** `area/ci`
-- **Delivers:** the workflow and provisioning of section 3.2 for the four images
+- **Delivers:** the workflow and provisioning of section 3.2 for the images
   of section 3.1; contract tests that run every `internal/jellyfin` call against
   each image; the recording mode that writes fixtures; the nightly schedule with
   the floating-tag canary and failure issue; Dependabot `docker` entries for the
@@ -692,27 +689,26 @@ integration workflow green on all four images; `make check` green.
 - **Implements:** A §5.3 (nightly real containers); B11; S §1.1 decision 2
   (supported versions).
 - **Acceptance tests:**
-  - [ ] Workflow green on 10.10.7, 10.11.11, 12.0 and 12.4: the API key
+  - [ ] Workflow green on 10.11.11, 12.0 and 12.4: the API key
     subscribes to `Sessions`, a simulated play appears in the next snapshot.
   - [ ] `TestIntegration_ContractEveryClientCall` per image.
   - [ ] A deliberately broken pin (wrong digest) fails the job, proving the pin
     is used.
-  - [ ] Provisioning confirms the in-image ffmpeg path on all four images.
+  - [ ] Provisioning confirms the in-image ffmpeg path on every image.
 - **Depends on:** M0.16, M0.17.
 - **Legacy:** none (the legacy ran no real-version CI).
-- **Done with:** not met as written: 10.10.7 sends an API key no `Sessions`
-  snapshot, so on that image the tests assert that the play is seen by polling
-  and that no snapshot arrives. Lines are `10.10`, `10.11`, `12-oldest` and
-  `12-current`. The broken pin was checked by hand and once in CI.
+- **Done with:** run on four images including 10.10.7, where the API key
+  received no `Sessions` snapshot. 10.10 support was then dropped
+  (2026-12-03); the lines are `10.11`, `12-oldest` and `12-current`. The broken
+  pin was checked by hand and once in CI.
 - **Found, for later milestones:**
   - M1.7: `PlayState.PlayMethod` reads `DirectPlay` while `TranscodingInfo` is
     already present, until a client report arrives after the server has seen the
     transcode.
-  - M1.8: on 10.10 there are no snapshots; ingest would have to poll.
   - M1.10: images carry `Last-Modified` and no `ETag`.
   - M2.1: `GET /Items` without `includeItemTypes` also returns folders, and on
     12.4 a row is removed after paging, so a page can be short or empty before the
-    end. `Client.Items` filters by type. 10.10 and 10.11 ignore
+    end. `Client.Items` filters by type. 10.11 ignores
     `minDateLastSaved` for an API key, so each incremental sync there reads the
     whole catalogue.
 
@@ -1725,7 +1721,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 
 - **Labels:** `area/ci`, `area/ingest`
 - **Delivers:** integration scenarios for Jellyfin upgrades under a running
-  Tallyfin (10.10.7 → 12.0 → 12.4 and 10.11.11 → 12.4, with open plays); a
+  Tallyfin (10.11.11 → 12.0 → 12.4 and 10.11.11 → 12.4, with open plays); a
   Tallyfin restart with open plays; and the release-to-release migration test
   that, from `v0.1.0` on, installs the previous release, records plays,
   upgrades to the candidate and checks data.
@@ -1773,7 +1769,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 - **Delivers:** installation (Compose, all-in-one, Helm, binary), configuration
   reference generated from the config struct, reverse proxy and sub-path,
   OpenID Connect and proxy sign-in, Jellyfin API key creation and the supported
-  versions (with the minimum 10.10 patch from V13), the accounting rules for
+  versions, the accounting rules for
   users (from S §5), what Jellyfin cannot report (S §8), privacy controls,
   upgrade, backup and restore, security hardening and image verification,
   API and token scopes.
@@ -1815,7 +1811,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 3. `lint`, `validate (Go)`, `validate (Go race)`, `validate (frontend)`,
    `Security Summary` (govulncheck, Gitleaks, image scan, frontend dependency
    audit), `Analyze (go)`, `Analyze (javascript-typescript)`,
-   `dependency-review`, `integration (Jellyfin)` on all four images, container
+   `dependency-review`, `integration (Jellyfin)` on every image, container
    tests on amd64 and arm64, licence check, fuzz smoke run.
 4. No open critical or high finding in CodeQL, govulncheck, the image scan or
    the dependency audit, unless documented as not reachable with a dated
@@ -1840,7 +1836,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 8. Every V-item with a "Gates" entry is resolved: its fixture is merged for
    every version it names, or the gated rule is disabled by default and the
    limitation is documented in S §8 by pull request.
-9. The integration run on the release commit is green on 10.10.7, 10.11.11, 12.0
+9. The integration run on the release commit is green on 10.11.11, 12.0
    and 12.4 at their pinned digests, and the floating `12` canary was green within
    the last seven days.
 10. Recorded client fixtures exist for the web client and every other client
@@ -1899,9 +1895,8 @@ others were proposed defaults the owner did not change.
 7. **Integration images come from GHCR** (`ghcr.io/jellyfin/jellyfin`), pinned
    by digest, to avoid Docker Hub's anonymous pull limits on shared runners.
    M0.18 records the GHCR digests for the four tags in section 3.1.
-8. **Minimum 10.10 patch.** If V13 shows `SessionsStart` with an API key fails
-   before 10.10.7, support is stated as "10.10.7 or later". **Overtaken:** it
-   fails on 10.10.7 as well (M0.18); SCOPE.md section 1.1, decision 2 is open.
+8. **Minimum 10.10 patch.** Withdrawn: 10.10 support was dropped on
+   2026-12-03 (SCOPE.md section 1.1, decision 2).
 9. **Footprint workload** in section 11 item 11 (three servers, 20 000 items,
    50 users each) is adopted.
 10. **Session cookie over plain http** (2026-12-03). A plain-http

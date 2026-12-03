@@ -43,19 +43,15 @@ Confirmed by the owner on 2026-12-02.
    under 256 MB RAM at rest; (c) security record and least privilege; (d)
    privacy controls for the admin (anonymisation, exclusions). Jellyfin first;
    Emby and Plex excluded.
-2. **Supported Jellyfin versions: 10.10, 10.11 and 12.x.** 10.9 excluded,
-   because an API-key websocket cannot subscribe to `Sessions` there (verified:
-   JF 10.9.11 `Jellyfin.Api/WebSocketListeners/SessionInfoWebSocketListener.cs:82`
-   dereferences `AuthorizationInfo.User`, which is null for an API key; 10.10.7
-   adds an `IsApiKey` exemption at the same line). An administrator *user* token
-   can subscribe on 10.9, so the exclusion is a choice to support one credential
-   type, not an impossibility.
-   **Open since 2026-12-03:** real 10.10.7 does the same as 10.9. Its exemption
-   follows the `User.HasPermission` call in the same condition, so `SessionsStart`
-   throws for an API key and no snapshot is sent (verified against the image,
-   M0.18). On 10.10 only `GET /Sessions` polling works. Whether 10.10 stays
-   supported, by polling alone or with another credential, is to be decided
-   before M1.8.
+2. **Supported Jellyfin versions: 10.11 and 12.x.** 10.10 and older are
+   excluded, because an API-key websocket cannot subscribe to `Sessions` there:
+   10.9.11 `Jellyfin.Api/WebSocketListeners/SessionInfoWebSocketListener.cs:82`
+   dereferences `AuthorizationInfo.User`, which is null for an API key (read from
+   source), and 10.10.7 still does so before its `IsApiKey` exemption (verified
+   against the image, M0.18). An administrator *user* token might subscribe on
+   those versions, so the exclusion is a choice to support one credential type
+   and one way of ingesting plays. 10.10 was in scope until 2026-12-03. The
+   connection test refuses an older server.
 3. **Ingestion: websocket first, slow reconcile poll.** Subscribe to `Sessions`
    over the websocket; reconcile with `GET /Sessions` at a slow interval
    (default 60 s, floor 30 s); never a fast poll. Tallyfin synthesises its own
@@ -112,24 +108,24 @@ MIT). Tallyfin copies code from none of them.
 
 ## 2. Supported Jellyfin versions
 
-| Fact | 10.9 | 10.10 | 10.11 | 12.x |
-|---|---|---|---|---|
-| `SessionsStart` with an API key | fails (null user) | fails on 10.10.7 (null user) | allowed | allowed |
-| `minDateLastSaved` with an API key (observed) | not checked | ignored | ignored | filters |
-| `Session.Id` derivation | MD5(client + device) | same | same | MD5(client + device + user) (JF `SessionManager.cs:481`) |
-| Version string | `10.9.z` | `10.10.z` | `10.11.z` | `12.y.0`; never assume a leading `10.` |
-| `Authorization: MediaBrowser Token=` | accepted | accepted | accepted | accepted |
-| Legacy auth (`X-Emby-Token`, `?api_key=`) | accepted | accepted | flag, default on | flag, default off |
-| `/MediaSegments/{itemId}` (intro, credits) | absent | present | present | present |
-| `ActivityLogEntryStart` for API keys | not checked | not checked | not checked | allowed |
+| Fact | 10.11 | 12.x |
+|---|---|---|
+| `SessionsStart` with an API key | allowed | allowed |
+| `minDateLastSaved` with an API key (observed) | ignored | filters |
+| `Session.Id` derivation | MD5(client + device) | MD5(client + device + user) (JF `SessionManager.cs:481`) |
+| Version string | `10.11.z` | `12.y.0`; never assume a leading `10.` |
+| `Authorization: MediaBrowser Token=` | accepted | accepted |
+| Legacy auth (`X-Emby-Token`, `?api_key=`) | flag, default on | flag, default off |
+| `/MediaSegments/{itemId}` (intro, credits) | present | present |
+| `ActivityLogEntryStart` for API keys | not checked | allowed |
 
 Consequences:
 
 - Tallyfin sends only `Authorization: MediaBrowser Client=…, Device=…,
   DeviceId=…, Version=…, Token=…`, on HTTP and on the websocket handshake. It
   never puts the credential in a URL.
-- 12.0 can only be reached from 10.10.7 or any 10.11.x (Jellyfin 12.0 release
-  notes), so 10.10 and 10.11 servers will be upgraded under a running Tallyfin.
+- 12.0 can be reached from any 10.11.x (Jellyfin 12.0 release notes), so
+  10.11 servers will be upgraded under a running Tallyfin.
   The 10.11 and 12.0 first-boot migrations serve a startup page instead of the
   API for minutes to hours; Tallyfin treats that as "server upgrading", not as
   "all sessions ended" (rule L8).

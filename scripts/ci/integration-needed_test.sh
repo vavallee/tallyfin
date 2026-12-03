@@ -23,7 +23,7 @@ check true internal/domain/upstream/policy.go
 check true internal/domain/netpolicy/netpolicy.go
 check true internal/outbound/socket.go
 check true internal/testfake/fixture/rules.go
-check true test/integration/jellyfin/10.10/Dockerfile
+check true test/integration/jellyfin/10.11/Dockerfile
 check true scripts/ci/jellyfin-up.sh
 check true .github/workflows/integration.yml
 check true go.mod

@@ -257,8 +257,7 @@ has no scope or expiry fields); an API key gets the Administrator role (JF
 unrestricted" (JF `DefaultAuthorizationHandler.cs`). A non-admin user token sees
 only its own sessions, so it cannot monitor. Between the two full-admin options,
 an API key is not tied to a device row, is not subject to `MaxActiveSessions`,
-does not expire on a password change, and can subscribe to `Sessions` on 10.11+
-(not on 10.10.7; SCOPE.md section 1.1, decision 2).
+does not expire on a password change, and can subscribe to `Sessions` on 10.11+.
 Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 `UserDataChanged`), which Tallyfin replaces with polling (section 5).
 
@@ -572,7 +571,7 @@ emptied by a crash).
 - Pure tests for each L-rule from scripted snapshot timelines.
 - A fake Jellyfin (HTTP and websocket) driven by scripted timelines, with fault
   injection (drops, 401, 503, oversize bodies, redirects to a refused address,
-  startup page), and fixtures for 10.10, 10.11 and 12.x.
+  startup page), and fixtures for 10.11 and 12.x.
 - Recorded fixtures from real servers, scrubbed by an allowlist redactor, for
   client behaviours the rules depend on (L13). `internal/testfake/fixture` holds
   the redactor, the recorder and the scanner, which share one table: a field not
