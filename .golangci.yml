@@ -65,6 +65,17 @@ linters:
               desc: domain code does no I/O; internal/store calls it
             - pkg: github.com/jackc/pgx
               desc: domain code does no I/O; internal/store calls it
+        # A websocket dialled elsewhere would skip every outbound rule.
+        websocket:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/internal/outbound/**"
+            - "!**/internal/testfake/**"
+          deny:
+            - pkg: github.com/coder/websocket
+              desc: open websockets through outbound.Manager.Dial (ARCHITECTURE.md 2)
         # Only the package that enforces the route table builds the router.
         route-table:
           list-mode: lax

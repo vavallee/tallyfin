@@ -125,7 +125,7 @@ func TestClient_AnAnswerOfAnotherShapeIsInvalid(t *testing.T) {
 	cases := map[string]string{"object": `{}`, "null": `null`, "entries without ids": `[{}]`, "text": `"no"`}
 	for name, body := range cases {
 		c, f, _ := setup(t, fake.Options{}, "")
-		for _, route := range []string{"GET /Sessions", "GET /Users", "GET /Library/VirtualFolders", "GET /Items", "GET /System/Info/Public"} {
+		for _, route := range []string{"GET /Sessions", "GET /Users", "GET /Library/VirtualFolders", "GET /Items", "GET /System/Info/Public", "GET /System/Configuration"} {
 			f.SetDocument(route, []byte(body))
 		}
 		_, sessions := c.Sessions(within(t))
@@ -138,6 +138,8 @@ func TestClient_AnAnswerOfAnotherShapeIsInvalid(t *testing.T) {
 		expect(t, name+" items", items, upstream.Invalid)
 		_, public := c.PublicInfo(within(t))
 		expect(t, name+" public info", public, upstream.Invalid)
+		_, thresholds := c.Configuration(within(t))
+		expect(t, name+" configuration", thresholds, upstream.Invalid)
 	}
 }
 

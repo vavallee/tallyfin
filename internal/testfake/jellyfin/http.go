@@ -1,6 +1,7 @@
 package jellyfinfake
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"regexp"
@@ -34,6 +35,7 @@ func (f *Fake) routes() http.Handler {
 	} {
 		handle(route, apiKey, f.data(route))
 	}
+	handle("GET /Items/{id}/Images/{type}", apiKey, image)
 	handle("POST /Sessions/{id}/Playing/Stop", apiKey, noContent)
 	handle("POST /Sessions/{id}/Message", apiKey, noContent)
 	handle("POST /Users/AuthenticateByName", anyone, f.authenticateByName)
@@ -63,9 +65,14 @@ func token(r *http.Request) string {
 // serve records the request, then fails it as injected, then checks the caller.
 func (f *Fake) serve(route string, who access, handler http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []byte
+		if route != socketRoute {
+			body, _ = io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+			r.Body = io.NopCloser(bytes.NewReader(body))
+		}
 		f.mu.Lock()
 		f.requests = append(f.requests, Request{
-			Route: route, Method: r.Method, Path: r.URL.Path, Query: r.URL.Query(), Header: r.Header.Clone(),
+			Route: route, Method: r.Method, Path: r.URL.Path, Query: r.URL.Query(), Header: r.Header.Clone(), Body: body,
 		})
 		f.mu.Unlock()
 		if fault, ok := f.take(route); ok {
@@ -90,6 +97,8 @@ func fail(w http.ResponseWriter, fault Fault) {
 		panic(http.ErrAbortHandler)
 	case Unauthorized:
 		w.WriteHeader(http.StatusUnauthorized)
+	case ServerError:
+		w.WriteHeader(http.StatusInternalServerError)
 	case Unavailable:
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case Redirect:
@@ -123,6 +132,18 @@ func oversize(w http.ResponseWriter, size int) {
 }
 
 func noContent(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
+
+// image is every item's picture, with a validator.
+func image(w http.ResponseWriter, r *http.Request) {
+	const etag = `"synthetic-image-1"`
+	w.Header().Set("Etag", etag)
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = io.WriteString(w, "\x89PNG\r\n\x1a\n")
+}
 
 func queryNumber(r *http.Request, name string, fallback int) int {
 	n, err := strconv.Atoi(r.URL.Query().Get(name))

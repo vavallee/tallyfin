@@ -13,7 +13,7 @@ func jellyfinDefaults() Policy {
 	return Policy{
 		Timeout: 15 * time.Second, BodyCap: 8 << 20, Concurrency: 4, RatePerSecond: 10, Burst: 10,
 		Attempts: 3, BreakerThreshold: 5, BreakerOpen: 30 * time.Second, BreakerMaxOpen: 5 * time.Minute,
-		NeedsCredential: true,
+		NeedsCredential: true, MessageCap: 1 << 20,
 	}
 }
 
@@ -39,6 +39,7 @@ type overrides struct {
 	AllowedPorts     *[]uint16 `json:"allowed_ports"`
 	SameOriginHops   *int      `json:"same_origin_hops"`
 	CABundle         *string   `json:"ca_bundle"`
+	MessageCap       *int64    `json:"message_cap"`
 	BreakerThreshold *int      `json:"breaker_threshold"`
 	BreakerOpenMS    *int64    `json:"breaker_open_ms"`
 	BreakerMaxOpenMS *int64    `json:"breaker_max_open_ms"`
@@ -67,6 +68,7 @@ func (o overrides) apply(p *Policy) {
 	set(&p.AllowedPorts, o.AllowedPorts)
 	set(&p.SameOriginHops, o.SameOriginHops)
 	set(&p.CABundle, o.CABundle)
+	set(&p.MessageCap, o.MessageCap)
 	set(&p.BreakerThreshold, o.BreakerThreshold)
 	setDuration(&p.BreakerOpen, o.BreakerOpenMS)
 	setDuration(&p.BreakerMaxOpen, o.BreakerMaxOpenMS)
@@ -75,7 +77,7 @@ func (o overrides) apply(p *Policy) {
 func (p Policy) validate() error {
 	positive := p.Timeout > 0 && p.BodyCap > 0 && p.Concurrency > 0 && p.RatePerSecond > 0 &&
 		p.Burst > 0 && p.Attempts > 0 && p.BreakerThreshold > 0 && p.BreakerOpen > 0
-	if !positive || p.DailyQuota < 0 || p.SameOriginHops < 0 || p.BreakerMaxOpen < p.BreakerOpen {
+	if !positive || p.MessageCap < 0 || p.DailyQuota < 0 || p.SameOriginHops < 0 || p.BreakerMaxOpen < p.BreakerOpen {
 		return errors.New("upstream policy has a limit out of range")
 	}
 	return nil

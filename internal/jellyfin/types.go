@@ -2,6 +2,11 @@ package jellyfin
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -196,12 +201,80 @@ type Library struct {
 // Version is a server version. Jellyfin 12 dropped the leading "10.".
 type Version struct{ Major, Minor, Patch int }
 
+// UnmarshalJSON reads a list, or the same names in one comma-separated string,
+// as .NET writes a set of flags.
+func (r *TranscodeReasons) UnmarshalJSON(data []byte) error {
+	var joined string
+	if json.Unmarshal(data, &joined) != nil {
+		var list []TranscodeReason
+		err := json.Unmarshal(data, &list)
+		*r = list
+		return err
+	}
+	*r = nil
+	for _, reason := range strings.Split(joined, ",") {
+		if reason = strings.TrimSpace(reason); reason != "" {
+			*r = append(*r, TranscodeReason(reason))
+		}
+	}
+	return nil
+}
+
+// accelerations are Jellyfin's HardwareAccelerationType members.
+var accelerations = []HardwareAcceleration{"none", "amf", "qsv", "nvenc", "v4l2m2m", "vaapi", "videotoolbox", "rkmpp"}
+
+// UnmarshalJSON gives a known member Jellyfin's casing whatever casing it came
+// in, and keeps an unknown value as sent.
+func (h *HardwareAcceleration) UnmarshalJSON(data []byte) error {
+	var sent string
+	if err := json.Unmarshal(data, &sent); err != nil {
+		return err
+	}
+	*h = HardwareAcceleration(sent)
+	for _, known := range accelerations {
+		if strings.EqualFold(sent, string(known)) {
+			*h = known
+		}
+	}
+	return nil
+}
+
+var versionPattern = regexp.MustCompile(`^(\d{1,4})\.(\d{1,4})(?:\.(\d{1,6}))?(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$`)
+
 // ParseVersion reads "10.11.11", "12.4.0" and the like.
-func ParseVersion(string) (Version, error) { return Version{}, errTodo }
+func ParseVersion(s string) (Version, error) {
+	parts := versionPattern.FindStringSubmatch(s)
+	if parts == nil {
+		return Version{}, errors.New("not a version number")
+	}
+	number := func(digits string) int {
+		n, _ := strconv.Atoi(digits) // the pattern allows only a few digits
+		return n
+	}
+	return Version{number(parts[1]), number(parts[2]), number(parts[3])}, nil
+}
 
 // AtLeast reports whether v is major.minor or newer.
-func (v Version) AtLeast(int, int) bool { return false }
+func (v Version) AtLeast(major, minor int) bool {
+	return v.Major > major || v.Major == major && v.Minor >= minor
+}
 
 // DecodeSessions reads a list of sessions. Anything that is not one is an
 // error, never an empty list.
-func DecodeSessions([]byte) ([]Session, error) { return nil, errTodo }
+func DecodeSessions(data []byte) ([]Session, error) {
+	var documents []json.RawMessage
+	if err := json.Unmarshal(data, &documents); err != nil || documents == nil {
+		return nil, errors.New("not a list of sessions")
+	}
+	sessions := make([]Session, len(documents))
+	for i, document := range documents {
+		if err := json.Unmarshal(document, &sessions[i]); err != nil {
+			return nil, fmt.Errorf("session %d: %w", i, err)
+		}
+		if sessions[i].ID == "" {
+			return nil, fmt.Errorf("session %d has no id", i)
+		}
+		sessions[i].Raw = document
+	}
+	return sessions, nil
+}
