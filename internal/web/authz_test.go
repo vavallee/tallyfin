@@ -22,8 +22,8 @@ type caller struct {
 	rejected  bool // a credential that does not authenticate
 }
 
-// callers are every kind of caller. Sessions are real; M0.10 replaces the
-// tokens, which a test authenticator stands in for, with stored ones.
+// callers are every kind of caller. world.as gives each a real session or a
+// stored token; principal says what that credential should amount to.
 func callers() map[string]caller {
 	all := map[string]caller{
 		"anonymous":     {},
@@ -107,6 +107,9 @@ func TestSecurityMatrix(t *testing.T) {
 // means editing this list.
 func TestRoutes_PolicyIsPinned(t *testing.T) {
 	want := map[string]string{ //nolint:gosec // G101: route names, not credentials
+		"GET /api/v1/tokens":         "viewer,user  none",
+		"POST /api/v1/tokens":        "viewer,user  none self",
+		"DELETE /api/v1/tokens/{id}": "viewer,user  none self",
 		"GET /healthz":               "public",
 		"GET /readyz":                "public",
 		"GET /api/v1/setup":          "public",

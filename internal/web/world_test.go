@@ -32,10 +32,14 @@ type world struct {
 	deps   web.Deps
 	router *inbound.Router
 	ids    map[string]int64 // accounts by role
+	store  *store.Accounts
+	tokens map[string]string // minted, by caller name
 }
 
+type option func(*auth.Config)
+
 // emptyWorld has no account yet.
-func emptyWorld(t *testing.T, deps web.Deps) *world {
+func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	t.Helper()
 	schema := testdb.NewSchema(t)
 	schema.Migrate(t)
@@ -44,15 +48,22 @@ func emptyWorld(t *testing.T, deps web.Deps) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, owner: schema.Pool(t, testdb.RoleOwner), ids: map[string]int64{}}
-	deps.Auth = auth.New(auth.Config{
-		Store: store.NewAccounts(app), Keys: ring,
+	w := &world{
+		t: t, owner: schema.Pool(t, testdb.RoleOwner), ids: map[string]int64{},
+		store: store.NewAccounts(app), tokens: map[string]string{},
+	}
+	config := auth.Config{
+		Store: w.store, Keys: ring,
 		Hasher: auth.NewHasher(auth.Params{MemoryKiB: 8 * 1024, Iterations: 1, Parallelism: 1}),
-	})
+	}
+	for _, apply := range options {
+		apply(&config)
+	}
+	deps.Auth = auth.New(config)
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
-		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: w.authenticate,
+		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: deps.Authenticate,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -61,9 +72,9 @@ func emptyWorld(t *testing.T, deps web.Deps) *world {
 }
 
 // newWorld has an owner, a viewer and a user.
-func newWorld(t *testing.T, deps web.Deps) *world {
+func newWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	t.Helper()
-	w := emptyWorld(t, deps)
+	w := emptyWorld(t, deps, options...)
 	token, err := w.deps.Auth.NewSetupToken(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -72,27 +83,73 @@ func newWorld(t *testing.T, deps web.Deps) *world {
 		t.Fatalf("CreateOwner: %v", err)
 	}
 	for _, role := range []string{"viewer", "user"} {
-		var id int64
-		err := w.owner.QueryRow(t.Context(), `insert into account (role, display_name) values ($1, $1) returning id`, role).Scan(&id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		w.ids[role] = id
+		w.ids[role] = w.account(role)
 	}
 	return w
 }
 
-// authenticate stands in for stored tokens, which arrive with M0.10, and reads
-// everything else as the service does.
-func (w *world) authenticate(r *http.Request) (authz.Principal, error) {
-	if name := r.Header.Get("X-Test-As"); name != "" {
-		c := callers()[name]
-		if c.rejected {
-			return authz.Principal{}, inbound.ErrBadCredential
-		}
-		return c.principal, nil
+// account adds an account with this role.
+func (w *world) account(role string) int64 {
+	w.t.Helper()
+	var id int64
+	err := w.owner.QueryRow(w.t.Context(), `insert into account (role, display_name) values ($1, $1) returning id`, role).Scan(&id)
+	if err != nil {
+		w.t.Fatal(err)
 	}
-	return w.deps.Authenticate(r)
+	return id
+}
+
+// mint creates a stored token from a new session of the account.
+func (w *world) mint(accountID int64, name string, scopes ...authz.Scope) (string, auth.Token) {
+	w.t.Helper()
+	signed, err := w.deps.Auth.StartSession(w.t.Context(), accountID, netip.Addr{})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	text, token, err := w.deps.Auth.CreateToken(w.t.Context(), signed.Token, auth.TokenSpec{Name: name, Scopes: scopes})
+	if err != nil {
+		w.t.Fatalf("CreateToken: %v", err)
+	}
+	return text, token
+}
+
+// tokenFor is the stored token a caller of callers() presents.
+func (w *world) tokenFor(who string) string {
+	w.t.Helper()
+	if text, ok := w.tokens[who]; ok {
+		return text
+	}
+	var text string
+	switch who {
+	case "demoted owner's token":
+		// The first account cannot be demoted, so a second admin stands in.
+		second := w.account("admin")
+		text, _ = w.mint(second, who, authz.Scopes()...)
+		if err := w.store.SetRole(w.t.Context(), second, authz.User); err != nil {
+			w.t.Fatal(err)
+		}
+	case "revoked token":
+		var token auth.Token
+		text, token = w.mint(w.ids["admin"], who, authz.Scopes()...)
+		if err := w.deps.Auth.RevokeToken(w.t.Context(), w.ids["admin"], token.ID); err != nil {
+			w.t.Fatal(err)
+		}
+	case "expired token":
+		var token auth.Token
+		text, token = w.mint(w.ids["admin"], who, authz.Scopes()...)
+		_, err := w.owner.Exec(w.t.Context(), `update api_token set expires_at = now() - interval '1 second' where id = $1`, token.ID)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+	default:
+		text, _ = w.mint(w.ids["admin"], who, authz.Scope(strings.TrimPrefix(who, "token ")))
+	}
+	w.tokens[who] = text
+	return text
+}
+
+func bearer(token string) map[string]string {
+	return map[string]string{"Authorization": "Bearer " + token}
 }
 
 // signedIn starts a session for the account with this role.
@@ -124,7 +181,7 @@ func (w *world) request(c request) *httptest.ResponseRecorder {
 	if c.body != "" {
 		body = strings.NewReader(c.body)
 	}
-	req := httptest.NewRequestWithContext(w.t.Context(), c.method, regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(c.path, "1"), body)
+	req := httptest.NewRequestWithContext(w.t.Context(), c.method, regexp.MustCompile(`\{[^}]*\}`).ReplaceAllString(c.path, "999999"), body)
 	req.Host = "stats.example"
 	if c.body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -152,7 +209,7 @@ func (w *world) as(who, method, path string) *httptest.ResponseRecorder {
 	case "admin", "viewer", "user":
 		c.cookies = w.signedIn(who) // a fresh one: signing out is a route too
 	default:
-		c.header = map[string]string{"X-Test-As": who}
+		c.header = bearer(w.tokenFor(who))
 	}
 	return w.request(c)
 }

@@ -129,6 +129,10 @@ func describesSecurity(t *testing.T, key string, route inbound.Route, operation 
 func conforms(t *testing.T, doc *openapi3.T, method, path string, w *httptest.ResponseRecorder) {
 	t.Helper()
 	item := doc.Paths.Value(path)
+	if item == nil || item.GetOperation(method) == nil {
+		t.Errorf("%s %s is not in the document", method, path)
+		return
+	}
 	operation := item.GetOperation(method)
 	if operation.Responses.Status(w.Code) == nil {
 		t.Errorf("%s %s answered an undocumented %d", method, path, w.Code)
@@ -172,6 +176,7 @@ func TestOpenAPI_ResponsesMatchTheDocument(t *testing.T) {
 var probed = map[string]bool{
 	"POST /api/v1/setup": true, "POST /api/v1/auth/sign-in": true,
 	"POST /api/v1/auth/sign-out": true, "POST /api/v1/auth/password": true,
+	"POST /api/v1/tokens": true, "DELETE /api/v1/tokens/{id}": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
@@ -194,6 +199,17 @@ func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
 	post("/api/v1/auth/sign-in", credentials("owner", "not the password"), nil)
 	post("/api/v1/auth/sign-in", "{", nil)
 	cookies := post("/api/v1/auth/sign-in", credentials("owner", password), nil).Result().Cookies()
+	create := `{"name":"n","scopes":["stats:read"]}`
+	created := post(tokensPath, create, cookies)
+	post(tokensPath, create, cookies)
+	post(tokensPath, `{"name":"","scopes":[]}`, cookies)
+	post(tokensPath, create, nil)
+	conforms(t, doc, http.MethodGet, tokensPath, w.request(request{path: tokensPath, cookies: cookies}))
+	for _, id := range []string{tokenID(t, created), "999999", "x"} {
+		conforms(t, doc, http.MethodDelete, tokensPath+"/{id}",
+			w.request(request{method: http.MethodDelete, path: tokensPath + "/" + id, cookies: cookies}))
+	}
+
 	post(passwordPath, body(map[string]string{"currentPassword": "x", "newPassword": "y"}), cookies)
 	post(passwordPath, body(map[string]string{"currentPassword": password, "newPassword": "short"}), cookies)
 	fresh := post(passwordPath, body(map[string]string{"currentPassword": password, "newPassword": "a whole new password"}), cookies)
