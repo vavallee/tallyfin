@@ -24,6 +24,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
+	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
 	"github.com/vavallee/tallyfin/internal/web"
@@ -84,7 +85,9 @@ type service struct {
 	failed  chan error
 	jobs    *jobs.Runner
 	level   *slog.LevelVar
-	metrics *prometheus.Registry
+
+	settings *settings.Service
+	metrics  *prometheus.Registry
 }
 
 func serve(ctx context.Context, env config.LookupFunc, std streams) error {
@@ -130,6 +133,10 @@ func (s *service) openDatabase(ctx context.Context) error {
 		pool.Close()
 		return err
 	}
+	if s.settings, err = newSettings(pool, s.cfg.Keyring); err != nil {
+		pool.Close()
+		return err
+	}
 	accounts := store.NewAccounts(pool)
 	if !s.cfg.StoreAddresses {
 		accounts = accounts.WithoutAddresses()
@@ -137,6 +144,14 @@ func (s *service) openDatabase(ctx context.Context) error {
 	s.pool, s.audit = pool, newAudit(pool, s.log, s.cfg.StoreAddresses)
 	s.auth = newAuth(accounts, keys, s.cfg.APIEnabled, s.audit)
 	return nil
+}
+
+func newSettings(pool *pgxpool.Pool, keys config.Keyring) (*settings.Service, error) {
+	ring, err := ringOf(keys)
+	if err != nil {
+		return nil, err
+	}
+	return settings.New(settings.Definitions(), store.NewSettings(pool), ring)
 }
 
 // prepareSchema applies pending migrations, or, when the service's role may
@@ -191,6 +206,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Audit:            s.audit,
 		Schedules:        s.jobs.Schedules,
 		LogLevel:         s.level,
+		Settings:         s.settings,
 		Metrics:          s.metrics,
 		MetricsNetworks:  s.cfg.MetricsNetworks,
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
+	"github.com/vavallee/tallyfin/internal/settings"
 )
 
 // ErrOrphanCredential means a stored secret has no upstream, so what it is
@@ -47,7 +48,7 @@ func Rekey(ctx context.Context, pool *pgxpool.Pool, ring *secretbox.Ring) (Rekey
 				result.Rewritten++
 			}
 		}
-		return nil
+		return rekeySettings(ctx, tx, ring, &result)
 	})
 	if err != nil {
 		return RekeyResult{}, err
@@ -85,4 +86,46 @@ func rekeyOne(ctx context.Context, tx pgx.Tx, ring *secretbox.Ring, c storedCred
 	_, err = tx.Exec(ctx, `update credential set key_id = $2, ciphertext = $3, updated_at = now() where id = $1`,
 		c.ID, sealed.KeyID, sealed.Ciphertext)
 	return true, err
+}
+
+type storedSetting struct {
+	Key        string
+	KeyID      string
+	Ciphertext []byte
+}
+
+// rekeySettings does for secret settings what Rekey does for credentials.
+func rekeySettings(ctx context.Context, tx pgx.Tx, ring *secretbox.Ring, result *RekeyResult) error {
+	if _, err := tx.Exec(ctx, `lock table setting_secret in share row exclusive mode`); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `select key, key_id, ciphertext from setting_secret order by key`)
+	if err != nil {
+		return err
+	}
+	stored, err := pgx.CollectRows(rows, pgx.RowToStructByPos[storedSetting])
+	if err != nil {
+		return err
+	}
+	for _, setting := range stored {
+		result.Total++
+		binding := settings.Binding(setting.Key)
+		plaintext, err := ring.Open(secretbox.Sealed{KeyID: setting.KeyID, Ciphertext: setting.Ciphertext}, binding)
+		if err != nil {
+			return fmt.Errorf("setting %s: %w", setting.Key, err)
+		}
+		if setting.KeyID == ring.ActiveID() {
+			continue
+		}
+		sealed, err := ring.Seal(plaintext, binding)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update setting_secret set key_id = $2, ciphertext = $3, updated_at = now() where key = $1`,
+			setting.Key, sealed.KeyID, sealed.Ciphertext); err != nil {
+			return err
+		}
+		result.Rewritten++
+	}
+	return nil
 }

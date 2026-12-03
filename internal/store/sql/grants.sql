@@ -19,7 +19,7 @@ begin
 	if exists (select 1 from pg_roles where rolname = 'tallyfin_ro') then
 		execute format('grant usage on schema %I to tallyfin_ro', target);
 		execute format('grant select on all tables in schema %I to tallyfin_ro', target);
-		revoke select on credential, identity, session, api_token, newsletter from tallyfin_ro;
+		revoke select on credential, identity, session, api_token, newsletter, setting_secret from tallyfin_ro;
 	end if;
 end
 $$;

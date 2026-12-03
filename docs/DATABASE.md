@@ -38,7 +38,7 @@ then **not** protected from the application by the database.
 |---|---|
 | `tallyfin_owner` | change the schema |
 | `tallyfin_app` | read and write data; not change the schema or the migration ledger; only add to and read `audit_event`, except through two functions that purge entries older than 29 days and cut addresses older than 6 |
-| `tallyfin_ro` | read data, except `credential`, `identity`, `session`, `api_token` and `newsletter` |
+| `tallyfin_ro` | read data, except `credential`, `identity`, `session`, `api_token`, `newsletter` and `setting_secret` |
 
 `roles.sql` assumes the `public` schema.
 

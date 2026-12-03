@@ -31,8 +31,8 @@ type Key struct {
 
 // Binding names what a secret belongs to.
 type Binding struct {
-	Type    string // the credential type
-	OwnerID int64  // the upstream that uses it
+	Type    string // the credential type, or "setting:" and a key
+	OwnerID int64  // the upstream that uses it; zero for a setting
 }
 
 // Sealed is an encrypted secret as it is stored.
@@ -95,7 +95,7 @@ func (r *Ring) Open(s Sealed, b Binding) ([]byte, error) {
 	}
 	plaintext, err := aead.Open(nil, nil, s.Ciphertext, additionalData(s.KeyID, b))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s of upstream %d", ErrDecrypt, b.Type, b.OwnerID)
+		return nil, fmt.Errorf("%w: type %s, owner %d", ErrDecrypt, b.Type, b.OwnerID)
 	}
 	return plaintext, nil
 }

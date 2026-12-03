@@ -179,7 +179,7 @@ var probed = map[string]bool{
 	"POST /api/v1/setup": true, "POST /api/v1/auth/sign-in": true,
 	"POST /api/v1/auth/sign-out": true, "POST /api/v1/auth/password": true,
 	"POST /api/v1/tokens": true, "DELETE /api/v1/tokens/{id}": true,
-	"PUT /api/v1/system/log": true,
+	"PUT /api/v1/system/log": true, "PATCH /api/v1/settings": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
@@ -217,6 +217,12 @@ func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
 		conforms(t, doc, http.MethodPut, logPath,
 			w.request(request{method: http.MethodPut, path: logPath, body: change, cookies: cookies}))
 	}
+
+	for _, change := range []string{`{"test.flag":true,"test.password":"p"}`, `{"nope":1}`, `[]`} {
+		conforms(t, doc, http.MethodPatch, settingsPath,
+			w.request(request{method: http.MethodPatch, path: settingsPath, body: change, cookies: cookies}))
+	}
+	conforms(t, doc, http.MethodGet, settingsPath, w.request(request{path: settingsPath, cookies: cookies}))
 
 	post(passwordPath, body(map[string]string{"currentPassword": "x", "newPassword": "y"}), cookies)
 	post(passwordPath, body(map[string]string{"currentPassword": password, "newPassword": "short"}), cookies)

@@ -506,6 +506,7 @@ not a separate table, so retention applies in one place.
 | `export` | id, account_id, scope, format, status, file path, expires_at | |
 | `import_run` | id, kind, status, counts, errors (redacted) | |
 | `setting` | key (from an allowlist), value | B32 |
+| `setting_secret` | key (from the same allowlist), key id, ciphertext bound to the key | secret settings; refused to the read-only role |
 | `job`, `schedule` | section 6 | |
 
 ## 5. Ingestion

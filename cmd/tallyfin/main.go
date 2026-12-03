@@ -177,6 +177,11 @@ func keyRing(env config.LookupFunc) (*secretbox.Ring, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ringOf(configured)
+}
+
+// ringOf is the configured keyring as the encryption takes it.
+func ringOf(configured config.Keyring) (*secretbox.Ring, error) {
 	var keys []secretbox.Key
 	for _, key := range configured.Keys() {
 		keys = append(keys, secretbox.Key{ID: key.ID, Material: key.Material.Reveal()})
