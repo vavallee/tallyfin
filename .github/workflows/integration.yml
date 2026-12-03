@@ -1,0 +1,150 @@
+name: Integration
+
+# The Jellyfin client against real servers (docs/ROADMAP.md section 3.2). No
+# paths filter on the trigger: every pull request gets every job, which then
+# ends early when nothing it tests has changed, so each can be a required check.
+on:
+  pull_request:
+  schedule:
+    # Nightly, 03:30 UTC, always in full.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TALLYFIN_IT_URL: http://127.0.0.1:58096
+
+jobs:
+  integration:
+    name: integration (Jellyfin ${{ matrix.line }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # One directory each under test/integration/jellyfin, which pins the image.
+        line: ['10.10', '10.11', '12-oldest', '12-current']
+    steps:
+      - &harden
+        name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          # Jellyfin itself needs none.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            go.dev:443
+            golang.org:443
+            dl.google.com:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
+
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Has anything under test changed?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          needed=true
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only "$BASE"...HEAD)
+            needed=$(printf '%s\n' "$changed" | bash scripts/ci/integration-needed.sh)
+          fi
+          echo "needed=$needed" >>"$GITHUB_OUTPUT"
+
+      - if: steps.changes.outputs.needed == 'true'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Start Jellyfin and generate media
+        if: steps.changes.outputs.needed == 'true'
+        run: scripts/ci/jellyfin-up.sh "${{ matrix.line }}"
+
+      - name: Integration tests
+        if: steps.changes.outputs.needed == 'true'
+        run: go test -tags integration -count=1 -timeout 10m ./test/integration/jellyfin
+
+      - &logs
+        name: Jellyfin's log
+        if: failure()
+        run: docker logs --tail 200 tallyfin-it-jellyfin || true
+
+  # The newest 12.x, unpinned, so a new minor is noticed before users report it.
+  # Never on a pull request and never required.
+  canary:
+    name: canary (Jellyfin 12, floating)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name != 'pull_request'
+    steps:
+      - *harden
+      - *checkout
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          cache-dependency-path: go.sum
+      - name: Start Jellyfin and generate media
+        env:
+          JELLYFIN_IMAGE: ghcr.io/jellyfin/jellyfin:12
+        run: scripts/ci/jellyfin-up.sh 12-current
+      - name: Integration tests
+        run: go test -tags integration -count=1 -timeout 10m ./test/integration/jellyfin
+      - *logs
+
+  report-scheduled-failure:
+    name: Report Scheduled Failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - integration
+      - canary
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Scheduled Jellyfin integration failed
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The scheduled Integration workflow failed: ${RUN_URL}"
+          existing=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

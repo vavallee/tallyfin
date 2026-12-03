@@ -257,7 +257,8 @@ has no scope or expiry fields); an API key gets the Administrator role (JF
 unrestricted" (JF `DefaultAuthorizationHandler.cs`). A non-admin user token sees
 only its own sessions, so it cannot monitor. Between the two full-admin options,
 an API key is not tied to a device row, is not subject to `MaxActiveSessions`,
-does not expire on a password change, and can subscribe to `Sessions` on 10.10+.
+does not expire on a password change, and can subscribe to `Sessions` on 10.11+
+(not on 10.10.7; SCOPE.md section 1.1, decision 2).
 Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 `UserDataChanged`), which Tallyfin replaces with polling (section 5).
 
@@ -579,7 +580,10 @@ emptied by a crash).
   runs with the tests over every `testdata/jellyfin` directory. It cannot tell a
   person's name in a field kept as server vocabulary, such as `Client`, so a new
   recording is still read before it is committed.
-- Nightly runs against real Jellyfin containers of each supported version (B11).
+- Nightly runs against real Jellyfin containers of each supported version (B11),
+  and on pull requests that change what they test: `test/integration/jellyfin`
+  and `.github/workflows/integration.yml`. The same tests write the recordings in
+  `internal/jellyfin/testdata`.
 - Fuzz targets: snapshot decoder, condition parser, template renderer, URL
   validator, importers.
 
