@@ -466,7 +466,7 @@ func TestFake_ImagesServerErrorsAndBodies(t *testing.T) {
 	failed := get(t, f, "/Sessions")
 
 	sent := f.Requests()[1].Body
-	if err != nil || first.status != http.StatusOK || first.header.Get("Etag") == "" ||
+	if err != nil || first.status != http.StatusOK || first.header.Get("Last-Modified") == "" ||
 		first.header.Get("Content-Type") != "image/png" || again.status != http.StatusNoContent ||
 		string(sent) != `{"Text":"hello"}` || failed.status != http.StatusInternalServerError {
 		t.Errorf("%v %+v %d %q %d", err, first, again.status, sent, failed.status)

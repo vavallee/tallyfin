@@ -132,3 +132,6 @@ formatters:
 
 run:
   timeout: 5m
+  # The integration tests are linted too; they need no server to compile.
+  build-tags:
+    - integration
