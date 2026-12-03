@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/testdb"
 )
@@ -120,7 +121,10 @@ func TestRoles_AppRoleCannotUpdateOrDeleteAuditEvent(t *testing.T) {
 	schema := testdb.NewSchema(t)
 	schema.Migrate(t)
 	app := schema.Pool(t, testdb.RoleApp)
-	exec(t, app, `insert into audit_event (action, outcome) values ('sign_in', 'success')`)
+	// The writer itself needs no more than the role has.
+	if err := store.NewAudit(app).AppendEvent(t.Context(), audit.Event{Action: "sign_in", Outcome: audit.Success}); err != nil {
+		t.Fatal(err)
+	}
 
 	expectState(t, app, insufficientPrivilege, `update audit_event set outcome = 'failure'`)
 	expectState(t, app, insufficientPrivilege, `delete from audit_event`)

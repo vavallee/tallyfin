@@ -414,6 +414,16 @@ and message requests; exports and imports; privacy setting changes (exclusions,
 anonymisation, retention). Each row: time, actor (account, token id, method),
 address, action, target, outcome, request id.
 
+`internal/audit` writes the rows. A route declares its action and the router
+records the call after the handler, with its outcome; the handler names the
+account and target where the credential does not. A call refused before the
+handler (no credential, role, rate limit, CSRF) is not recorded. A row is
+written after the action, not in its transaction: a failed write is logged and
+the action stands. A token's address is "new" when it differs from the address
+last recorded for it, which is updated at most once a minute. No row holds a
+name that was typed or a setting's value. `GET /api/v1/audit` (`admin`,
+`viewer`, scope `audit:read`) pages newest first.
+
 ### 3.7 Live updates and CORS
 
 Server-Sent Events at `/api/v1/events`, authenticated like any route, with
