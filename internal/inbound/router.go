@@ -129,8 +129,11 @@ func New(cfg Config) (*Router, error) {
 	rt.mux.NotFound(rt.refuse(http.StatusNotFound, "not_found"))
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
 	rt.routeStages = []routeStage{
+		{"setup", rt.setup},
 		{"authenticate", rt.authenticate},
 		{"authorize", rt.authorize},
+		{"rate_limit", rt.rateLimit},
+		{"csrf", rt.csrf},
 		{"deadline", rt.deadline},
 		{"audit", rt.audit},
 	}
@@ -154,6 +157,9 @@ func (rt *Router) register(route Route) error {
 	if err := authz.Validate(route.Access()); err != nil {
 		return err
 	}
+	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
+		return errors.New("route " + key + ": a limit needs an account to count against")
+	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := route.Handle(w, r); err != nil {
@@ -168,8 +174,7 @@ func (rt *Router) register(route Route) error {
 }
 
 // chain is the middleware order of docs/ARCHITECTURE.md 3.1, outermost first.
-// The stages here run for every request; the route stages follow them. Rate
-// limits and CSRF join between authorize and deadline as they are built.
+// The stages here run for every request; the route stages follow them.
 func (rt *Router) chain() {
 	rt.stages = []stage{
 		{"request_id", rt.requestID},

@@ -79,7 +79,10 @@ var (
 		"settings:write", "servers:write", "audit:read", "metrics:read",
 	}
 	// public is the whole list of what answers without a credential (B12).
-	public = []string{"GET /healthz", "GET /readyz"}
+	public = []string{
+		"GET /healthz", "GET /readyz",
+		"GET /api/v1/setup", "POST /api/v1/setup", "POST /api/v1/auth/sign-in",
+	}
 )
 
 // Anonymous reports whether the principal holds no credential. A principal
@@ -150,6 +153,8 @@ func declarationProblem(route Route) string {
 		return "must declare its data scope"
 	case route.Scope != "" && route.Scope != AnyToken && !slices.Contains(scopes, route.Scope):
 		return "declares an unknown scope"
+	case route.Self && route.Scope != "":
+		return "changes the caller's own account, so no token may call it"
 	}
 	return rolesProblem(route)
 }
@@ -159,7 +164,7 @@ func rolesProblem(route Route) string {
 		switch {
 		case role != Admin && role != Viewer && role != User:
 			return "lists an unknown role"
-		case role == Viewer && route.Method != "GET":
+		case role == Viewer && route.Method != "GET" && !route.Self:
 			return "lets a viewer change something"
 		case role == User && route.Data == AllData:
 			return "lets a user reach every user's data"
