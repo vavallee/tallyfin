@@ -52,8 +52,10 @@ func (d Deps) VerifyCSRF(r *http.Request) bool {
 }
 
 // setCookie sends the session cookie, or with the zero Signed removes it.
+// Secure is off only for a plain-http deployment, which is warned about at
+// startup (THREAT_MODEL.md C7).
 func (d Deps) setCookie(w http.ResponseWriter, signed auth.Signed) {
-	cookie := &http.Cookie{ //nolint:gosec // G124: Secure is off only for a plain-http deployment, which is warned about at startup
+	cookie := &http.Cookie{
 		Name: d.sessionCookieName(), Value: signed.Token, Path: "/", Expires: signed.Expires,
 		HttpOnly: true, Secure: d.SecureCookie, SameSite: http.SameSiteLaxMode,
 	}

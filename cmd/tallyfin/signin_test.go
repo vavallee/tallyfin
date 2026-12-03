@@ -104,19 +104,24 @@ func TestServe_SetupSignInAndSignOut(t *testing.T) {
 		t.Errorf("no cookie warning:\n%s", log)
 	}
 
-	// With an owner, a restart prints no token and reset-password works.
-	again := startServe(t, serveEnv(t, databaseURL))
+	resetThenSignIn(t, databaseURL, vars)
+}
+
+// With an owner, a restart prints no token and reset-password works.
+func resetThenSignIn(t *testing.T, databaseURL string, vars map[string]string) {
+	t.Helper()
+	s := startServe(t, serveEnv(t, databaseURL))
 	var reset bytes.Buffer
 	resetErr := run(context.Background(), []string{"reset-password", "Owner"}, env(vars),
 		streams{in: strings.NewReader("a whole new password\n"), out: &reset})
-	b := &client{t: t, base: "http://" + again.addr}
-	old, _ := b.call(http.MethodPost, "/api/v1/auth/sign-in", account)
+	b := &client{t: t, base: "http://" + s.addr}
+	old, _ := b.call(http.MethodPost, "/api/v1/auth/sign-in", map[string]string{"username": "owner", "password": ownerPassword})
 	fresh, _ := b.call(http.MethodPost, "/api/v1/auth/sign-in", map[string]string{"username": "owner", "password": "a whole new password"})
-	if err := again.stop(); err != nil {
+	if err := s.stop(); err != nil {
 		t.Fatal(err)
 	}
 
-	if setupTokenLine.MatchString(again.console.String()) {
+	if setupTokenLine.MatchString(s.console.String()) {
 		t.Error("a setup token was printed although the owner exists")
 	}
 	if resetErr != nil || reset.String() != "password reset; 0 sessions ended\n" || old != http.StatusUnauthorized || fresh != http.StatusOK {

@@ -82,14 +82,7 @@ func describes(t *testing.T, key string, route inbound.Route, operation *openapi
 	if !slices.Equal(roles, want) || scope != string(route.Scope) {
 		t.Errorf("%s: x-roles %v x-token-scope %q, want %v %q", key, roles, scope, want, route.Scope)
 	}
-	// A route no token may call offers the session cookie only.
-	if route.Scope == "" {
-		if operation.Security == nil || len(*operation.Security) != 1 || (*operation.Security)[0]["sessionCookie"] == nil {
-			t.Errorf("%s takes no token: want security sessionCookie only", key)
-		}
-	} else if operation.Security != nil {
-		t.Errorf("%s: want the global security", key)
-	}
+	describesSecurity(t, key, route, operation)
 	for _, status := range []string{"401", "403"} {
 		if operation.Responses.Value(status) == nil {
 			t.Errorf("%s does not describe %s", key, status)
@@ -117,6 +110,18 @@ func TestOpenAPI_MatchesRouteTableBothWays(t *testing.T) {
 	}
 	if len(doc.Security) == 0 {
 		t.Error("the document has no global security requirement")
+	}
+}
+
+// describesSecurity: a route no token may call offers the session cookie only.
+func describesSecurity(t *testing.T, key string, route inbound.Route, operation *openapi3.Operation) {
+	t.Helper()
+	sessionOnly := operation.Security != nil && len(*operation.Security) == 1 && (*operation.Security)[0]["sessionCookie"] != nil
+	switch {
+	case route.Scope == "" && !sessionOnly:
+		t.Errorf("%s takes no token: want security sessionCookie only", key)
+	case route.Scope != "" && operation.Security != nil:
+		t.Errorf("%s: want the global security", key)
 	}
 }
 

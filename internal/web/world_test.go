@@ -110,10 +110,10 @@ func (w *world) signedIn(role string) []*http.Cookie {
 }
 
 type request struct {
-	method, path, body, host string
-	cookies                  []*http.Cookie
-	header                   map[string]string
-	noCSRF                   bool
+	method, path, body string
+	cookies            []*http.Cookie
+	header             map[string]string
+	noCSRF             bool
 }
 
 func (w *world) request(c request) *httptest.ResponseRecorder {

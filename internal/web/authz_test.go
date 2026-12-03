@@ -106,7 +106,7 @@ func TestSecurityMatrix(t *testing.T) {
 // The matrix follows the declarations, so this pins them: widening a route
 // means editing this list.
 func TestRoutes_PolicyIsPinned(t *testing.T) {
-	want := map[string]string{
+	want := map[string]string{ //nolint:gosec // G101: route names, not credentials
 		"GET /healthz":               "public",
 		"GET /readyz":                "public",
 		"GET /api/v1/setup":          "public",

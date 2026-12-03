@@ -16,7 +16,7 @@ import (
 const (
 	setupPath    = "/api/v1/setup"
 	signOutPath  = "/api/v1/auth/sign-out"
-	passwordPath = "/api/v1/auth/password"
+	passwordPath = "/api/v1/auth/password" //nolint:gosec // G101: a route, not a credential
 )
 
 func expect(t *testing.T, what string, w *httptest.ResponseRecorder, status int, contains string) {
