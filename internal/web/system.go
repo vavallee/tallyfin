@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/version"
@@ -26,6 +27,12 @@ type Deps struct {
 	Version version.Info
 	Logger  *slog.Logger
 	Ready   map[string]Check // by name, for the log
+
+	Auth         *auth.Service
+	SecureCookie bool // set when the public URL is https
+	// LogSignInAddress puts the client address in the line written for a failed
+	// sign-in, for tools that ban addresses.
+	LogSignInAddress bool
 }
 
 // Endpoint names one route.
