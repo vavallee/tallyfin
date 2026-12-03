@@ -39,6 +39,12 @@ type Config struct {
 	LogSignInAddress bool `env:"TALLYFIN_LOG_SIGNIN_ADDRESS" secret:"false"`
 	// APIEnabled false refuses every API token.
 	APIEnabled bool `env:"TALLYFIN_API_TOKENS_ENABLED" secret:"false"`
+	// Retention (THREAT_MODEL.md section 8).
+	StoreAddresses       bool `env:"TALLYFIN_STORE_ADDRESSES" secret:"false"`
+	AddressRetentionDays int  `env:"TALLYFIN_ADDRESS_RETENTION_DAYS" secret:"false"`
+	RawRetentionDays     int  `env:"TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS" secret:"false"`
+	AuditRetentionDays   int  `env:"TALLYFIN_AUDIT_RETENTION_DAYS" secret:"false"`
+	HistoryRetentionDays int  `env:"TALLYFIN_HISTORY_RETENTION_DAYS" secret:"false"` // zero keeps all
 }
 
 const (

@@ -121,6 +121,7 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"GET /api/v1/me":             "viewer,user * none",
 		"GET /api/v1/openapi.json":   "viewer,user * none",
 		"GET /api/v1/audit":          "viewer audit:read all",
+		"GET /api/v1/system/jobs":    "viewer settings:read none",
 	}
 
 	got := map[string]string{}

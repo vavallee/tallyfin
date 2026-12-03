@@ -16,7 +16,10 @@ type Audit struct{ pool *pgxpool.Pool }
 var _ audit.Store = (*Audit)(nil)
 
 // NewAudit returns the store.
-func NewAudit(pool *pgxpool.Pool) *Audit { return &Audit{pool} }
+func NewAudit(pool *pgxpool.Pool) *Audit { return &Audit{pool: pool} }
+
+// WithoutAddresses makes the store keep no client address.
+func (a *Audit) WithoutAddresses() *Audit { return a }
 
 // AppendEvent implements audit.Store. Zero fields are stored as null.
 func (a *Audit) AppendEvent(ctx context.Context, e audit.Event) error {

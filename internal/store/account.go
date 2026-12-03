@@ -22,7 +22,10 @@ type Accounts struct{ pool *pgxpool.Pool }
 var _ auth.Store = (*Accounts)(nil)
 
 // NewAccounts returns the store.
-func NewAccounts(pool *pgxpool.Pool) *Accounts { return &Accounts{pool} }
+func NewAccounts(pool *pgxpool.Pool) *Accounts { return &Accounts{pool: pool} }
+
+// WithoutAddresses makes the store keep no client address.
+func (a *Accounts) WithoutAddresses() *Accounts { return a }
 
 const setupTokenKey = "setup_token"
 

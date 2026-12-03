@@ -15,6 +15,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
@@ -40,6 +41,7 @@ type Deps struct {
 	Now              func() time.Time // the limiter's clock; time.Now when nil
 
 	Audit        *audit.Recorder
+	Schedules    func(context.Context) ([]jobs.ScheduleStatus, error)
 	signInByName *inbound.Limiter // set by Routes
 }
 
