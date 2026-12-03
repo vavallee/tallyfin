@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
+	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
@@ -50,6 +51,8 @@ type Deps struct {
 	Metrics         prometheus.Gatherer
 	MetricsNetworks []netip.Prefix
 	LogLevel        *slog.LevelVar // the logger's level, changeable at run time
+
+	Settings *settings.Service
 
 	signInByName *inbound.Limiter // set by Routes
 }

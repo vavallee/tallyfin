@@ -21,7 +21,7 @@ var entities = []string{
 	"library", "jellyfin_user_library", "media_item", "media_source", "media_stream",
 	"play", "play_stream", "stream_change", "play_participant", "raw_payload",
 	"notification_agent", "notification_rule", "notification_event", "notification_delivery", "recently_added_pending",
-	"newsletter", "newsletter_issue", "export", "import_run", "setting", "job", "schedule",
+	"newsletter", "newsletter_issue", "export", "import_run", "setting", "setting_secret", "job", "schedule",
 }
 
 func TestSchema_HasEveryEntity(t *testing.T) {
@@ -146,7 +146,7 @@ func TestRoles_ReadOnlyReadsDataButNoCredentials(t *testing.T) {
 
 	exec(t, ro, `select * from play`)
 	expectState(t, ro, insufficientPrivilege, `delete from play`)
-	for _, secret := range []string{"credential", "identity", "session", "api_token"} {
+	for _, secret := range []string{"credential", "identity", "session", "api_token", "setting_secret"} {
 		expectState(t, ro, insufficientPrivilege, `select * from `+secret)
 	}
 }
