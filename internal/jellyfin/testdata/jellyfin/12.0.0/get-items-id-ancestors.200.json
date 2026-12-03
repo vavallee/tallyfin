@@ -1,0 +1,50 @@
+[
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-03T21:38:36.537253Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000025",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 16",
+    "ParentId": "00000000000000000000000000000030",
+    "Path": "/media/synthetic-11",
+    "ServerId": "00000000000000000000000000000007",
+    "Type": "Series"
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-03T21:38:34.242552Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000030",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 22",
+    "ParentId": "00000000000000000000000000000031",
+    "Path": "/media/synthetic-5",
+    "ServerId": "00000000000000000000000000000007",
+    "Type": "Folder"
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-03T21:38:14.6497084Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000031",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 23",
+    "ParentId": null,
+    "Path": "/media/synthetic-12",
+    "ServerId": "00000000000000000000000000000007",
+    "Type": "AggregateFolder"
+  }
+]

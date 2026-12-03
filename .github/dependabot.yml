@@ -31,6 +31,69 @@ updates:
         patterns:
           - "github/codeql-action*"
 
+  # Integration test server, 10.10: stays on its line.
+  - package-ecosystem: docker
+    directory: "/test/integration/jellyfin/10.10"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(test)"
+      include: scope
+    ignore:
+      - dependency-name: "jellyfin/jellyfin"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  # Integration test server, 10.11: stays on its line.
+  - package-ecosystem: docker
+    directory: "/test/integration/jellyfin/10.11"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(test)"
+      include: scope
+    ignore:
+      - dependency-name: "jellyfin/jellyfin"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  # Integration test server, 12-oldest: stays the oldest 12.x.
+  - package-ecosystem: docker
+    directory: "/test/integration/jellyfin/12-oldest"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(test)"
+      include: scope
+    ignore:
+      - dependency-name: "jellyfin/jellyfin"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  # Integration test server, 12-current: follows 12.x.
+  - package-ecosystem: docker
+    directory: "/test/integration/jellyfin/12-current"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(test)"
+      include: scope
+    ignore:
+      - dependency-name: "jellyfin/jellyfin"
+        update-types:
+          - "version-update:semver-major"
+
   # Add when the files exist:
   #   - npm, directory "/web", grouped like gomod.
   #   - docker, directory "/", ignoring minor and major bumps of `golang`: the

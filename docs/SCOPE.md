@@ -50,6 +50,12 @@ Confirmed by the owner on 2026-12-02.
    adds an `IsApiKey` exemption at the same line). An administrator *user* token
    can subscribe on 10.9, so the exclusion is a choice to support one credential
    type, not an impossibility.
+   **Open since 2026-12-03:** real 10.10.7 does the same as 10.9. Its exemption
+   follows the `User.HasPermission` call in the same condition, so `SessionsStart`
+   throws for an API key and no snapshot is sent (verified against the image,
+   M0.18). On 10.10 only `GET /Sessions` polling works. Whether 10.10 stays
+   supported, by polling alone or with another credential, is to be decided
+   before M1.8.
 3. **Ingestion: websocket first, slow reconcile poll.** Subscribe to `Sessions`
    over the websocket; reconcile with `GET /Sessions` at a slow interval
    (default 60 s, floor 30 s); never a fast poll. Tallyfin synthesises its own
@@ -108,7 +114,8 @@ MIT). Tallyfin copies code from none of them.
 
 | Fact | 10.9 | 10.10 | 10.11 | 12.x |
 |---|---|---|---|---|
-| `SessionsStart` with an API key | fails (null user) | allowed | allowed | allowed |
+| `SessionsStart` with an API key | fails (null user) | fails on 10.10.7 (null user) | allowed | allowed |
+| `minDateLastSaved` with an API key (observed) | not checked | ignored | ignored | filters |
 | `Session.Id` derivation | MD5(client + device) | same | same | MD5(client + device + user) (JF `SessionManager.cs:481`) |
 | Version string | `10.9.z` | `10.10.z` | `10.11.z` | `12.y.0`; never assume a leading `10.` |
 | `Authorization: MediaBrowser Token=` | accepted | accepted | accepted | accepted |

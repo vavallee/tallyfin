@@ -1,0 +1,56 @@
+[
+  {
+    "Configuration": {
+      "PlayDefaultAudioTrack": true,
+      "SubtitleLanguagePreference": "",
+      "SubtitleMode": "Default"
+    },
+    "HasConfiguredPassword": true,
+    "HasPassword": true,
+    "Id": "00000000000000000000000000000015",
+    "LastActivityDate": "2026-12-03T21:37:17.0346854Z",
+    "LastLoginDate": "2026-12-03T21:37:17.0346854Z",
+    "Name": "synthetic name 8",
+    "Policy": {
+      "IsAdministrator": true,
+      "IsDisabled": false
+    },
+    "ServerId": "00000000000000000000000000000002"
+  },
+  {
+    "Configuration": {
+      "PlayDefaultAudioTrack": true,
+      "SubtitleLanguagePreference": "",
+      "SubtitleMode": "Default"
+    },
+    "HasConfiguredPassword": true,
+    "HasPassword": true,
+    "Id": "00000000000000000000000000000008",
+    "LastActivityDate": "2026-12-03T21:37:21.4323726Z",
+    "LastLoginDate": "2026-12-03T21:37:21.4323726Z",
+    "Name": "synthetic name 9",
+    "Policy": {
+      "IsAdministrator": false,
+      "IsDisabled": false
+    },
+    "ServerId": "00000000000000000000000000000002"
+  },
+  {
+    "Configuration": {
+      "PlayDefaultAudioTrack": true,
+      "SubtitleLanguagePreference": "",
+      "SubtitleMode": "Default"
+    },
+    "HasConfiguredPassword": true,
+    "HasPassword": true,
+    "Id": "00000000000000000000000000000012",
+    "LastActivityDate": "2026-12-03T21:37:21.6555556Z",
+    "LastLoginDate": "2026-12-03T21:37:21.6555556Z",
+    "Name": "synthetic name 10",
+    "Policy": {
+      "IsAdministrator": false,
+      "IsDisabled": false
+    },
+    "ServerId": "00000000000000000000000000000002"
+  }
+]

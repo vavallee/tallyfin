@@ -135,9 +135,9 @@ func noContent(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.Stat
 
 // image is every item's picture, with a validator.
 func image(w http.ResponseWriter, r *http.Request) {
-	const etag = `"synthetic-image-1"`
-	w.Header().Set("Etag", etag)
-	if r.Header.Get("If-None-Match") == etag {
+	const modified = "Fri, 01 May 2026 12:00:00 GMT"
+	w.Header().Set("Last-Modified", modified)
+	if r.Header.Get("If-Modified-Since") == modified {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}

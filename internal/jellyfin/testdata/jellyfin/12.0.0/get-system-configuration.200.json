@@ -1,0 +1,9 @@
+{
+  "MaxAudiobookResume": 5,
+  "MaxResumePct": 90,
+  "MinAudiobookResume": 5,
+  "MinResumeDurationSeconds": 300,
+  "MinResumePct": 5,
+  "PreferredMetadataLanguage": "en",
+  "ServerName": ""
+}

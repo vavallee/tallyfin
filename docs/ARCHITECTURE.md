@@ -257,7 +257,8 @@ has no scope or expiry fields); an API key gets the Administrator role (JF
 unrestricted" (JF `DefaultAuthorizationHandler.cs`). A non-admin user token sees
 only its own sessions, so it cannot monitor. Between the two full-admin options,
 an API key is not tied to a device row, is not subject to `MaxActiveSessions`,
-does not expire on a password change, and can subscribe to `Sessions` on 10.10+.
+does not expire on a password change, and can subscribe to `Sessions` on 10.11+
+(not on 10.10.7; SCOPE.md section 1.1, decision 2).
 Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 `UserDataChanged`), which Tallyfin replaces with polling (section 5).
 
@@ -272,11 +273,11 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 | Live sessions | websocket `SessionsStart` `"0,<sessions_interval>"`; `GET /Sessions?activeWithinSeconds=960` | push; reconcile every 60 s |
 | Users | `GET /Users` | 12 h, on connect, manual |
 | Libraries | `GET /Library/VirtualFolders` | 12 h, on connect, manual |
-| Catalogue | `GET /Items?recursive=true&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=` | incremental hourly, full weekly, paced |
+| Catalogue | `GET /Items?recursive=true&includeItemTypes=…&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=`; next page at `startIndex+limit`, end at an empty page | incremental hourly, full weekly, paced |
 | Recently added | `GET /Items?sortBy=DateCreated&sortOrder=Descending&limit=50` | 5 min |
 | Activity log (sign-in audit, backfill) | `GET /System/ActivityLog/Entries?minDate=` | on `ActivityLogEntry` signal (12.4) or 5 min |
 | Media segments (later) | `GET /MediaSegments/{itemId}` | per item, cached |
-| Images | `GET /Items/{id}/Images/{type}?tag=&maxWidth=` with `If-None-Match` | on demand, cached |
+| Images | `GET /Items/{id}/Images/{type}?tag=&maxWidth=` with `If-Modified-Since` (no `ETag` is sent) | on demand, cached |
 | Stop, message | `POST /Sessions/{id}/Playing/Stop`, `POST /Sessions/{id}/Message` | admin action |
 | Sign-in on behalf of a user | Quick Connect endpoints; `POST /Users/AuthenticateByName`; then `POST /Sessions/Logout` with the returned token | user action |
 
@@ -579,7 +580,10 @@ emptied by a crash).
   runs with the tests over every `testdata/jellyfin` directory. It cannot tell a
   person's name in a field kept as server vocabulary, such as `Client`, so a new
   recording is still read before it is committed.
-- Nightly runs against real Jellyfin containers of each supported version (B11).
+- Nightly runs against real Jellyfin containers of each supported version (B11),
+  and on pull requests that change what they test: `test/integration/jellyfin`
+  and `.github/workflows/integration.yml`. The same tests write the recordings in
+  `internal/jellyfin/testdata`.
 - Fuzz targets: snapshot decoder, condition parser, template renderer, URL
   validator, importers.
 

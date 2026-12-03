@@ -127,13 +127,16 @@ Facts observed while checking:
 - The floating tag `12` exists and tracks the newest 12.x minor.
 - The 12.4 image ships `ffmpeg` and `ffprobe` under `/usr/lib/jellyfin-ffmpeg/`,
   which the harness uses to generate synthetic media inside the container. The
-  same path in the 10.10.7, 10.11.11 and 12.0 images is to be confirmed in M0.18.
+  same path is in the 10.10.7, 10.11.11 and 12.0 images (M0.18).
+- CI pulls from GHCR (default 7). Index digests there, 2026-12-03: 10.10.7
+  `sha256:e4d1dc53…`, 10.11.11 `sha256:45f648c3…`, 12.0 `sha256:74f4d87d…`,
+  12.4 `sha256:fea863d0…`; the full values are in the Dockerfiles.
 - PostgreSQL images `postgres:16`, `postgres:17` and `postgres:18` exist; CI
   tests the minimum (16, A §6.4) and the newest (18).
 
 Each pinned image lives in its own one-line Dockerfile,
 `test/integration/jellyfin/<line>/Dockerfile` (`FROM
-docker.io/jellyfin/jellyfin:10.11.11@sha256:…`), so Dependabot's `docker`
+ghcr.io/jellyfin/jellyfin:10.11.11@sha256:…`), so Dependabot's `docker`
 ecosystem proposes digest and patch updates as pull requests.
 
 ### 3.2 Harness
@@ -200,6 +203,9 @@ until the fixture is merged.
 | V11 | *(roadmap)* Which Playback Reporting plugin endpoints return per-play rows without `submit_custom_query`, and the field set per plugin version | automated if the plugin installs in the harness, otherwise manual | 10.11, 12.4 | M5.5 | Playback Reporting import (M5.5) |
 | V12 | *(roadmap)* What `/System/Info/Public` and the websocket answer while a 10.11 or 12.0 first-boot migration runs | automated: upgrade a populated 10.10.7 volume to 12.0 and a 10.11.11 volume to 12.4 | upgrade paths | M1.1 | `ServerUpgrading` classification (M0.16 lands a provisional rule behind this fixture) and the `Upgrading` state (M1.8) |
 | V13 | *(roadmap)* Whether `SessionsStart` with an API key works on 10.10.0–10.10.6, or only from 10.10.7 | automated, against the 10.10.0 tag (exists) | 10.10.0, 10.10.7 | M1.1 | the documented minimum supported 10.10 patch (M6.9) |
+
+Answered in part by M0.18 (2026-12-03): V13, `SessionsStart` with an API key
+fails on 10.10.7, the last 10.10 patch. 10.10.0–10.10.6 were not run.
 
 ## 4. M0 Foundation
 
@@ -694,6 +700,21 @@ integration workflow green on all four images; `make check` green.
   - [ ] Provisioning confirms the in-image ffmpeg path on all four images.
 - **Depends on:** M0.16, M0.17.
 - **Legacy:** none (the legacy ran no real-version CI).
+- **Done with:** not met as written: 10.10.7 sends an API key no `Sessions`
+  snapshot, so on that image the tests assert that the play is seen by polling
+  and that no snapshot arrives. Lines are `10.10`, `10.11`, `12-oldest` and
+  `12-current`. The broken pin was checked by hand and once in CI.
+- **Found, for later milestones:**
+  - M1.7: `PlayState.PlayMethod` reads `DirectPlay` while `TranscodingInfo` is
+    already present, until a client report arrives after the server has seen the
+    transcode.
+  - M1.8: on 10.10 there are no snapshots; ingest would have to poll.
+  - M1.10: images carry `Last-Modified` and no `ETag`.
+  - M2.1: `GET /Items` without `includeItemTypes` also returns folders, and on
+    12.4 a row is removed after paging, so a page can be short or empty before the
+    end. `Client.Items` filters by type. 10.10 and 10.11 ignore
+    `minDateLastSaved` for an API key, so each incremental sync there reads the
+    whole catalogue.
 
 ### M0.19 Container image, Compose example and container tests (M)
 
@@ -1879,7 +1900,8 @@ others were proposed defaults the owner did not change.
    by digest, to avoid Docker Hub's anonymous pull limits on shared runners.
    M0.18 records the GHCR digests for the four tags in section 3.1.
 8. **Minimum 10.10 patch.** If V13 shows `SessionsStart` with an API key fails
-   before 10.10.7, support is stated as "10.10.7 or later".
+   before 10.10.7, support is stated as "10.10.7 or later". **Overtaken:** it
+   fails on 10.10.7 as well (M0.18); SCOPE.md section 1.1, decision 2 is open.
 9. **Footprint workload** in section 11 item 11 (three servers, 20 000 items,
    50 users each) is adopted.
 10. **Session cookie over plain http** (2026-12-03). A plain-http

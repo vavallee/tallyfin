@@ -20,6 +20,10 @@ const (
 	// pause between a client's check-ins that still counts (SCOPE.md 5).
 	activeWithin = 960 * time.Second
 	itemFields   = "DateCreated,MediaSources,OriginalTitle,Path,ProviderIds"
+	// catalogueTypes are the items the catalogue holds. A query without a type
+	// filter also returns folders, and a real server drops a row after paging,
+	// so its pages come back short before the end.
+	catalogueTypes = "Movie,Series,Season,Episode,MusicArtist,MusicAlbum,Audio,MusicVideo,Video,Book,AudioBook"
 
 	defaultKeepAlive = 30 * time.Second
 	// defaultSilence allows one keep-alive answer to go missing.
@@ -167,15 +171,18 @@ func itemID(i Item) string { return i.ID }
 
 // ItemsQuery selects a page of the catalogue.
 type ItemsQuery struct {
-	Start, Limit  int
-	SavedSince    time.Time // only items saved since; zero for all
-	NewestCreated bool      // newest first, for recently added
+	Start, Limit int
+	// SavedSince asks for items saved since; zero for all. 10.10 and 10.11
+	// return everything to an API key whatever it says.
+	SavedSince    time.Time
+	NewestCreated bool // newest first, for recently added
 }
 
 func (q ItemsQuery) values() url.Values {
 	v := url.Values{
 		"recursive": {"true"}, "enableTotalRecordCount": {"false"}, "fields": {itemFields},
-		"startIndex": {strconv.Itoa(q.Start)},
+		"includeItemTypes": {catalogueTypes},
+		"startIndex":       {strconv.Itoa(q.Start)},
 	}
 	if q.Limit > 0 {
 		v.Set("limit", strconv.Itoa(q.Limit))
@@ -190,7 +197,8 @@ func (q ItemsQuery) values() url.Values {
 	return v
 }
 
-// Items is one page of the catalogue. A page shorter than asked for is the last.
+// Items is one page of the catalogue. The next page starts Limit further on,
+// however many this one held, and an empty page is the end.
 func (c *Client) Items(ctx context.Context, q ItemsQuery) ([]Item, error) {
 	req := get("/Items")
 	req.Query = q.values()
@@ -229,37 +237,39 @@ var imageKinds = []string{"Primary", "Backdrop", "Thumb", "Logo", "Banner", "Art
 
 // Image is an item's picture, or word that the held one is current.
 type Image struct {
-	NotModified bool
-	ContentType string
-	ETag        string
-	Body        []byte
+	NotModified  bool
+	ContentType  string
+	LastModified string // what to ask with next time
+	Body         []byte
 }
 
-// Image fetches an item's picture. etag is the one held, or "".
-func (c *Client) Image(ctx context.Context, item, kind, tag string, maxWidth int, etag string) (Image, error) {
+// Image fetches an item's picture. since is the LastModified of the one held,
+// or "". Jellyfin sends no ETag for images.
+func (c *Client) Image(ctx context.Context, item, kind, tag string, maxWidth int, since string) (Image, error) {
 	path, err := pathWith("/Items/%s/Images/", item)
 	if err != nil || !slices.Contains(imageKinds, kind) {
 		return Image{}, errors.Join(err, errors.New("not an image of an item"))
 	}
-	req := outbound.Request{Path: path + kind, Query: url.Values{}, Header: http.Header{}, CredentialMustReach: true}
+	req := get(path + kind)
+	req.Query, req.Header = url.Values{}, http.Header{}
 	if tag != "" {
 		url.Values(req.Query).Set("tag", tag)
 	}
 	if maxWidth > 0 {
 		url.Values(req.Query).Set("maxWidth", strconv.Itoa(maxWidth))
 	}
-	if etag != "" {
-		req.Header.Set("If-None-Match", etag)
+	if since != "" {
+		req.Header.Set("If-Modified-Since", since)
 	}
 	response, err := c.api.Do(ctx, c.upstream, req)
 	if err != nil {
 		return Image{}, err
 	}
 	return Image{
-		NotModified: response.Status == http.StatusNotModified,
-		ContentType: response.Header.Get("Content-Type"),
-		ETag:        response.Header.Get("Etag"),
-		Body:        response.Body,
+		NotModified:  response.Status == http.StatusNotModified,
+		ContentType:  response.Header.Get("Content-Type"),
+		LastModified: response.Header.Get("Last-Modified"),
+		Body:         response.Body,
 	}, nil
 }
 

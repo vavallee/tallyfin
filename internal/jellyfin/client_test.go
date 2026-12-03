@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -198,10 +199,17 @@ func TestClient_CataloguePagesAndRecentlyAdded(t *testing.T) {
 	first, second := sent[0].Query, sent[1].Query
 	if first.Get("startIndex") != "1" || first.Get("limit") != "1" || first.Get("recursive") != "true" ||
 		first.Get("enableTotalRecordCount") != "false" || first.Get("minDateLastSaved") != "2026-05-01T10:00:00Z" ||
-		first.Get("fields") == "" || first.Has("sortBy") {
+		first.Get("fields") == "" || first.Has("sortBy") || !typed(first) {
 		t.Errorf("incremental query %v", first)
 	}
 	checkOtherQueries(t, second, sent[2].Query)
+}
+
+// typed reports a type filter, without which a real server's pages come back
+// short before the end.
+func typed(query url.Values) bool {
+	kinds := strings.Split(query.Get("includeItemTypes"), ",")
+	return slices.Contains(kinds, "Movie") && slices.Contains(kinds, "Audio") && !slices.Contains(kinds, "Folder")
 }
 
 func checkOtherQueries(t *testing.T, second, sessions url.Values) {
@@ -217,7 +225,10 @@ func TestClient_ImageIsRevalidated(t *testing.T) {
 	item := fixture.ID(100)
 
 	first, err := c.Image(within(t), item, "Primary", "abc", 300, "")
-	again, errAgain := c.Image(within(t), item, "Primary", "abc", 300, first.ETag)
+	if first.LastModified == "" {
+		t.Fatal("no validator", err)
+	}
+	again, errAgain := c.Image(within(t), item, "Primary", "abc", 300, first.LastModified)
 
 	if err != nil || errAgain != nil || len(first.Body) == 0 || first.ContentType != "image/png" || first.NotModified ||
 		!again.NotModified || len(again.Body) != 0 {

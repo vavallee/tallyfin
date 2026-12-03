@@ -34,6 +34,7 @@ lint-rules: ## Prove the layering and forbidden-construct lint rules still fire 
 ci-scripts: ## Shellcheck scripts/ci and run their tests
 	shellcheck scripts/ci/*.sh
 	bash scripts/ci/go-version-check_test.sh
+	bash scripts/ci/integration-needed_test.sh
 
 go-version-check: ## Fail if a Dockerfile or workflow uses a Go other than go.mod's toolchain
 	@bash scripts/ci/go-version-check.sh
