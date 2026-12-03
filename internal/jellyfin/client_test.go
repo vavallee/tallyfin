@@ -3,6 +3,7 @@ package jellyfin_test
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -200,9 +201,14 @@ func TestClient_CataloguePagesAndRecentlyAdded(t *testing.T) {
 		first.Get("fields") == "" || first.Has("sortBy") {
 		t.Errorf("incremental query %v", first)
 	}
+	checkOtherQueries(t, second, sent[2].Query)
+}
+
+func checkOtherQueries(t *testing.T, second, sessions url.Values) {
+	t.Helper()
 	if second.Get("sortBy") != "DateCreated" || second.Get("sortOrder") != "Descending" || second.Has("minDateLastSaved") ||
-		sent[2].Query.Get("activeWithinSeconds") != "960" {
-		t.Errorf("newest %v, sessions %v", second, sent[2].Query)
+		sessions.Get("activeWithinSeconds") != "960" {
+		t.Errorf("newest %v, sessions %v", second, sessions)
 	}
 }
 
