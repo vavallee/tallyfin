@@ -17,7 +17,10 @@ import (
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
-const checkTimeout = 5 * time.Second
+const (
+	checkTimeout    = 5 * time.Second
+	passwordChanges = 5 // per account and hour (ARCHITECTURE.md 3.5)
+)
 
 // Check reports why the service cannot serve, or nil.
 type Check func(context.Context) error
@@ -58,18 +61,33 @@ func Routes(deps Deps) []inbound.Route {
 		deps.Logger = slog.Default()
 	}
 	var table []inbound.Route
+	everyone := []authz.Role{authz.Viewer, authz.User}
 	// signedIn is a route any account and any token may read.
 	signedIn := func(path string, handle inbound.Handler) inbound.Route {
 		return inbound.Route{
 			Method: http.MethodGet, Path: path, Handle: handle,
-			Roles: []authz.Role{authz.Viewer, authz.User}, Scope: authz.AnyToken, Data: authz.NoData,
+			Roles: everyone, Scope: authz.AnyToken, Data: authz.NoData,
 		}
 	}
+	// ownAccount is a change an account makes to itself; no token may.
+	ownAccount := func(path, audit string, handle inbound.Handler) inbound.Route {
+		return inbound.Route{
+			Method: http.MethodPost, Path: path, Handle: handle,
+			Roles: everyone, Data: authz.NoData, Self: true, Audit: audit,
+		}
+	}
+	password := ownAccount("/api/v1/auth/password", "auth.password_changed", deps.changePassword)
+	password.Limit = inbound.Limit{Requests: passwordChanges, Per: time.Hour}
 	table = []inbound.Route{
-		{Method: http.MethodGet, Path: "/healthz", AnyHost: true, Handle: healthz},
-		{Method: http.MethodGet, Path: "/readyz", AnyHost: true, Handle: deps.readyz},
+		{Method: http.MethodGet, Path: "/healthz", AnyHost: true, DuringSetup: true, Handle: healthz},
+		{Method: http.MethodGet, Path: "/readyz", AnyHost: true, DuringSetup: true, Handle: deps.readyz},
+		{Method: http.MethodGet, Path: "/api/v1/setup", DuringSetup: true, Handle: deps.setupStatus},
+		{Method: http.MethodPost, Path: "/api/v1/setup", DuringSetup: true, Audit: "setup.owner_created", Handle: deps.createOwner},
+		{Method: http.MethodPost, Path: "/api/v1/auth/sign-in", Audit: "auth.sign_in", Handle: deps.signIn},
+		ownAccount("/api/v1/auth/sign-out", "auth.sign_out", deps.signOut),
+		password,
 		signedIn("/api/v1/system/info", deps.info),
-		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return me(w, r, table) }),
+		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
 	return table
