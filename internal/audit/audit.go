@@ -23,8 +23,8 @@ const (
 
 // Actions recorded outside the route table; a route declares its own.
 const (
-	TokenNewAddress        = "token.new_address"
-	PasswordReset          = "account.password_reset" //nolint:gosec // G101: an action name, not a credential
+	TokenNewAddress        = "token.new_address" //nolint:gosec // G101: an action name, not a credential
+	PasswordReset          = "account.password_reset"
 	SettingsChange         = "settings.changed"
 	UpstreamAddressRefused = "upstream.address_refused"
 )
