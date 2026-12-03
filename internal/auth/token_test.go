@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -276,4 +277,36 @@ func TestToken_MintOvertakenByAResetIsNotStored(t *testing.T) {
 	if stored := f.text(t, `select name from api_token`); !errors.Is(err, auth.ErrNoSession) || len(stored) != 0 {
 		t.Errorf("mint %v, stored %v", err, stored)
 	}
+}
+
+// An account's tokens are listed in one page, so their number is bounded, also
+// when several are asked for at once.
+func TestToken_NumberPerAccountIsBounded(t *testing.T) {
+	f := newFixture(t, cheap)
+	owner := f.owner(t)
+	session := f.signIn(t).Token
+	results := make(chan error, auth.MaxTokens+5)
+	for i := range cap(results) {
+		go func() {
+			_, _, err := f.service.CreateToken(f.ctx, session, auth.TokenSpec{Name: fmt.Sprint(i), Scopes: reading.Scopes})
+			results <- err
+		}()
+	}
+	refused := 0
+	for range cap(results) {
+		if err := <-results; errors.Is(err, auth.ErrTooManyTokens) {
+			refused++
+		} else if err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed, err := f.service.Tokens(f.ctx, owner)
+	if err != nil || len(listed) != auth.MaxTokens || refused != 5 {
+		t.Fatalf("listed %d, refused %d, %v", len(listed), refused, err)
+	}
+
+	if err := f.service.RevokeToken(f.ctx, owner, listed[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	f.mint(t, session, auth.TokenSpec{Name: "after a revocation", Scopes: reading.Scopes})
 }

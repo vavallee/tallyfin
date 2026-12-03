@@ -20,6 +20,7 @@ const (
 	DefaultTokenDays = 90
 	MaxTokenDays     = 3650
 	MaxTokenName     = 64
+	MaxTokens        = 50 // live tokens of one account
 	TokenPrefix      = "tfy_"
 )
 
@@ -31,6 +32,7 @@ var (
 	ErrTokenNameTaken = errors.New("a token of this account already has that name")
 	ErrTokenScopes    = errors.New("a token needs one or more scopes that the account's role can use")
 	ErrTokenExpiry    = errors.New("give 1 to 3650 days, or neverExpires, not both")
+	ErrTooManyTokens  = errors.New("the account has the most tokens it may; revoke one")
 )
 
 // TokenSpec is what is asked of a new token.
