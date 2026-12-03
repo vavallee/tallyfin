@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vavallee/tallyfin/internal/retention"
+	"log/slog"
 	"net/netip"
 	"net/url"
 )
@@ -46,6 +47,10 @@ type Config struct {
 	RawRetentionDays     int  `env:"TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS" secret:"false"`
 	AuditRetentionDays   int  `env:"TALLYFIN_AUDIT_RETENTION_DAYS" secret:"false"`
 	HistoryRetentionDays int  `env:"TALLYFIN_HISTORY_RETENTION_DAYS" secret:"false"` // zero keeps all
+
+	LogLevel         slog.Level     `env:"TALLYFIN_LOG_LEVEL" secret:"false"`
+	LogMaskUsernames bool           `env:"TALLYFIN_LOG_MASK_USERNAMES" secret:"false"`
+	MetricsNetworks  []netip.Prefix `env:"TALLYFIN_METRICS_ALLOWED_NETWORKS" secret:"false"`
 }
 
 const (

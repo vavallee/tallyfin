@@ -110,7 +110,7 @@ func expectProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code 
 
 func TestMiddleware_OrderIsFixed(t *testing.T) {
 	want := []string{
-		"request_id", "forwarded", "host", "recover", "security_headers",
+		"request_id", "observe", "forwarded", "host", "recover", "security_headers",
 		"body_cap", "content_type", "setup", "address_limit", "authenticate", "authorize", "rate_limit", "csrf", "deadline", "audit",
 	}
 

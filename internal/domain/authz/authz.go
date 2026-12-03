@@ -61,6 +61,9 @@ type Route struct {
 	Scope        Scope  // what a token needs; empty refuses every token
 	Data         Data
 	Self         bool // changes only the caller's own account
+	// Networks says the route may be opened to listed networks without a
+	// credential; FromNetwork says this request comes from one.
+	Networks, FromNetwork bool
 }
 
 // Decision is the answer for one principal and one route.

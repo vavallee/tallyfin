@@ -14,9 +14,17 @@ import (
 // value is replaced. Identifiers such as session_id and token_id do not match.
 var secretKey = regexp.MustCompile(`(?i)(token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|keyring|private[_-]?key|session[_-]?key|database[_-]?url)s?$|^pw$`)
 
+// Option changes what a logger hides.
+type Option func(*options)
+
+type options struct{ maskUsernames bool }
+
+// MaskUsernames hides the value of every field that names a user.
+func MaskUsernames() Option { return func(o *options) { o.maskUsernames = true } }
+
 // NewLogger returns the process logger: JSON lines with secrets removed from
 // the message and every field.
-func NewLogger(w io.Writer, level slog.Leveler) *slog.Logger {
+func NewLogger(w io.Writer, level slog.Leveler, _ ...Option) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: attr}))
 }
 

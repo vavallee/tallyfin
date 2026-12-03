@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -59,6 +60,14 @@ func (c *clock) tick() {
 	c.at = c.at.Add(c.step)
 }
 
+// registerer is the registry the test also gathers from.
+func registerer(deps web.Deps) prometheus.Registerer {
+	if registry, ok := deps.Metrics.(*prometheus.Registry); ok {
+		return registry
+	}
+	return nil
+}
+
 type option func(*auth.Config)
 
 // emptyWorld has no account yet.
@@ -91,7 +100,7 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
 		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: deps.Authenticate,
-		Now: w.clock.now, Audit: deps.RecordAudit,
+		Now: w.clock.now, Audit: deps.RecordAudit, Metrics: registerer(deps),
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
@@ -50,6 +51,8 @@ type Route struct {
 	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
+	// Networks may call the route without a credential.
+	Networks []netip.Prefix
 }
 
 // Access is the part of the declaration that says who may call the route.
@@ -97,8 +100,9 @@ type Config struct {
 	CredentialLess func(context.Context) bool
 	HSTS           bool // set when the public URL is https
 	Audit          func(context.Context, AuditEvent)
-	Deadline       time.Duration    // HandlerDeadline when zero
-	Now            func() time.Time // the limiters' clock; time.Now when nil
+	Metrics        prometheus.Registerer // route metrics; none when nil
+	Deadline       time.Duration         // HandlerDeadline when zero
+	Now            func() time.Time      // the limiters' clock; time.Now when nil
 }
 
 type stage struct {

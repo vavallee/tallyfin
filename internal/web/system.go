@@ -7,9 +7,12 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -40,8 +43,14 @@ type Deps struct {
 	LogSignInAddress bool
 	Now              func() time.Time // the limiter's clock; time.Now when nil
 
-	Audit        *audit.Recorder
-	Schedules    func(context.Context) ([]jobs.ScheduleStatus, error)
+	Audit     *audit.Recorder
+	Schedules func(context.Context) ([]jobs.ScheduleStatus, error)
+	// Metrics is what /metrics serves. MetricsNetworks may read it without a
+	// credential.
+	Metrics         prometheus.Gatherer
+	MetricsNetworks []netip.Prefix
+	LogLevel        *slog.LevelVar // the logger's level, changeable at run time
+
 	signInByName *inbound.Limiter // set by Routes
 }
 
