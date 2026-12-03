@@ -4,11 +4,13 @@ package jellyfinit
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/vavallee/tallyfin/internal/outbound"
 )
 
 // player is a simulated client application signed in as a user. Its reports
@@ -76,11 +78,15 @@ func (p *player) transcode(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		// The whole stream may be longer than the client's cap, which only ends
+		// the download early.
 		resp, err := p.s.http.Do(req)
-		if err == nil && resp.Status != http.StatusOK {
-			t.Logf("stream: status %d", resp.Status)
-		} else if err != nil && ctx.Err() == nil && err != io.EOF {
+		switch {
+		case ctx.Err() != nil || errors.Is(err, outbound.ErrBodyTooLarge):
+		case err != nil:
 			t.Logf("stream: %v", err)
+		case resp.Status != http.StatusOK:
+			t.Logf("stream: status %d", resp.Status)
 		}
 	}()
 	t.Cleanup(func() {

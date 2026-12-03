@@ -214,17 +214,30 @@ func checkCatalogue(ctx context.Context, t *testing.T, c *jellyfin.Client) {
 		t.Fatal(errAll, errNewest, errSince)
 	}
 	checkPages(ctx, t, c, all)
+	checkSavedSince(t, len(none), len(all))
+	if len(newest) != len(all) {
+		t.Errorf("newest %d of %d", len(newest), len(all))
+	}
+	checkEpisode(ctx, t, c, all)
+}
+
+func checkSavedSince(t *testing.T, found, all int) {
+	t.Helper()
+	want := 0
+	if !filtersBySaveDate() {
+		want = all
+	}
+	if found != want {
+		t.Errorf("saved in the future %d of %d, want %d", found, all, want)
+	}
+}
+
+func checkEpisode(ctx context.Context, t *testing.T, c *jellyfin.Client, all []jellyfin.Item) {
+	t.Helper()
 	i := slices.IndexFunc(all, func(i jellyfin.Item) bool { return i.Name == "Synthetic Show S01E01" })
 	if i < 0 || all[i].SeriesID == "" || all[i].SeasonID == "" || all[i].RunTimeTicks == 0 || all[i].Path == "" ||
 		len(all[i].MediaSources) != 1 || len(all[i].MediaSources[0].MediaStreams) < 2 || all[i].DateCreated.IsZero() {
 		t.Errorf("episode in %+v", all)
-	}
-	wantNone := 0
-	if !filtersBySaveDate() {
-		wantNone = len(all)
-	}
-	if len(newest) != len(all) || len(none) != wantNone {
-		t.Errorf("newest %d, saved in the future %d of %d, want %d", len(newest), len(none), len(all), wantNone)
 	}
 	above, err := c.Ancestors(ctx, all[max(i, 0)].ID)
 	if err != nil || len(above) < 2 {
