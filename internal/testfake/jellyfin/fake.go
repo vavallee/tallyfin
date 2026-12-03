@@ -18,7 +18,7 @@ import (
 )
 
 // APIKey is the key the fake accepts. It is not a secret.
-const APIKey = "fake-jellyfin-api-key-not-a-secret"
+const APIKey = "fake-jellyfin-api-key-not-a-secret" //nolint:gosec // G101: made up, for the fake
 
 // Version is the server version the fake imitates.
 type Version string

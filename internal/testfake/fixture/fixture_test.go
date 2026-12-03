@@ -231,7 +231,7 @@ func TestRecorder_WritesOnlyRedactedDocuments(t *testing.T) {
 	var names []string
 	for _, e := range entries {
 		names = append(names, e.Name())
-		body, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		body, err := os.ReadFile(filepath.Join(dir, e.Name())) // #nosec G304 -- a file this test wrote
 		if err != nil || strings.Contains(string(body), "Marguerite") || strings.Contains(string(body), "10.0.0.1") {
 			t.Errorf("%s: %v\n%s", e.Name(), err, body)
 		}

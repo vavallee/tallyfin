@@ -68,7 +68,7 @@ func (f *Fake) initiateQuickConnect(w http.ResponseWriter, _ *http.Request) {
 	secret := f.signIns.next("synthetic-quick-connect")
 	request := &quickConnect{Secret: secret, Code: fmt.Sprintf("%06d", f.signIns.issued)}
 	f.signIns.quick[secret] = request
-	body, err := json.Marshal(request)
+	body, err := json.Marshal(request) //nolint:gosec // G117: Quick Connect returns its secret to the caller
 	f.signIns.mu.Unlock()
 	writeBody(w, body, err)
 }
@@ -81,7 +81,7 @@ func (f *Fake) quickConnectState(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	body, err := json.Marshal(request)
+	body, err := json.Marshal(request) //nolint:gosec // G117: Quick Connect returns its secret to the caller
 	f.signIns.mu.Unlock()
 	writeBody(w, body, err)
 }

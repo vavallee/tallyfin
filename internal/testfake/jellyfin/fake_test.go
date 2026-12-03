@@ -27,7 +27,7 @@ func movie() *fake.Item {
 
 func session(n int, position time.Duration) fake.Session {
 	return fake.Session{
-		UserID: fixture.ID(uint64(n)), User: fixture.UserName(n), Client: "Jellyfin Web", Device: "synthetic device 1",
+		UserID: fixture.ID(uint64(n)), User: fixture.UserName(n), //nolint:gosec // G115: a small test number Client: "Jellyfin Web", Device: "synthetic device 1",
 		DeviceID: fixture.ID(200), Address: "192.0.2.10", Item: movie(), Position: position,
 	}
 }

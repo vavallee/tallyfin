@@ -20,7 +20,7 @@ const (
 )
 
 func (f *Fake) routes() http.Handler {
-	mux := http.NewServeMux()
+	mux := http.NewServeMux() //nolint:forbidigo // Jellyfin's routes, not ours: a test server
 	handle := func(route string, who access, handler http.HandlerFunc) {
 		mux.Handle(route, f.serve(route, who, handler))
 	}
