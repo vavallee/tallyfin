@@ -20,7 +20,7 @@ func exposition(t *testing.T, registry *prometheus.Registry) string {
 	t.Helper()
 	w := httptest.NewRecorder()
 	promhttp.HandlerFor(registry, promhttp.HandlerOpts{DisableCompression: true}).
-		ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	return w.Body.String()
 }
 
@@ -48,7 +48,7 @@ func observed(t *testing.T, level slog.Level) (*inbound.Router, *prometheus.Regi
 }
 
 func send(r *inbound.Router, method, path string) {
-	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(context.Background(), method, path, nil))
 }
 
 // Labels come from the route table, so a caller cannot create time series.
@@ -131,7 +131,7 @@ func TestNetworks_OpenARouteOnlyToDirectCallersFromThem(t *testing.T) {
 		"via proxy, outside":     {peer: "10.9.0.1:5", host: "10.0.0.9", header: [2]string{"X-Forwarded-For", "203.0.113.5"}, want: 401},
 		"listed, bad credential": {peer: "10.1.2.3:5", host: "10.0.0.9", header: [2]string{"Authorization", "Bearer x"}, want: 401},
 	} {
-		req := httptest.NewRequest("GET", "/metrics", nil)
+		req := httptest.NewRequestWithContext(context.Background(), "GET", "/metrics", nil)
 		req.RemoteAddr, req.Host = c.peer, c.host
 		if c.header[0] != "" {
 			req.Header.Set(c.header[0], c.header[1])
