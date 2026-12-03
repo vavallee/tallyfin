@@ -25,7 +25,6 @@ type Version string
 
 // One version of each supported line.
 const (
-	V1010 Version = "10.10.7"
 	V1011 Version = "10.11.11"
 	V12   Version = "12.4.0"
 )

@@ -74,7 +74,7 @@ func TestDecode_FixturesForEachVersion(t *testing.T) {
 			checkRecordedMessages(t, c, f, version)
 		})
 	}
-	for _, want := range []jellyfin.Version{{Major: 10, Minor: 10}, {Major: 10, Minor: 11}, {Major: 12}, {Major: 12, Minor: 4}} {
+	for _, want := range []jellyfin.Version{{Major: 10, Minor: 11}, {Major: 12}, {Major: 12, Minor: 4}} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("no recording of %d.%d", want.Major, want.Minor)
 		}
@@ -133,8 +133,7 @@ func checkRecordedSessions(t *testing.T, c *jellyfin.Client) {
 	}
 }
 
-// checkRecordedMessages sends each recorded message to a subscriber. A 10.10
-// server sends an API key no Sessions message, so its recording holds none.
+// checkRecordedMessages sends each recorded message to a subscriber.
 func checkRecordedMessages(t *testing.T, c *jellyfin.Client, f *fake.Fake, version string) {
 	t.Helper()
 	var messages []json.RawMessage
@@ -164,8 +163,7 @@ func checkRecordedMessages(t *testing.T, c *jellyfin.Client, f *fake.Fake, versi
 			snapshots++
 		}
 	}
-	parsed, _ := jellyfin.ParseVersion(version)
-	if (snapshots > 0) != parsed.AtLeast(10, 11) {
-		t.Errorf("%d recorded snapshots", snapshots)
+	if snapshots == 0 {
+		t.Error("no recorded snapshot")
 	}
 }

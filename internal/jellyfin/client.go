@@ -115,12 +115,28 @@ func (c *Client) PublicInfo(ctx context.Context) (SystemInfo, error) {
 	return fetch(ctx, c, c.api.Do, publicRequest(), object(identified))
 }
 
+// ErrUnsupportedVersion refuses a server older than the oldest supported line.
+var ErrUnsupportedVersion = errors.New("unsupported server: Jellyfin 10.11 or newer is required")
+
+func supported(version string) error {
+	v, err := ParseVersion(version)
+	if err != nil || !v.AtLeast(10, 11) {
+		return ErrUnsupportedVersion
+	}
+	return nil
+}
+
 // TestConnection is PublicInfo then Info as probes, which holds and the breaker
-// do not stop. The first says whether a server is there, the second whether the
-// key is accepted.
+// do not stop. The first says whether a supported server is there, the second
+// whether the key is accepted. With ErrUnsupportedVersion the public details are
+// returned too, and the key has not been sent to Info.
 func (c *Client) TestConnection(ctx context.Context) (SystemInfo, error) {
-	if _, err := fetch(ctx, c, c.api.Probe, publicRequest(), object(identified)); err != nil {
+	public, err := fetch(ctx, c, c.api.Probe, publicRequest(), object(identified))
+	if err != nil {
 		return SystemInfo{}, err
+	}
+	if err := supported(public.Version); err != nil {
+		return public, err
 	}
 	return fetch(ctx, c, c.api.Probe, get("/System/Info"), object(identified))
 }
@@ -172,8 +188,8 @@ func itemID(i Item) string { return i.ID }
 // ItemsQuery selects a page of the catalogue.
 type ItemsQuery struct {
 	Start, Limit int
-	// SavedSince asks for items saved since; zero for all. 10.10 and 10.11
-	// return everything to an API key whatever it says.
+	// SavedSince asks for items saved since; zero for all. 10.11 returns
+	// everything to an API key whatever it says.
 	SavedSince    time.Time
 	NewestCreated bool // newest first, for recently added
 }

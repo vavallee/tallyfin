@@ -124,7 +124,7 @@ func recordMessages(ctx context.Context, t *testing.T, manager *outbound.Manager
 			shown++
 		}
 	}
-	if shown == 0 && pushesToAPIKeys() {
+	if shown == 0 {
 		t.Error("no Sessions message to record")
 	}
 }

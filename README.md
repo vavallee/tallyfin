@@ -23,6 +23,7 @@ Plex.
 
 - Tallyfin is a separate service that observes Jellyfin over its HTTP API and
   websocket. It is not a Jellyfin plugin and contains no Jellyfin code.
+- Supported servers: Jellyfin 10.11 and 12.x.
 - Go backend, PostgreSQL, React web interface.
 - Developed test-first. See [CLAUDE.md](CLAUDE.md) for the engineering rules.
 
