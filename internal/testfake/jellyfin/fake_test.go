@@ -434,3 +434,23 @@ func TestFake_DocumentsPassTheScannerAndCanBeReplaced(t *testing.T) {
 		}
 	}
 }
+
+func TestFake_WaitForSubscribers(t *testing.T) {
+	f := start(t, fake.Options{})
+	expired, cancel := context.WithCancel(t.Context())
+	cancel()
+	none := f.WaitForSubscribers(expired, 1)
+	waited := make(chan error, 1)
+	go func() { waited <- f.WaitForSubscribers(t.Context(), 1) }()
+
+	subscribe(t, f)
+
+	select {
+	case err := <-waited:
+		if err != nil || none == nil {
+			t.Errorf("%v, without a subscriber %v", err, none)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("still waiting")
+	}
+}

@@ -4,10 +4,16 @@
 package jellyfinfake
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"slices"
+	"sync"
 	"time"
 )
 
@@ -110,55 +116,164 @@ type Options struct {
 }
 
 // Fake is a running server.
-type Fake struct{}
+type Fake struct {
+	version Version
+	now     func() time.Time
+	server  *httptest.Server
+
+	mu        sync.Mutex
+	state     State
+	timeline  []Step
+	faults    []Fault
+	requests  []Request
+	documents map[string][]byte // replayed recordings, by route
+	sockets   []*socket
+	received  []string
+	changed   chan struct{} // closed and replaced when a socket subscribes
+	signIns   signIns
+}
 
 // New starts a fake on loopback. Close it when done.
-func New(opts Options) *Fake { return &Fake{} }
+func New(opts Options) *Fake {
+	f := &Fake{
+		version: cmp.Or(opts.Version, V12), now: opts.Now, state: opts.State,
+		documents: map[string][]byte{}, changed: make(chan struct{}),
+		signIns: signIns{tokens: map[string]bool{}, quick: map[string]*quickConnect{}},
+	}
+	if f.now == nil {
+		f.now = time.Now
+	}
+	f.server = httptest.NewServer(f.routes())
+	return f
+}
 
 // Close stops the server.
-func (f *Fake) Close() {}
+func (f *Fake) Close() {
+	f.closeSockets()
+	f.server.Close()
+}
 
 // URL is the server's base URL.
-func (f *Fake) URL() string { return "http://127.0.0.1:1" }
+func (f *Fake) URL() string { return f.server.URL }
 
 // Set replaces the parts of the state that are not nil and, when sessions are
 // among them, sends them to subscribers.
-func (f *Fake) Set(ctx context.Context, state State) error { return nil }
+func (f *Fake) Set(ctx context.Context, state State) error {
+	f.mu.Lock()
+	replace(&f.state.Sessions, state.Sessions)
+	replace(&f.state.Users, state.Users)
+	replace(&f.state.Items, state.Items)
+	replace(&f.state.Libraries, state.Libraries)
+	f.mu.Unlock()
+	if state.Sessions == nil {
+		return nil
+	}
+	message, err := f.sessionsMessage()
+	if err != nil {
+		return err
+	}
+	return f.Send(ctx, message)
+}
+
+func replace[T any](held *[]T, next []T) {
+	if next != nil {
+		*held = slices.Clone(next)
+	}
+}
 
 // Script sets the timeline that Advance walks.
-func (f *Fake) Script(steps ...Step) {}
+func (f *Fake) Script(steps ...Step) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.timeline = slices.Clone(steps)
+}
 
 // Advance applies the next step and returns its offset; false when the
-// timeline has ended.
-func (f *Fake) Advance(ctx context.Context) (time.Duration, bool, error) { return 0, false, nil }
+// timeline has ended. Nothing happens on its own, so a test moves its clock by
+// the offsets and stays deterministic.
+func (f *Fake) Advance(ctx context.Context) (time.Duration, bool, error) {
+	f.mu.Lock()
+	if len(f.timeline) == 0 {
+		f.mu.Unlock()
+		return 0, false, nil
+	}
+	step := f.timeline[0]
+	f.timeline = f.timeline[1:]
+	f.mu.Unlock()
+	if step.Fault != nil {
+		f.Inject(*step.Fault)
+	}
+	err := f.Set(ctx, step.State)
+	if step.Message != nil {
+		err = errors.Join(err, f.Send(ctx, step.Message))
+	}
+	return step.At, true, err
+}
 
-// Inject adds a fault.
-func (f *Fake) Inject(fault Fault) {}
+// Inject adds a fault. A Drop on the websocket also closes what is open.
+func (f *Fake) Inject(fault Fault) {
+	f.mu.Lock()
+	f.faults = append(f.faults, fault)
+	f.mu.Unlock()
+	if fault.Kind == Drop && (fault.Route == "" || fault.Route == socketRoute) {
+		f.closeSockets()
+	}
+}
 
 // Clear removes every fault.
-func (f *Fake) Clear() {}
+func (f *Fake) Clear() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.faults = nil
+}
 
-// Send writes bytes to every websocket subscriber as they are.
-func (f *Fake) Send(ctx context.Context, message []byte) error { return nil }
+// take returns the fault that applies to a request now, using up one of its
+// times.
+func (f *Fake) take(route string) (Fault, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, fault := range f.faults {
+		if fault.Kind == Silence || fault.Route != "" && fault.Route != route {
+			continue
+		}
+		if fault.Times == 1 {
+			f.faults = slices.Delete(f.faults, i, i+1)
+		} else if fault.Times > 1 {
+			f.faults[i].Times--
+		}
+		return fault, true
+	}
+	return Fault{}, false
+}
 
-// WaitForSubscribers returns when n websockets have sent SessionsStart.
-func (f *Fake) WaitForSubscribers(ctx context.Context, n int) error { return nil }
+func (f *Fake) silent() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.faults, func(fault Fault) bool { return fault.Kind == Silence })
+}
 
 // Requests are those received, in order.
-func (f *Fake) Requests() []Request { return nil }
+func (f *Fake) Requests() []Request {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.requests)
+}
 
 // Count is how many requests a route has received.
-func (f *Fake) Count(route string) int { return 0 }
-
-// Received are the websocket messages clients have sent, in order.
-func (f *Fake) Received() []string { return nil }
-
-// Approve is the user accepting a Quick Connect code in their own client.
-func (f *Fake) Approve(code, userID string) bool { return false }
-
-// Document is the body the fake serves for a data route.
-func (f *Fake) Document(route string) ([]byte, error) { return nil, nil }
+func (f *Fake) Count(route string) int {
+	n := 0
+	for _, r := range f.Requests() {
+		if r.Route == route {
+			n++
+		}
+	}
+	return n
+}
 
 // SetDocument serves body for a data route instead of the state, for replaying
 // a recording.
-func (f *Fake) SetDocument(route string, body []byte) {}
+func (f *Fake) SetDocument(route string, body []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.documents[route] = bytes.Clone(body)
+}

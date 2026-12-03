@@ -639,6 +639,9 @@ integration workflow green on all four images; `make check` green.
   typed errors). Defects fixed: the key was placed in the websocket URL
   (`api_key=`); status classification matched a prefix that never occurred, so
   401 and 500 were recorded as "unreachable".
+- **Order:** M0.17 was done first, since this depends on it.
+  `TestDecode_FixturesForEachVersion` needs M0.18 recordings and M0.18 depends
+  on this milestone, so that test lands with M0.18.
 
 ### M0.17 Fake Jellyfin, recorder, redactor and fixture scanner (M)
 
@@ -662,6 +665,10 @@ integration workflow green on all four images; `make check` green.
   users, sign-in, items, newer versions); `testtime` and the fixture scanner as
   is. Nothing environment-specific is copied; legacy fixtures are not carried,
   they are re-recorded.
+- **Done with:** shapes written from the field names of `SessionInfoDto`, not
+  recorded. 10.10 and 10.11 are alike in the fake; 12.x lacks
+  `NowPlayingQueueFullItems` and derives session ids per user. The startup page
+  is provisional until V12.
 
 ### M0.18 Real-Jellyfin integration workflow (L)
 
