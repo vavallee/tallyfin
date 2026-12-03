@@ -28,7 +28,9 @@ func TestLoad_Retention(t *testing.T) {
 		cfg.AuditRetentionDays != 30 || cfg.HistoryRetentionDays != 400 {
 		t.Errorf("set = %+v, %v", cfg, err)
 	}
+}
 
+func TestLoad_RetentionRefusesBadValues(t *testing.T) {
 	for name, value := range map[string]string{
 		"TALLYFIN_STORE_ADDRESSES": "perhaps", "TALLYFIN_ADDRESS_RETENTION_DAYS": "6",
 		"TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS": "0", "TALLYFIN_AUDIT_RETENTION_DAYS": "29",
