@@ -198,3 +198,23 @@ func TestResetPassword_Refusals(t *testing.T) {
 		}
 	}
 }
+
+func TestServe_TokensCanBeDisabled(t *testing.T) {
+	vars := serveEnv(t, schemaURL(t))
+	vars["TALLYFIN_API_TOKENS_ENABLED"] = "false"
+	s := startServe(t, vars)
+	c := &client{t: t, base: "http://" + s.addr}
+	account := map[string]string{"username": "owner", "password": ownerPassword}
+	c.call(http.MethodPost, "/api/v1/setup",
+		map[string]string{"setupToken": setupToken(t, s.console.String()), "username": "owner", "password": ownerPassword})
+	c.call(http.MethodPost, "/api/v1/auth/sign-in", account)
+
+	status, body := c.call(http.MethodPost, "/api/v1/tokens", map[string]string{"name": "x"})
+	if err := s.stop(); err != nil {
+		t.Fatal(err)
+	}
+
+	if status != http.StatusForbidden || !strings.Contains(body, "tokens_disabled") {
+		t.Errorf("create = %d %s", status, body)
+	}
+}
