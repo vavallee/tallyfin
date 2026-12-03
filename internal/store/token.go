@@ -51,7 +51,7 @@ func (a *Accounts) CreateToken(ctx context.Context, t auth.NewToken) (int64, err
 // roomForToken refuses an account that has auth.MaxTokens. The advisory lock,
 // which only this takes, makes concurrent mints of an account count in turn.
 func roomForToken(ctx context.Context, tx pgx.Tx, account int64) error {
-	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtext('api_token'), hashtext($1::text))`, account); err != nil {
+	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtext('api_token'), hashtext($1::bigint::text))`, account); err != nil {
 		return err
 	}
 	var live int

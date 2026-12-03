@@ -509,7 +509,7 @@ integration workflow green on all four images; `make check` green.
 - **Delivers:** token buckets keyed by (class, key) for the classes of A §3.5,
   IPv6 keyed by /64, 429 with `Retry-After`, bounded memory that fails closed;
   the limiter declared per route in the table. M0.9 added a per-account `Limit`
-  for password change; sign-in and setup have no limit until this item.
+  for password change; sign-in, setup and refused tokens have no limit until this item.
 - **Implements:** A §3.5; B16, B21, B41; C9; S §3.14 "login rate limit".
 - **Acceptance tests:**
   - [ ] `TestLimiter_SignInByAddressAndAccount`.

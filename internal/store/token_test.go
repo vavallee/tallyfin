@@ -13,26 +13,33 @@ import (
 	"github.com/vavallee/tallyfin/internal/testdb"
 )
 
-func TestAccounts_Tokens(t *testing.T) {
-	ctx := t.Context()
+var created = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// withSession is an owner with a session and a token not yet stored.
+func withSession(t *testing.T) (*store.Accounts, int64, auth.NewToken) {
+	t.Helper()
 	accounts := store.NewAccounts(testdb.New(t))
-	owner, err := accounts.CreateOwner(ctx, "owner", "hash")
+	owner, err := accounts.CreateOwner(t.Context(), "owner", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	session := mac.Sum{KeyID: "k", MAC: []byte{1}}
 	version := int64(0)
-	err = accounts.CreateSession(ctx, auth.NewSession{
-		Token: session, AccountID: owner, Created: now, Expires: now.Add(time.Hour), PasswordVersion: &version,
+	err = accounts.CreateSession(t.Context(), auth.NewSession{
+		Token: session, AccountID: owner, Created: created, Expires: created.Add(time.Hour), PasswordVersion: &version,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := auth.NewToken{
+	return accounts, owner, auth.NewToken{
 		Session: session, Secret: mac.Sum{KeyID: "k", MAC: []byte{2}}, PublicID: "abc", Name: "n",
-		Scopes: []authz.Scope{"stats:read"}, Created: now,
+		Scopes: []authz.Scope{"stats:read"}, Created: created,
 	}
+}
+
+func TestAccounts_CreateToken(t *testing.T) {
+	ctx := t.Context()
+	accounts, owner, spec := withSession(t)
 
 	id, createErr := accounts.CreateToken(ctx, spec)
 	taken := spec
@@ -41,24 +48,37 @@ func TestAccounts_Tokens(t *testing.T) {
 	noSession := spec
 	noSession.Session.MAC = []byte{3}
 	_, sessionErr := accounts.CreateToken(ctx, noSession)
-	touchErr := accounts.TouchToken(ctx, id, now, netip.Addr{}, time.Minute)
 	stored, readErr := accounts.Token(ctx, "abc")
 	_, missing := accounts.Token(ctx, "zzz")
-	listed, listErr := accounts.Tokens(ctx, owner)
-	revokeErr := accounts.RevokeToken(ctx, owner, id, now)
-	revoked, _ := accounts.Token(ctx, "abc")
-	again := accounts.RevokeToken(ctx, owner, id, now)
 
 	if createErr != nil || !errors.Is(takenErr, auth.ErrTokenNameTaken) || !errors.Is(sessionErr, auth.ErrNoSession) {
 		t.Errorf("create %v, taken %v, no session %v", createErr, takenErr, sessionErr)
 	}
-	if touchErr != nil || readErr != nil || stored.ID != id || stored.Revoked || stored.Expires != nil ||
-		stored.Account.ID != owner || stored.Account.Role != authz.Admin || !stored.Account.Owner {
-		t.Errorf("stored %+v, %v %v", stored, touchErr, readErr)
+	want := auth.Account{ID: owner, Role: authz.Admin, Owner: true}
+	if readErr != nil || stored.ID != id || stored.Revoked || stored.Expires != nil || stored.Account != want {
+		t.Errorf("stored %+v, %v", stored, readErr)
 	}
-	if !errors.Is(missing, auth.ErrNoToken) || listErr != nil || len(listed) != 1 || listed[0].LastUsed == nil ||
-		listed[0].LastUsedAddress.IsValid() {
-		t.Errorf("missing %v, listed %+v %v", missing, listed, listErr)
+	if !errors.Is(missing, auth.ErrNoToken) {
+		t.Errorf("missing %v", missing)
+	}
+}
+
+func TestAccounts_TouchListAndRevokeToken(t *testing.T) {
+	ctx := t.Context()
+	accounts, owner, spec := withSession(t)
+	id, err := accounts.CreateToken(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	touchErr := accounts.TouchToken(ctx, id, created, netip.Addr{}, time.Minute)
+	listed, listErr := accounts.Tokens(ctx, owner)
+	revokeErr := accounts.RevokeToken(ctx, owner, id, created)
+	revoked, _ := accounts.Token(ctx, "abc")
+	again := accounts.RevokeToken(ctx, owner, id, created)
+
+	if touchErr != nil || listErr != nil || len(listed) != 1 || listed[0].LastUsed == nil || listed[0].LastUsedAddress.IsValid() {
+		t.Errorf("listed %+v, %v %v", listed, touchErr, listErr)
 	}
 	if revokeErr != nil || !revoked.Revoked || !errors.Is(again, auth.ErrNoToken) {
 		t.Errorf("revoke %v, %v, again %v", revokeErr, revoked.Revoked, again)
