@@ -21,6 +21,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
 	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/redact"
 	"github.com/vavallee/tallyfin/internal/store"
@@ -81,6 +82,7 @@ type service struct {
 	pool    *pgxpool.Pool
 	server  *http.Server
 	failed  chan error
+	jobs    *jobs.Runner
 }
 
 func serve(ctx context.Context, env config.LookupFunc, std streams) error {
@@ -94,7 +96,7 @@ func serve(ctx context.Context, env config.LookupFunc, std streams) error {
 	}
 	err = lifecycle(ctx, parts{
 		database: component{"database", s.openDatabase, s.closeDatabase},
-		jobs:     idle("jobs"),
+		jobs:     component{"jobs", s.startJobs, s.stopJobs},
 		ingest:   idle("ingest"),
 		http:     component{"http", s.listen, s.drain},
 	}, s.failed)
@@ -124,8 +126,12 @@ func (s *service) openDatabase(ctx context.Context) error {
 		pool.Close()
 		return err
 	}
-	s.pool, s.audit = pool, newAudit(pool, s.log)
-	s.auth = newAuth(pool, keys, s.cfg.APIEnabled, s.audit)
+	accounts := store.NewAccounts(pool)
+	if !s.cfg.StoreAddresses {
+		accounts = accounts.WithoutAddresses()
+	}
+	s.pool, s.audit = pool, newAudit(pool, s.log, s.cfg.StoreAddresses)
+	s.auth = newAuth(accounts, keys, s.cfg.APIEnabled, s.audit)
 	return nil
 }
 
@@ -179,6 +185,7 @@ func (s *service) router() (*inbound.Router, error) {
 		SecureCookie:     secure,
 		LogSignInAddress: s.cfg.LogSignInAddress,
 		Audit:            s.audit,
+		Schedules:        s.jobs.Schedules,
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),

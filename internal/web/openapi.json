@@ -822,6 +822,93 @@
           }
         }
       }
+    },
+    "/api/v1/system/jobs": {
+      "get": {
+        "operationId": "listJobs",
+        "summary": "The scheduled jobs and how each last went.",
+        "x-roles": [
+          "admin",
+          "viewer"
+        ],
+        "x-token-scope": "settings:read",
+        "responses": {
+          "200": {
+            "description": "Schedules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "nextRun"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "lastRun": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "nextRun": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastStatus": {
+                            "type": "string",
+                            "enum": [
+                              "queued",
+                              "running",
+                              "done",
+                              "failed",
+                              "dead"
+                            ]
+                          },
+                          "lastError": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {

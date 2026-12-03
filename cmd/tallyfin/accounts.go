@@ -17,13 +17,17 @@ import (
 	"github.com/vavallee/tallyfin/internal/store"
 )
 
-func newAudit(pool *pgxpool.Pool, logger *slog.Logger) *audit.Recorder {
-	return audit.NewRecorder(store.NewAudit(pool), logger, nil)
+func newAudit(pool *pgxpool.Pool, logger *slog.Logger, storeAddresses bool) *audit.Recorder {
+	events := store.NewAudit(pool)
+	if !storeAddresses {
+		events = events.WithoutAddresses()
+	}
+	return audit.NewRecorder(events, logger, nil)
 }
 
-func newAuth(pool *pgxpool.Pool, keys *mac.Ring, tokens bool, recorder *audit.Recorder) *auth.Service {
+func newAuth(accounts *store.Accounts, keys *mac.Ring, tokens bool, recorder *audit.Recorder) *auth.Service {
 	return auth.New(auth.Config{
-		Store: store.NewAccounts(pool), Keys: keys, Hasher: auth.NewHasher(auth.DefaultParams),
+		Store: accounts, Keys: keys, Hasher: auth.NewHasher(auth.DefaultParams),
 		TokensDisabled: !tokens, Audit: recorder,
 	})
 }
@@ -36,7 +40,7 @@ func resetPassword(username string, in io.Reader) (databaseCommand, error) {
 		return nil, err
 	}
 	return func(ctx context.Context, _ *store.Migrator, pool *pgxpool.Pool, out io.Writer) error {
-		ended, err := newAuth(pool, nil, false, newAudit(pool, nil)).ResetPassword(ctx, username, password) // needs no keys
+		ended, err := newAuth(store.NewAccounts(pool), nil, false, newAudit(pool, nil, true)).ResetPassword(ctx, username, password) // needs no keys
 		if err != nil {
 			return err
 		}

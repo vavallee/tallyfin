@@ -83,6 +83,23 @@ func (l *loader) boolean(name string, fallback bool) bool {
 	return value
 }
 
+// maxDays keeps a duration of days far from overflowing.
+const maxDays = 36500
+
+// days reads a whole number of days, at least min.
+func (l *loader) days(name string, fallback, min int) int {
+	raw := l.value(name)
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < min || value > maxDays {
+		l.fail("%s must be a number of days from %d to %d", name, min, maxDays)
+		return fallback
+	}
+	return value
+}
+
 // Hosts are the names the service answers to while it asks for no credential:
 // the public URL's, the loopback names, and the configured ones.
 func (c Config) Hosts() []string {

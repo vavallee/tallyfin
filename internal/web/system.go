@@ -103,6 +103,8 @@ func Routes(deps Deps) []inbound.Route {
 		{Method: http.MethodGet, Path: "/api/v1/tokens", Handle: deps.listTokens, Roles: everyone, Data: authz.NoData},
 		createToken,
 		revokeToken,
+		{Method: http.MethodGet, Path: "/api/v1/system/jobs", Handle: deps.listJobs,
+			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
 		{Method: http.MethodGet, Path: "/api/v1/audit", Handle: deps.listAudit,
 			Roles: []authz.Role{authz.Viewer}, Scope: "audit:read", Data: authz.AllData},
 		signedIn("/api/v1/system/info", deps.info),

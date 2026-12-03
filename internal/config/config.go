@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/vavallee/tallyfin/internal/retention"
 	"net/netip"
 	"net/url"
 )
@@ -81,6 +82,12 @@ func Load(lookup LookupFunc) (Config, error) {
 
 		LogSignInAddress: l.boolean("TALLYFIN_LOG_SIGNIN_ADDRESS", true),
 		APIEnabled:       l.boolean("TALLYFIN_API_TOKENS_ENABLED", true),
+
+		StoreAddresses:       l.boolean("TALLYFIN_STORE_ADDRESSES", true),
+		AddressRetentionDays: l.days("TALLYFIN_ADDRESS_RETENTION_DAYS", 90, retention.MinAddressDays),
+		RawRetentionDays:     l.days("TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS", 30, 1),
+		AuditRetentionDays:   l.days("TALLYFIN_AUDIT_RETENTION_DAYS", 365, retention.MinAuditDays),
+		HistoryRetentionDays: l.days("TALLYFIN_HISTORY_RETENTION_DAYS", 0, 0),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {

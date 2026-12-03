@@ -207,7 +207,7 @@ func TestRetention_PurgesOldRows(t *testing.T) {
 	f := newFixture(t)
 	for tag, days := range map[string]int{"old": 31, "new": 29} {
 		f.exec(`insert into raw_payload (server_id, received_at, source, message_type, document, payload_hash)
-			select id, $2, 'ws', $1, '{}', $1::bytea from server`, tag, time.Now().AddDate(0, 0, -days))
+			select id, $2, 'ws', $1, '{}', convert_to($1, 'UTF8') from server`, tag, time.Now().AddDate(0, 0, -days))
 		f.exec(`insert into job (kind, status, created_at) values ($1, 'done', $2)`, tag, time.Now().AddDate(0, 0, -days))
 	}
 	f.exec(`insert into job (kind, status, created_at) values ('queued', 'queued', now() - interval '400 days')`)
