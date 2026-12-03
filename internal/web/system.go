@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
+	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
@@ -50,6 +51,8 @@ type Deps struct {
 	Metrics         prometheus.Gatherer
 	MetricsNetworks []netip.Prefix
 	LogLevel        *slog.LevelVar // the logger's level, changeable at run time
+
+	Settings *settings.Service
 
 	signInByName *inbound.Limiter // set by Routes
 }
@@ -117,6 +120,10 @@ func Routes(deps Deps) []inbound.Route {
 		revokeToken,
 		{Method: http.MethodGet, Path: "/api/v1/system/jobs", Handle: deps.listJobs,
 			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodGet, Path: "/api/v1/settings", Handle: deps.listSettings,
+			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodPatch, Path: "/api/v1/settings", Handle: deps.patchSettings,
+			Scope: "settings:write", Data: authz.NoData, Audit: audit.SettingsChange},
 		{Method: http.MethodGet, Path: "/api/v1/system/log", Handle: deps.getLogSettings,
 			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
 		{Method: http.MethodPut, Path: "/api/v1/system/log", Handle: deps.setLogSettings,

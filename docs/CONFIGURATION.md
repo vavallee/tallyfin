@@ -227,6 +227,19 @@ scrape_configs:
       - targets: ["tallyfin:8080"]
 ```
 
+## Settings
+
+`GET /api/v1/settings` (`admin`, `viewer`, scope `settings:read`) lists the
+settings kept in the database, and `PATCH` (`admin`, scope `settings:write`)
+changes those the body names, all or none. There are none yet: each arrives with
+the feature that reads it. Everything on this page above is set by environment
+variables.
+
+A secret setting is never returned, only `configured`. Sending `""` keeps the
+stored value and `null` removes it; for any other setting `null` restores the
+default. Secrets are encrypted under the keyring, and `tallyfin rekey` covers
+them. The audit log records which keys changed, not their values.
+
 ## Commands that need less
 
 `serve` needs the whole configuration. `healthcheck` reads only

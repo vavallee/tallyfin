@@ -605,6 +605,10 @@ integration workflow green on all four images; `make check` green.
   - [ ] `TestSettings_EmptySecretKeepsStoredValue`, `…ExplicitClearRemoves`.
 - **Depends on:** M0.8, M0.4.
 - **Legacy:** none carried beyond `patch` (M0.7).
+- **Done with no keys:** the allowlist is empty. A milestone that reads a
+  setting declares it in `settings.Definitions`. Retention stays in environment
+  variables: through the API, a stolen session or `settings:write` token could
+  shorten it and have history deleted.
 
 ### M0.16 Jellyfin client on the API manager (L)
 
