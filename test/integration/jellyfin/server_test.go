@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/jellyfin"
 	"github.com/vavallee/tallyfin/internal/outbound"
 )
 
@@ -27,6 +28,8 @@ type server struct {
 	http   *outbound.Client
 	admin  string // Authorization of the administrator
 	apiKey string // the key Tallyfin uses
+	// version is the server's, which decides what the tests expect of it.
+	version jellyfin.Version
 }
 
 const (
@@ -134,7 +137,11 @@ func (s *server) ready(ctx context.Context) error {
 	return poll(ctx, "the server", func() (bool, error) {
 		var info struct{ Version string }
 		err := s.call(ctx, http.MethodGet, "/System/Info/Public", "", nil, &info)
-		return info.Version != "", err
+		if err != nil || info.Version == "" {
+			return false, err
+		}
+		s.version, err = jellyfin.ParseVersion(info.Version)
+		return err == nil, err
 	})
 }
 

@@ -1,0 +1,36 @@
+[
+  {
+    "CollectionType": "music",
+    "ItemId": "00000000000000000000000000000021",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-3"
+    ],
+    "Name": "synthetic name 12"
+  },
+  {
+    "CollectionType": "movies",
+    "ItemId": "00000000000000000000000000000022",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-4"
+    ],
+    "Name": "synthetic name 13",
+    "PrimaryImageItemId": "00000000000000000000000000000022"
+  },
+  {
+    "CollectionType": "tvshows",
+    "ItemId": "00000000000000000000000000000023",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-5"
+    ],
+    "Name": "synthetic name 14"
+  }
+]

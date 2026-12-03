@@ -272,11 +272,11 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 | Live sessions | websocket `SessionsStart` `"0,<sessions_interval>"`; `GET /Sessions?activeWithinSeconds=960` | push; reconcile every 60 s |
 | Users | `GET /Users` | 12 h, on connect, manual |
 | Libraries | `GET /Library/VirtualFolders` | 12 h, on connect, manual |
-| Catalogue | `GET /Items?recursive=true&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=` | incremental hourly, full weekly, paced |
+| Catalogue | `GET /Items?recursive=true&includeItemTypes=…&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=`; next page at `startIndex+limit`, end at an empty page | incremental hourly, full weekly, paced |
 | Recently added | `GET /Items?sortBy=DateCreated&sortOrder=Descending&limit=50` | 5 min |
 | Activity log (sign-in audit, backfill) | `GET /System/ActivityLog/Entries?minDate=` | on `ActivityLogEntry` signal (12.4) or 5 min |
 | Media segments (later) | `GET /MediaSegments/{itemId}` | per item, cached |
-| Images | `GET /Items/{id}/Images/{type}?tag=&maxWidth=` with `If-None-Match` | on demand, cached |
+| Images | `GET /Items/{id}/Images/{type}?tag=&maxWidth=` with `If-Modified-Since` (no `ETag` is sent) | on demand, cached |
 | Stop, message | `POST /Sessions/{id}/Playing/Stop`, `POST /Sessions/{id}/Message` | admin action |
 | Sign-in on behalf of a user | Quick Connect endpoints; `POST /Users/AuthenticateByName`; then `POST /Sessions/Logout` with the returned token | user action |
 
