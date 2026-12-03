@@ -44,13 +44,16 @@ type Route struct {
 	Scope        authz.Scope  // what a token needs; empty refuses every token
 	Data         authz.Data   // whose rows it touches; required unless public
 	BodyCap      int64        // DefaultBodyCap when zero
+	Self         bool         // changes only the caller's own account, so a viewer may
+	DuringSetup  bool         // answers before the owner account exists
+	Limit        Limit        // calls an account may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
 }
 
 // Access is the part of the declaration that says who may call the route.
 func (r Route) Access() authz.Route {
-	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data}
+	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self}
 }
 
 // AuditEvent is a call to a route that declares an audit action.
@@ -64,6 +67,13 @@ type AuditEvent struct {
 // Config is what a Router is built from.
 type Config struct {
 	Routes []Route
+	// SetupComplete reports whether the owner account exists. Until it does,
+	// only routes marked DuringSetup answer. Nil means no setup gate.
+	SetupComplete func(context.Context) (bool, error)
+	// VerifyCSRF reports whether a request made with a session cookie shows it
+	// came from this application. Nil refuses every such unsafe request.
+	VerifyCSRF   func(*http.Request) bool
+	PublicOrigin string // the scheme://host[:port] browsers reach this server on
 	// Authenticate returns who sent a request: the zero Principal when it
 	// carries no credential, ErrBadCredential when the one it carries is not
 	// valid. Nil means every request is anonymous.

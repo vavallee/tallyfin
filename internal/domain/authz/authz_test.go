@@ -75,12 +75,17 @@ func TestScopes_IsTheClosedSet(t *testing.T) {
 
 func TestPublic_IsTheExplicitList(t *testing.T) {
 	for route, want := range map[[2]string]bool{
-		{"GET", "/healthz"}:             true,
-		{"GET", "/readyz"}:              true,
-		{"POST", "/healthz"}:            false,
-		{"GET", "/api/v1/system/info"}:  false,
-		{"GET", "/api/v1/me"}:           false,
-		{"GET", "/api/v1/openapi.json"}: false,
+		{"GET", "/healthz"}:               true,
+		{"GET", "/readyz"}:                true,
+		{"GET", "/api/v1/setup"}:          true,
+		{"POST", "/api/v1/setup"}:         true,
+		{"POST", "/api/v1/auth/sign-in"}:  true,
+		{"POST", "/api/v1/auth/sign-out"}: false,
+		{"POST", "/api/v1/auth/password"}: false,
+		{"POST", "/healthz"}:              false,
+		{"GET", "/api/v1/system/info"}:    false,
+		{"GET", "/api/v1/me"}:             false,
+		{"GET", "/api/v1/openapi.json"}:   false,
 	} {
 		if got := authz.Public(route[0], route[1]); got != want {
 			t.Errorf("Public(%v) = %v", route, got)
@@ -95,6 +100,7 @@ func TestValidate_AcceptsWellFormedDeclarations(t *testing.T) {
 		"no token":    {Method: "POST", Path: "/x", Data: authz.NoData},
 		"viewer read": {Method: "GET", Path: "/x", Roles: []authz.Role{authz.Viewer}, Data: authz.AllData},
 		"user read":   {Method: "GET", Path: "/x", Roles: []authz.Role{authz.User}, Data: authz.OwnData, Scope: authz.AnyToken},
+		"own account": {Method: "POST", Path: "/x", Roles: []authz.Role{authz.Viewer}, Data: authz.NoData, Self: true},
 	} {
 		if err := authz.Validate(route); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -113,6 +119,8 @@ func TestValidate_RefusesDeclarationsThatCannotBeEnforced(t *testing.T) {
 		"unknown role":          {Method: "GET", Path: "/x", Data: data, Roles: []authz.Role{"operator"}},
 		"user reads everything": {Method: "GET", Path: "/x", Data: authz.AllData, Roles: []authz.Role{authz.User}},
 		"viewer changes things": {Method: "POST", Path: "/x", Data: data, Roles: []authz.Role{authz.Viewer}},
+		// A token must never change the credentials of the account behind it.
+		"token changes own account": {Method: "POST", Path: "/x", Data: data, Self: true, Scope: authz.AnyToken},
 	} {
 		if err := authz.Validate(route); err == nil {
 			t.Errorf("%s was accepted", name)

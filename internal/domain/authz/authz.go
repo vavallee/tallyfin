@@ -58,6 +58,7 @@ type Route struct {
 	Roles        []Role // roles besides Admin
 	Scope        Scope  // what a token needs; empty refuses every token
 	Data         Data
+	Self         bool // changes only the caller's own account
 }
 
 // Decision is the answer for one principal and one route.
