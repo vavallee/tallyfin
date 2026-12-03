@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
 
 const (
@@ -38,9 +40,12 @@ type Handler func(w http.ResponseWriter, r *http.Request) error
 type Route struct {
 	Method, Path string
 	Handle       Handler
-	BodyCap      int64  // DefaultBodyCap when zero
-	AnyHost      bool   // answer whatever Host names, for health probes
-	Audit        string // audit action recorded for each call
+	Roles        []authz.Role // roles besides admin that may call it
+	Scope        authz.Scope  // what a token needs; empty refuses every token
+	Data         authz.Data   // whose rows it touches; required unless public
+	BodyCap      int64        // DefaultBodyCap when zero
+	AnyHost      bool         // answer whatever Host names, for health probes
+	Audit        string       // audit action recorded for each call
 }
 
 // AuditEvent is a call to a route that declares an audit action.
@@ -53,7 +58,11 @@ type AuditEvent struct {
 
 // Config is what a Router is built from.
 type Config struct {
-	Routes         []Route
+	Routes []Route
+	// Authenticate returns who sent a request: the zero Principal when it
+	// carries no credential, ErrBadCredential when the one it carries is not
+	// valid. Nil means every request is anonymous.
+	Authenticate   func(*http.Request) (authz.Principal, error)
 	Logger         *slog.Logger
 	TrustedProxies []netip.Prefix // peers whose forwarded headers are believed
 	AllowedHosts   []string       // names answered to while no credential is asked for
@@ -150,6 +159,9 @@ func (rt *Router) Stages() []string {
 	}
 	return names
 }
+
+// Registered lists "METHOD pattern" for everything the underlying router serves.
+func (rt *Router) Registered() []string { return nil }
 
 // ServeHTTP implements http.Handler.
 func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) { rt.handler.ServeHTTP(w, r) }

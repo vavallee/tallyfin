@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/version"
 )
@@ -26,6 +27,15 @@ type Deps struct {
 	Logger  *slog.Logger
 	Ready   map[string]Check // by name, for the log
 }
+
+// Endpoint names one route.
+type Endpoint struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+}
+
+// Permitted lists the routes of the table that p may call.
+func Permitted(authz.Principal, []inbound.Route) []Endpoint { return nil }
 
 // Routes returns the health and system endpoints.
 func Routes(deps Deps) []inbound.Route {

@@ -185,7 +185,8 @@ func TestServe_MigratesServesAndStops(t *testing.T) {
 	status, body := fetch(t, "http://"+s.addr+"/api/v1/system/info")
 	err := s.stop()
 
-	if status != http.StatusOK || !strings.Contains(body, `"version"`) || err != nil {
+	// No sign-in exists yet, so every protected route refuses.
+	if status != http.StatusUnauthorized || !strings.Contains(body, `"authentication_required"`) || err != nil {
 		t.Errorf("info = %d %s, stop = %v", status, body, err)
 	}
 	for _, want := range []string{"003_upstream_state.sql", "listening", "stopped"} {
