@@ -16,8 +16,8 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 	owner, app := schema.Pool(t, testdb.RoleOwner), schema.Pool(t, testdb.RoleApp)
 	for _, statement := range []string{
 		`insert into account (role, is_owner, display_name) values ('admin', true, 'a')`,
-		`insert into session (token_hmac, key_id, account_id, idle_expires_at, expires_at)
-		 select '\x01', 'k', id, now() + interval '1 hour', now() + interval '1 day' from account`,
+		`insert into session (token_hmac, key_id, account_id, expires_at)
+		 select '\x01', 'k', id, now() + interval '1 day' from account`,
 		`insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes)
 		 select 'p', '\x02', 'k', id, 'n', '{history:read}' from account`,
 	} {
