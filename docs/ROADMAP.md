@@ -568,6 +568,10 @@ integration workflow green on all four images; `make check` green.
 - **Legacy:** carries `jobs` with changes (leases, reaper, dedupe key,
   persistent schedules, per-kind policy). Defect fixed: a killed job blocked its
   kind forever.
+- **Moved:** paced fan-out and the per-run wait budget (B6, B27) go to M1.4, the
+  first bulk job. The retention settings are environment variables until there
+  is a settings page. Notification bodies and expired exports are purged by the
+  milestones that create them (M4, M5).
 
 ### M0.14 Structured logs and metrics endpoint (S)
 
@@ -796,6 +800,7 @@ and C20 tests green; frontend CI live.
 - **Implements:** S §3.6 refresh rows, S §3.12 `refresh_users_list`,
   `refresh_libraries_list`; S §3.13 refresh interval; THREAT_MODEL §8 user and
   library exclusion; C20, C21.
+- **Also:** paced fan-out and a per-run wait budget in `jobs` (B6, B27, from M0.13).
 - **Acceptance tests:**
   - [ ] `TestSync_UnavailableNeverDeletesUsers` (fake returns 503).
   - [ ] `TestSync_RenamedUserMatchedByID`.
@@ -894,6 +899,8 @@ and C20 tests green; frontend CI live.
 - **Implements:** A §5.1, 5.2, A §4.3 raw payload rules; S §1.1 decision 3;
   L1, L8 (adapter side); C19, C20, C21; B24; S §6 rank 6 (low load), rank 10
   (playback gauges).
+- **Also:** with `TALLYFIN_STORE_ADDRESSES=false`, store no address on a play
+  and strip it from raw payloads (from M0.13).
 - **Acceptance tests:**
   - [ ] `TestIngest_RequestCountsBounded`: over a scripted hour the fake sees one
     websocket, at most 61 reconcile polls and no other session call (C19).

@@ -403,7 +403,9 @@ Limiters are in memory and per replica; baseline runs one replica (section 6.3).
 ### 3.6 Audit log
 
 Append-only table, no update or delete grant for the application role;
-retention-based purge only (default 1 year).
+retention-based purge only (default 1 year). The application purges and cuts
+addresses through `audit_purge` and `audit_forget_addresses`, which run as the
+schema owner and refuse entries younger than 29 and 6 days.
 
 Events: sign-in success and failure (method, account if known, address), sign-out,
 session revocation, token creation, use from a new address, revocation; account
@@ -574,7 +576,9 @@ emptied by a crash).
 
 Claim with `FOR UPDATE SKIP LOCKED`. A reaper returns rows whose lease expired to
 `queued` with `attempts + 1` (legacy defect: a killed job blocked its kind
-forever). Per-kind concurrency and timeout. Schedules (`schedule` table) store
+forever). A run cancelled by
+shutdown is queued again without using an attempt; one that loses its lease is
+cancelled. Per-kind concurrency and timeout. Schedules (`schedule` table) store
 `last_run` and `next_run` in the database, not in memory.
 
 Bulk jobs (catalogue sync, imports, newsletter rendering, regroup) have a per-run
@@ -592,7 +596,7 @@ starts (B6).
 | Activity-log poll | 5 min or on signal |
 | Notification delivery | on event |
 | Newsletter issue | per newsletter cron |
-| Retention: raw payloads, notification bodies, IP truncation, audit purge, expired exports | daily |
+| Retention: raw payloads, IP truncation, audit purge, history age limit, finished jobs; notification bodies and expired exports when they exist | daily |
 | Image cache purge | daily |
 | Upstream health probe for held or open-breaker upstreams | per breaker interval |
 

@@ -25,6 +25,11 @@ and trailing whitespace, including the newline `echo` writes, is removed.
 | `TALLYFIN_MIGRATE_ON_START` | no | `true` | `false` makes `serve` refuse to start while a migration is pending ([three roles](DATABASE.md)) |
 | `TALLYFIN_LOG_SIGNIN_ADDRESS` | no | `true` | Whether the line logged for a failed sign-in carries the client address, for tools such as fail2ban |
 | `TALLYFIN_API_TOKENS_ENABLED` | no | `true` | `false` refuses every API token and the creation of new ones |
+| `TALLYFIN_STORE_ADDRESSES` | no | `true` | `false` stores no client address (see Retention) |
+| `TALLYFIN_ADDRESS_RETENTION_DAYS` | no | `90` | Age at which a stored address is cut to /24 (IPv4) or /48 (IPv6); at least 7 |
+| `TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS` | no | `30` | How long Jellyfin's raw documents are kept; at least 1 |
+| `TALLYFIN_AUDIT_RETENTION_DAYS` | no | `365` | How long audit entries are kept; at least 30 |
+| `TALLYFIN_HISTORY_RETENTION_DAYS` | no | `0` | Age at which plays are deleted; `0` keeps all history |
 | `TALLYFIN_CACHE_DIR` | no | `/var/lib/tallyfin/cache` | Absolute path; created if missing; must be writable |
 | `TALLYFIN_EXPORT_DIR` | no | `/var/lib/tallyfin/exports` | Absolute path; created if missing; must be writable |
 
@@ -161,8 +166,23 @@ token creation, revocation and use from a new address are recorded with the
 time, account, client address and outcome. `admin` and `viewer` accounts read it
 at `GET /api/v1/audit?limit=50`, following `nextCursor` with `&cursor=`.
 Requests refused by a rate limit or for lack of permission are not recorded.
-Entries are kept; the retention purge is not built yet. With the three-role
-database setup the service cannot change or remove them.
+Entries are kept for
+`TALLYFIN_AUDIT_RETENTION_DAYS`. With the three-role database setup the service
+can only remove entries older than 29 days and cut addresses of entries older
+than 6.
+
+## Retention
+
+A job applies the retention settings once a day, and once when a new database
+is first served. A change to a setting takes effect at its next run.
+`GET /api/v1/system/jobs` (`admin`, `viewer`, scope `settings:read`) shows when
+it last ran, how that went and when it runs next. Deleted plays cannot be
+recovered except from a backup.
+
+With `TALLYFIN_STORE_ADDRESSES=false` no address is written to sessions, tokens
+or the audit log, and the job removes those already stored; audit entries keep
+theirs until they are 7 days old. It does not change what is logged
+(`TALLYFIN_LOG_SIGNIN_ADDRESS`), and rate limits still count addresses in memory.
 
 ## Commands that need less
 
