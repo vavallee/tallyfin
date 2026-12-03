@@ -3,9 +3,20 @@ package web
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/inbound"
+)
+
+// maxNames bounds the table of names sign-in is counted under.
+const maxNames = 10_000
+
+// Sign-in is counted by address in the route table and by name here, since the
+// name is in the body. Setup is counted by address.
+var (
+	signInLimit = inbound.Limit{Requests: 10, Per: 15 * time.Minute}
+	setupLimit  = inbound.Limit{Requests: 5, Per: time.Hour}
 )
 
 type signedResponse struct {
@@ -86,6 +97,14 @@ func (d Deps) signIn(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err := inbound.DecodeJSON(r, &in); err != nil {
 		return err
+	}
+	// Counted whether or not the account exists, so a refusal says nothing
+	// about which names do. A name no account can have is counted by address
+	// only.
+	if name, err := auth.NormalizeUsername(in.Username); err == nil {
+		if wait := d.signInByName.Take(name); wait > 0 {
+			return inbound.RateLimited(wait)
+		}
 	}
 	from := inbound.ClientFrom(r.Context()).Addr
 	signed, err := d.Auth.SignIn(r.Context(), in.Username, in.Password, from)

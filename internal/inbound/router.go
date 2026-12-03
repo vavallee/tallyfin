@@ -114,6 +114,7 @@ type Router struct {
 	stages      []stage
 	routeStages []routeStage
 	handler     http.Handler
+	limits      limiters
 }
 
 // New builds a Router.
@@ -124,7 +125,7 @@ func New(cfg Config) (*Router, error) {
 	if cfg.Deadline == 0 {
 		cfg.Deadline = HandlerDeadline
 	}
-	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}}
+	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}, limits: newLimiters(cfg.Now)}
 	for _, host := range cfg.AllowedHosts {
 		rt.hosts[hostName(host)] = true
 	}
@@ -132,6 +133,7 @@ func New(cfg Config) (*Router, error) {
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
 	rt.routeStages = []routeStage{
 		{"setup", rt.setup},
+		{"address_limit", rt.limitAddress},
 		{"authenticate", rt.authenticate},
 		{"authorize", rt.authorize},
 		{"rate_limit", rt.rateLimit},

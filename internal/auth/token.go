@@ -176,6 +176,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, text string, from netip
 	// Never the owner: what only the owner may do needs the owner signed in.
 	return authz.Principal{
 		AccountID: stored.Account.ID, Role: stored.Account.Role, Method: authz.Token, Scopes: stored.Scopes,
+		TokenID: stored.ID,
 	}, nil
 }
 
