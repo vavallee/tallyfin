@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
@@ -219,6 +220,7 @@ func (c *Client) dial(ctx context.Context, network, address string) (net.Conn, e
 	}
 	var failures []error
 	for _, addr := range addrs {
+		dials.Add(1)
 		conn, err := c.connect(ctx, network, net.JoinHostPort(addr.Unmap().String(), port))
 		if err == nil {
 			return conn, nil
@@ -244,3 +246,9 @@ func (c *Client) resolve(ctx context.Context, host string) ([]netip.Addr, error)
 	}
 	return addrs, nil
 }
+
+var dials atomic.Uint64
+
+// Dials reports how many TCP connections the guarded transport has attempted
+// in this process.
+func Dials() uint64 { return dials.Load() }

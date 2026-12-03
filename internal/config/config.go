@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 )
 
@@ -30,6 +31,10 @@ type Config struct {
 	SessionKey  Secret  `env:"TALLYFIN_SESSION_KEY" secret:"true"`
 	CacheDir    string  `env:"TALLYFIN_CACHE_DIR" secret:"false"`
 	ExportDir   string  `env:"TALLYFIN_EXPORT_DIR" secret:"false"`
+
+	TrustedProxies []netip.Prefix `env:"TALLYFIN_TRUSTED_PROXIES" secret:"false"`
+	AllowedHosts   []string       `env:"TALLYFIN_ALLOWED_HOSTS" secret:"false"`
+	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
 }
 
 const (
@@ -52,13 +57,17 @@ const (
 func Load(lookup LookupFunc) (Config, error) {
 	l := &loader{lookup: lookup}
 	cfg := Config{
-		HTTPAddr:    l.plain("TALLYFIN_HTTP_ADDR", defaultHTTPAddr),
+		HTTPAddr:    l.httpAddr(),
 		PublicURL:   l.publicURL("TALLYFIN_PUBLIC_URL"),
 		DatabaseURL: Secret{l.secret(databaseURLName)},
 		Keyring:     l.keyring(keyringName),
 		SessionKey:  l.sessionKey("TALLYFIN_SESSION_KEY"),
 		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
 		ExportDir:   l.writableDir("TALLYFIN_EXPORT_DIR", defaultExportDir),
+
+		TrustedProxies: l.trustedProxies("TALLYFIN_TRUSTED_PROXIES"),
+		AllowedHosts:   l.hostList("TALLYFIN_ALLOWED_HOSTS"),
+		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {

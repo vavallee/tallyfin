@@ -282,6 +282,10 @@ handler with deadline → audit.
   `trusted_proxies`. The resolved client address and the fact "arrived through a
   trusted proxy" are kept as two separate fields (legacy defect: overwriting
   `RemoteAddr` lost the second).
+- The Host allowlist applies while requests can succeed without a credential
+  the browser must hold (setup and proxy-header modes), to every route except
+  `/healthz` and `/readyz`; a refusal is 421. Addresses are allowed only when
+  listed, like names.
 - Handler deadline 20 s, shorter than the server write timeout (30 s) (B26).
 - Errors are RFC 9457 problem documents with a stable `code` and the request id;
   database, filesystem and upstream error text is never returned (B15). A row

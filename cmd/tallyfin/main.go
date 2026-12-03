@@ -1,7 +1,8 @@
-// Command tallyfin is the Tallyfin server. Until the service exists it prints
-// which build it is, and manages the database schema:
+// Command tallyfin is the Tallyfin server.
 //
 //	tallyfin           print the version
+//	tallyfin serve     run the service
+//	tallyfin healthcheck  exit non-zero unless the running service is ready
 //	tallyfin migrate   apply pending migrations
 //	tallyfin db-check  compare the database with this binary, changing nothing
 //	tallyfin rekey     re-encrypt stored secrets under the first keyring key;
@@ -27,7 +28,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/version"
 )
 
-var errUsage = errors.New("usage: tallyfin [migrate | db-check | rekey]")
+var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-check | rekey]")
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -48,6 +49,12 @@ func run(ctx context.Context, args []string, env config.LookupFunc, out io.Write
 	}
 	if len(args) > 1 {
 		return errUsage
+	}
+	switch args[0] {
+	case "serve":
+		return serve(ctx, env, out)
+	case "healthcheck":
+		return healthcheck(ctx, env)
 	}
 	command, err := commandFor(args[0], env)
 	if err != nil {

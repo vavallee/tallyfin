@@ -415,7 +415,8 @@ integration workflow green on all four images; `make check` green.
   `admin`, `viewer`, `user` with lower roles allow-listed per route;
   `authz.Decide(principal, route)` used by middleware and `GET /api/v1/me`; the
   OpenAPI document served at `GET /api/v1/openapi.json`; the three tests of
-  A §3.4.
+  A §3.4. `GET /api/v1/system/info`, anonymous since M0.7, requires a
+  principal.
 - **Implements:** A §3.2 (`authz.Decide`), A §3.4; B12, B33, B42; C5, C13 (no
   state change on GET); S §3.11 `docs`; S §3.12 `docs`, `docs_md`; S §6 "public
   API".
