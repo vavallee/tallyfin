@@ -18,6 +18,7 @@ type contextKey int
 const (
 	requestIDKey contextKey = iota
 	clientKey
+	principalKey
 )
 
 var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
@@ -193,7 +194,7 @@ func carriesBody(r *http.Request) bool {
 	return false
 }
 
-func (rt *Router) deadline(next http.Handler) http.Handler {
+func (rt *Router) deadline(_ Route, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), rt.cfg.Deadline)
 		defer cancel()
@@ -203,13 +204,12 @@ func (rt *Router) deadline(next http.Handler) http.Handler {
 
 // audit reports each call to a route that declares an action, including one
 // that panicked.
-func (rt *Router) audit(next http.Handler) http.Handler {
+func (rt *Router) audit(route Route, next http.Handler) http.Handler {
+	action := route.Audit
+	if action == "" || rt.cfg.Audit == nil {
+		return next
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		action := rt.match(r).Audit
-		if action == "" || rt.cfg.Audit == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
 		status := http.StatusInternalServerError
 		defer func() {
 			rt.cfg.Audit(context.WithoutCancel(r.Context()), AuditEvent{

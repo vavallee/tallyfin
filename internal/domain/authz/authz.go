@@ -1,6 +1,11 @@
 // Package authz decides who may call which route.
 package authz
 
+import (
+	"fmt"
+	"slices"
+)
+
 // Role is an account's role.
 type Role string
 
@@ -65,17 +70,99 @@ const (
 	Allow
 )
 
-// Anonymous reports whether the principal holds no credential.
-func (p Principal) Anonymous() bool { return false }
+var (
+	scopes = []Scope{
+		"activity:read", "history:read", "stats:read", "catalogue:read", "users:read",
+		"history:write", "sessions:control", "notifications:read", "notifications:write",
+		"newsletters:write", "exports:write", "imports:write", "settings:read",
+		"settings:write", "servers:write", "audit:read", "metrics:read",
+	}
+	// public is the whole list of what answers without a credential (B12).
+	public = []string{"GET /healthz", "GET /readyz"}
+)
+
+// Anonymous reports whether the principal holds no credential. A principal
+// missing its role or method counts as anonymous.
+func (p Principal) Anonymous() bool { return p.Role == "" || p.Method == "" }
 
 // Scopes returns the closed set of scopes a token can be granted.
-func Scopes() []Scope { return nil }
+func Scopes() []Scope { return slices.Clone(scopes) }
 
 // Public reports whether the route is on the list that needs no credential.
-func Public(method, path string) bool { return false }
+func Public(method, path string) bool { return slices.Contains(public, method+" "+path) }
 
-// Decide answers whether p may call the route.
-func Decide(p Principal, route Route) Decision { return Forbidden }
+// Decide answers whether p may call the route. It is the only place an access
+// question is answered (B33).
+func Decide(p Principal, route Route) Decision {
+	switch {
+	case Public(route.Method, route.Path):
+		return Allow
+	case p.Anonymous():
+		return Unauthenticated
+	case !roleMay(p.Role, route):
+		return Forbidden
+	case p.Method == Token && !tokenMay(p.Scopes, route.Scope):
+		return Forbidden
+	}
+	return Allow
+}
 
-// Validate reports what is wrong with the declaration of a route.
-func Validate(route Route) error { return nil }
+func roleMay(role Role, route Route) bool {
+	switch role {
+	case Admin:
+		return true
+	case Viewer:
+		return slices.Contains(route.Roles, role)
+	case User:
+		return slices.Contains(route.Roles, role) && route.Data != AllData
+	}
+	return false
+}
+
+func tokenMay(held []Scope, needed Scope) bool {
+	switch needed {
+	case "":
+		return false
+	case AnyToken:
+		return true
+	}
+	return slices.Contains(held, needed)
+}
+
+// Validate reports what is wrong with the declaration of a route: anything
+// that Decide could not enforce as written.
+func Validate(route Route) error {
+	if problem := declarationProblem(route); problem != "" {
+		return fmt.Errorf("route %s %s: %s", route.Method, route.Path, problem)
+	}
+	return nil
+}
+
+func declarationProblem(route Route) string {
+	switch {
+	case Public(route.Method, route.Path):
+		if len(route.Roles) > 0 || route.Scope != "" {
+			return "is public, so it cannot declare roles or a scope"
+		}
+		return ""
+	case !slices.Contains([]Data{NoData, OwnData, AllData}, route.Data):
+		return "must declare its data scope"
+	case route.Scope != "" && route.Scope != AnyToken && !slices.Contains(scopes, route.Scope):
+		return "declares an unknown scope"
+	}
+	return rolesProblem(route)
+}
+
+func rolesProblem(route Route) string {
+	for _, role := range route.Roles {
+		switch {
+		case role != Admin && role != Viewer && role != User:
+			return "lists an unknown role"
+		case role == Viewer && route.Method != "GET":
+			return "lets a viewer change something"
+		case role == User && route.Data == AllData:
+			return "lets a user reach every user's data"
+		}
+	}
+	return ""
+}

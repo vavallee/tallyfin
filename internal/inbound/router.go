@@ -48,6 +48,11 @@ type Route struct {
 	Audit        string       // audit action recorded for each call
 }
 
+// Access is the part of the declaration that says who may call the route.
+func (r Route) Access() authz.Route {
+	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data}
+}
+
 // AuditEvent is a call to a route that declares an audit action.
 type AuditEvent struct {
 	Action    string
@@ -80,14 +85,23 @@ type stage struct {
 	wrap func(http.Handler) http.Handler
 }
 
+// routeStage is a stage that depends on the route, so it is built into each
+// route's handler: what is enforced is the declaration of the route that was
+// dispatched to, not of one found by matching the path a second time.
+type routeStage struct {
+	name string
+	wrap func(Route, http.Handler) http.Handler
+}
+
 // Router serves the routes behind the fixed middleware chain.
 type Router struct {
-	cfg     Config
-	mux     *chi.Mux
-	routes  map[string]Route // by "METHOD pattern"
-	hosts   map[string]bool
-	stages  []stage
-	handler http.Handler
+	cfg         Config
+	mux         *chi.Mux
+	routes      map[string]Route // by "METHOD pattern"
+	hosts       map[string]bool
+	stages      []stage
+	routeStages []routeStage
+	handler     http.Handler
 }
 
 // New builds a Router.
@@ -104,6 +118,12 @@ func New(cfg Config) (*Router, error) {
 	}
 	rt.mux.NotFound(rt.refuse(http.StatusNotFound, "not_found"))
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
+	rt.routeStages = []routeStage{
+		{"authenticate", rt.authenticate},
+		{"authorize", rt.authorize},
+		{"deadline", rt.deadline},
+		{"audit", rt.audit},
+	}
 	for _, route := range cfg.Routes {
 		if err := rt.register(route); err != nil {
 			return nil, err
@@ -121,18 +141,25 @@ func (rt *Router) register(route Route) error {
 	if route.Handle == nil || !strings.HasPrefix(route.Path, "/") {
 		return errors.New("route " + key + " needs a path and a handler")
 	}
+	if err := authz.Validate(route.Access()); err != nil {
+		return err
+	}
 	rt.routes[key] = route
-	rt.mux.MethodFunc(route.Method, route.Path, func(w http.ResponseWriter, r *http.Request) {
+	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := route.Handle(w, r); err != nil {
 			rt.fail(w, r, err)
 		}
 	})
+	for _, s := range slices.Backward(rt.routeStages) {
+		handler = s.wrap(route, handler)
+	}
+	rt.mux.Method(route.Method, route.Path, handler)
 	return nil
 }
 
 // chain is the middleware order of docs/ARCHITECTURE.md 3.1, outermost first.
-// Authentication, route policy, rate limits and CSRF join between
-// content_type and deadline as they are built.
+// The stages here run for every request; the route stages follow them. Rate
+// limits and CSRF join between authorize and deadline as they are built.
 func (rt *Router) chain() {
 	rt.stages = []stage{
 		{"request_id", rt.requestID},
@@ -142,8 +169,6 @@ func (rt *Router) chain() {
 		{"security_headers", rt.securityHeaders},
 		{"body_cap", rt.bodyCap},
 		{"content_type", rt.contentType},
-		{"deadline", rt.deadline},
-		{"audit", rt.audit},
 	}
 	rt.handler = rt.mux
 	for _, s := range slices.Backward(rt.stages) {
@@ -153,15 +178,28 @@ func (rt *Router) chain() {
 
 // Stages names the middleware in the order a request meets it.
 func (rt *Router) Stages() []string {
-	names := make([]string, len(rt.stages))
-	for i, s := range rt.stages {
-		names[i] = s.name
+	names := make([]string, 0, len(rt.stages)+len(rt.routeStages))
+	for _, s := range rt.stages {
+		names = append(names, s.name)
+	}
+	for _, s := range rt.routeStages {
+		names = append(names, s.name)
 	}
 	return names
 }
 
-// Registered lists "METHOD pattern" for everything the underlying router serves.
-func (rt *Router) Registered() []string { return nil }
+// Registered lists "METHOD pattern" for everything the underlying router
+// serves, sorted.
+func (rt *Router) Registered() []string {
+	var served []string
+	// Walk returns only what the callback returns, which is nil.
+	_ = chi.Walk(rt.mux, func(method, pattern string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		served = append(served, method+" "+pattern)
+		return nil
+	})
+	slices.Sort(served)
+	return served
+}
 
 // ServeHTTP implements http.Handler.
 func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) { rt.handler.ServeHTTP(w, r) }

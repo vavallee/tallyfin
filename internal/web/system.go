@@ -35,18 +35,37 @@ type Endpoint struct {
 }
 
 // Permitted lists the routes of the table that p may call.
-func Permitted(authz.Principal, []inbound.Route) []Endpoint { return nil }
+func Permitted(p authz.Principal, table []inbound.Route) []Endpoint {
+	var permitted []Endpoint
+	for _, route := range table {
+		if authz.Decide(p, route.Access()) == authz.Allow {
+			permitted = append(permitted, Endpoint{route.Method, route.Path})
+		}
+	}
+	return permitted
+}
 
 // Routes returns the health and system endpoints.
 func Routes(deps Deps) []inbound.Route {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
-	return []inbound.Route{
+	var table []inbound.Route
+	// signedIn is a route any account and any token may read.
+	signedIn := func(path string, handle inbound.Handler) inbound.Route {
+		return inbound.Route{
+			Method: http.MethodGet, Path: path, Handle: handle,
+			Roles: []authz.Role{authz.Viewer, authz.User}, Scope: authz.AnyToken, Data: authz.NoData,
+		}
+	}
+	table = []inbound.Route{
 		{Method: http.MethodGet, Path: "/healthz", AnyHost: true, Handle: healthz},
 		{Method: http.MethodGet, Path: "/readyz", AnyHost: true, Handle: deps.readyz},
-		{Method: http.MethodGet, Path: "/api/v1/system/info", Handle: deps.info},
+		signedIn("/api/v1/system/info", deps.info),
+		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return me(w, r, table) }),
+		signedIn("/api/v1/openapi.json", openAPI),
 	}
+	return table
 }
 
 type status struct {
