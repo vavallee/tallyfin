@@ -82,8 +82,8 @@ var (
 )
 
 // Anonymous reports whether the principal holds no credential. A principal
-// missing its role or method counts as anonymous.
-func (p Principal) Anonymous() bool { return p.Role == "" || p.Method == "" }
+// without a role, or without a known method, counts as anonymous.
+func (p Principal) Anonymous() bool { return p.Role == "" || p.Method != Session && p.Method != Token }
 
 // Scopes returns the closed set of scopes a token can be granted.
 func Scopes() []Scope { return slices.Clone(scopes) }
