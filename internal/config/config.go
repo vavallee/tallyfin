@@ -35,6 +35,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix `env:"TALLYFIN_TRUSTED_PROXIES" secret:"false"`
 	AllowedHosts   []string       `env:"TALLYFIN_ALLOWED_HOSTS" secret:"false"`
 	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
+	// LogSignInAddress puts the client address in the failed sign-in line.
+	LogSignInAddress bool `env:"TALLYFIN_LOG_SIGNIN_ADDRESS" secret:"false"`
 }
 
 const (

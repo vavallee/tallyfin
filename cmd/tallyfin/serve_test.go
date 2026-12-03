@@ -133,21 +133,24 @@ func serveEnv(t *testing.T, databaseURL string) map[string]string {
 }
 
 type running struct {
-	addr string
-	log  *output
-	stop func() error
+	addr    string
+	log     *output
+	console *output
+	stop    func() error
 }
+
+var quiet = streams{out: io.Discard, console: io.Discard}
 
 // startServe runs serve until it is ready.
 func startServe(t *testing.T, vars map[string]string) running {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	log := &output{}
+	log, console := &output{}, &output{}
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, []string{"serve"}, env(vars), log) }()
+	go func() { done <- run(ctx, []string{"serve"}, env(vars), streams{out: log, console: console}) }()
 	deadline := time.Now().Add(20 * time.Second)
-	for run(ctx, []string{"healthcheck"}, env(vars), io.Discard) != nil {
+	for run(ctx, []string{"healthcheck"}, env(vars), quiet) != nil {
 		select {
 		case err := <-done:
 			t.Fatalf("serve stopped: %v\n%s", err, log)
@@ -157,7 +160,7 @@ func startServe(t *testing.T, vars map[string]string) running {
 			t.Fatalf("serve never became ready:\n%s", log)
 		}
 	}
-	return running{vars["TALLYFIN_HTTP_ADDR"], log, func() error { cancel(); return <-done }}
+	return running{vars["TALLYFIN_HTTP_ADDR"], log, console, func() error { cancel(); return <-done }}
 }
 
 func fetch(t *testing.T, url string) (int, string) {
@@ -185,11 +188,11 @@ func TestServe_MigratesServesAndStops(t *testing.T) {
 	status, body := fetch(t, "http://"+s.addr+"/api/v1/system/info")
 	err := s.stop()
 
-	// No sign-in exists yet, so every protected route refuses.
-	if status != http.StatusUnauthorized || !strings.Contains(body, `"authentication_required"`) || err != nil {
+	// A new database has no owner, so only setup answers.
+	if status != http.StatusConflict || !strings.Contains(body, `"setup_required"`) || err != nil {
 		t.Errorf("info = %d %s, stop = %v", status, body, err)
 	}
-	for _, want := range []string{"003_upstream_state.sql", "listening", "stopped"} {
+	for _, want := range []string{"004_session_idle.sql", "listening", "stopped"} {
 		if !strings.Contains(s.log.String(), want) {
 			t.Errorf("log does not mention %q:\n%s", want, s.log)
 		}
@@ -206,7 +209,7 @@ func TestDefaultInstall_ZeroOutboundRequests(t *testing.T) {
 	defer cancel()
 	log := &output{}
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, []string{"serve"}, env(vars), log) }()
+	go func() { done <- run(ctx, []string{"serve"}, env(vars), streams{out: log, console: io.Discard}) }()
 	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(log.String(), "listening"); {
 		if time.Now().After(deadline) {
 			t.Fatalf("serve never listened:\n%s", log)
@@ -227,7 +230,7 @@ func TestServe_RefusesPendingMigrationsWhenNotAllowedToApplyThem(t *testing.T) {
 	vars := serveEnv(t, schemaURL(t))
 	vars["TALLYFIN_MIGRATE_ON_START"] = "false"
 
-	err := run(t.Context(), []string{"serve"}, env(vars), io.Discard)
+	err := run(t.Context(), []string{"serve"}, env(vars), quiet)
 
 	if err == nil || !strings.Contains(err.Error(), "pending") {
 		t.Errorf("serve = %v", err)
@@ -239,7 +242,7 @@ func TestServe_ReportsAnAddressInUse(t *testing.T) {
 	l := listen(t, vars["TALLYFIN_HTTP_ADDR"])
 	defer func() { _ = l.Close() }()
 
-	err := run(t.Context(), []string{"serve"}, env(vars), io.Discard)
+	err := run(t.Context(), []string{"serve"}, env(vars), quiet)
 
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Errorf("serve = %v", err)
@@ -247,7 +250,7 @@ func TestServe_ReportsAnAddressInUse(t *testing.T) {
 }
 
 func TestServe_NeedsValidConfiguration(t *testing.T) {
-	err := run(t.Context(), []string{"serve"}, env(nil), io.Discard)
+	err := run(t.Context(), []string{"serve"}, env(nil), quiet)
 
 	if err == nil || !strings.Contains(err.Error(), "TALLYFIN_KEYRING is required") {
 		t.Errorf("serve = %v", err)
@@ -255,7 +258,7 @@ func TestServe_NeedsValidConfiguration(t *testing.T) {
 }
 
 func TestHealthcheck_FailsWhenNothingAnswers(t *testing.T) {
-	err := run(t.Context(), []string{"healthcheck"}, env(map[string]string{"TALLYFIN_HTTP_ADDR": freeAddr(t)}), io.Discard)
+	err := run(t.Context(), []string{"healthcheck"}, env(map[string]string{"TALLYFIN_HTTP_ADDR": freeAddr(t)}), quiet)
 
 	if err == nil {
 		t.Error("healthcheck succeeded with no server")

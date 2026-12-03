@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -76,12 +75,12 @@ type service struct {
 	failed chan error
 }
 
-func serve(ctx context.Context, env config.LookupFunc, out io.Writer) error {
+func serve(ctx context.Context, env config.LookupFunc, std streams) error {
 	cfg, err := config.Load(env)
 	if err != nil {
 		return err
 	}
-	s := &service{cfg: cfg, log: redact.NewLogger(out, slog.LevelInfo), failed: make(chan error, 1)}
+	s := &service{cfg: cfg, log: redact.NewLogger(std.out, slog.LevelInfo), failed: make(chan error, 1)}
 	err = lifecycle(ctx, parts{
 		database: component{"database", s.openDatabase, s.closeDatabase},
 		jobs:     idle("jobs"),

@@ -32,7 +32,7 @@ var errUsage = errors.New("usage: tallyfin [serve | healthcheck | migrate | db-c
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx, os.Args[1:], os.LookupEnv, os.Stdout)
+	err := run(ctx, os.Args[1:], os.LookupEnv, streams{os.Stdin, os.Stdout, os.Stderr})
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tallyfin:", describe(err))
@@ -40,11 +40,18 @@ func main() {
 	}
 }
 
+// streams are where a command reads and writes. console is for what a person
+// at the terminal must see and no log may keep.
+type streams struct {
+	in           io.Reader
+	out, console io.Writer
+}
+
 type databaseCommand func(context.Context, *store.Migrator, *pgxpool.Pool, io.Writer) error
 
-func run(ctx context.Context, args []string, env config.LookupFunc, out io.Writer) error {
+func run(ctx context.Context, args []string, env config.LookupFunc, std streams) error {
 	if len(args) == 0 {
-		_, err := fmt.Fprintln(out, version.Current())
+		_, err := fmt.Fprintln(std.out, version.Current())
 		return err
 	}
 	if len(args) > 1 {
@@ -52,7 +59,7 @@ func run(ctx context.Context, args []string, env config.LookupFunc, out io.Write
 	}
 	switch args[0] {
 	case "serve":
-		return serve(ctx, env, out)
+		return serve(ctx, env, std)
 	case "healthcheck":
 		return healthcheck(ctx, env)
 	}
@@ -60,7 +67,7 @@ func run(ctx context.Context, args []string, env config.LookupFunc, out io.Write
 	if err != nil {
 		return err
 	}
-	return withDatabase(ctx, env, out, command)
+	return withDatabase(ctx, env, std.out, command)
 }
 
 // commandFor reads what a command needs besides the database, so a mistake in

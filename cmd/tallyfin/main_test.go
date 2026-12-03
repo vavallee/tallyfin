@@ -26,7 +26,7 @@ func env(pairs map[string]string) func(string) (string, bool) {
 func command(t *testing.T, databaseURL string, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := run(context.Background(), args, env(map[string]string{"TALLYFIN_DATABASE_URL": databaseURL}), &out)
+	err := run(context.Background(), args, env(map[string]string{"TALLYFIN_DATABASE_URL": databaseURL}), streams{out: &out})
 	return out.String(), err
 }
 
@@ -53,7 +53,7 @@ func TestRunPrintsTheBuildOnOneLine(t *testing.T) {
 }
 
 func TestRunReturnsTheWriteError(t *testing.T) {
-	if err := run(context.Background(), nil, env(nil), failingWriter{}); err == nil {
+	if err := run(context.Background(), nil, env(nil), streams{out: failingWriter{}}); err == nil {
 		t.Error("run() error = nil, want the writer's error")
 	}
 }
