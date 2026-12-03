@@ -42,6 +42,10 @@ linters:
         - pattern: ^tls\.(Dial|DialWithDialer)$
           pkg: ^crypto/tls$
           msg: only internal/outbound dials connections (ARCHITECTURE.md 2)
+        # A route registered outside the table has no role check (C5).
+        - pattern: ^http\.(Handle|HandleFunc|NewServeMux|ServeMux|DefaultServeMux)$
+          pkg: ^net/http$
+          msg: declare the route in the table; internal/inbound registers it (ARCHITECTURE.md 3.4)
     depguard:
       rules:
         # Domain packages are pure: standard library and other domain
@@ -61,6 +65,15 @@ linters:
               desc: domain code does no I/O; internal/store calls it
             - pkg: github.com/jackc/pgx
               desc: domain code does no I/O; internal/store calls it
+        # Only the package that enforces the route table builds the router.
+        route-table:
+          list-mode: lax
+          files:
+            - $all
+            - "!**/internal/inbound/**"
+          deny:
+            - pkg: github.com/go-chi/chi
+              desc: declare the route in the table; internal/inbound registers it (ARCHITECTURE.md 3.4)
         # Starting processes is code execution next to a Jellyfin
         # administrator credential (docs/THREAT_MODEL.md). Tests may.
         no-exec:

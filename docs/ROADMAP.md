@@ -467,6 +467,10 @@ integration workflow green on all four images; `make check` green.
   - [ ] `TestCSRF_CookieUnsafeMethodWithoutHeaderRefused`,
     `…TokenRequestNeedsNoHeader`.
   - [ ] `TestRedirect_AbsoluteOrProtocolRelativeTargetRefused`.
+  - [ ] Sessions are wired as `inbound.Config.Authenticate`; the session cookie
+    is added to the security schemes of the OpenAPI document; M0.8's matrix and
+    read-only-GET tests run with real sessions (a session read on GET may update
+    only `last_seen_at`).
 - **Depends on:** M0.4, M0.8.
 - **Legacy:** carries `auth` (argon2id, sessions) as is; setup, audit and
   `reset-password` as is except the setup token; authentication handlers with
@@ -488,7 +492,8 @@ integration workflow green on all four images; `make check` green.
   `API_ENABLED`; S §3.13 "enable API, API key".
 - **Acceptance tests:**
   - [ ] Matrix rows (in M0.8's matrix) for revoked, expired, wrong-scope and
-    demoted-owner tokens.
+    demoted-owner tokens, backed by stored tokens. M0.8's revoked and expired
+    rows only prove that the router refuses what the authenticator rejects.
   - [ ] `TestToken_InQueryStringRefused`.
   - [ ] `TestToken_CannotMintToken`.
   - [ ] `TestToken_LastUsedWrittenAtMostOncePerMinute`.
@@ -503,7 +508,8 @@ integration workflow green on all four images; `make check` green.
 - **Labels:** `area/auth`, `security`
 - **Delivers:** token buckets keyed by (class, key) for the classes of A §3.5,
   IPv6 keyed by /64, 429 with `Retry-After`, bounded memory that fails closed;
-  the limiter declared per route in the table.
+  the limiter declared per route in the table (a `Limit` field the M0.8
+  declaration does not have yet).
 - **Implements:** A §3.5; B16, B21, B41; C9; S §3.14 "login rate limit".
 - **Acceptance tests:**
   - [ ] `TestLimiter_SignInByAddressAndAccount`.
