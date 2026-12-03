@@ -234,10 +234,12 @@ func TestJobs_ConcurrencyPerKind(t *testing.T) {
 	f := newFixture(t)
 	var running, most atomic.Int32
 	release := make(chan struct{})
+	started := make(chan struct{}, 5)
 	k := kind("k", func(context.Context, []byte) error {
 		now := running.Add(1)
 		for seen := most.Load(); now > seen && !most.CompareAndSwap(seen, now); seen = most.Load() {
 		}
+		started <- struct{}{}
 		<-release
 		running.Add(-1)
 		return nil
@@ -257,6 +259,14 @@ func TestJobs_ConcurrencyPerKind(t *testing.T) {
 	for _, got := range f.rows() {
 		if got.Status == jobs.Running {
 			claimed++
+		}
+	}
+	// A row is running before its function is: release only when both are.
+	for range 2 {
+		select {
+		case <-started:
+		case <-time.After(10 * time.Second):
+			t.Fatal("two jobs did not start")
 		}
 	}
 	close(release)
