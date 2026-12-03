@@ -508,8 +508,8 @@ integration workflow green on all four images; `make check` green.
 - **Labels:** `area/auth`, `security`
 - **Delivers:** token buckets keyed by (class, key) for the classes of A §3.5,
   IPv6 keyed by /64, 429 with `Retry-After`, bounded memory that fails closed;
-  the limiter declared per route in the table (a `Limit` field the M0.8
-  declaration does not have yet).
+  the limiter declared per route in the table. M0.9 added a per-account `Limit`
+  for password change; sign-in and setup have no limit until this item.
 - **Implements:** A §3.5; B16, B21, B41; C9; S §3.14 "login rate limit".
 - **Acceptance tests:**
   - [ ] `TestLimiter_SignInByAddressAndAccount`.
@@ -1823,7 +1823,7 @@ Exit criteria: section 11 met on the release commit; `v0.1.0` tagged.
 
 ## 12. Owner decisions
 
-Recorded on 2026-12-02. Items 1, 2, 3 and 5 were answered by the owner; the
+Recorded on 2026-12-02. Items 1, 2, 3, 5 and 10 were answered by the owner; the
 others were proposed defaults the owner did not change.
 
 1. **Tautulli database import** stays **later**, as in SCOPE.md (S §3.10,
@@ -1847,6 +1847,10 @@ others were proposed defaults the owner did not change.
    before 10.10.7, support is stated as "10.10.7 or later".
 9. **Footprint workload** in section 11 item 11 (three servers, 20 000 items,
    50 users each) is adopted.
+10. **Session cookie over plain http** (2026-12-03). A plain-http
+    `TALLYFIN_PUBLIC_URL` gets a cookie without `Secure` or `__Host-`, with a
+    warning at startup, so that LAN installations can sign in. `https`
+    installations get the C7 cookie.
 
 ## Appendix A. Parity coverage by milestone
 
