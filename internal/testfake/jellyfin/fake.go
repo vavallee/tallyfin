@@ -80,6 +80,7 @@ const (
 	Drop         FaultKind = "drop"         // close the connection without an answer
 	Unauthorized FaultKind = "unauthorized" // 401
 	Unavailable  FaultKind = "unavailable"  // 503
+	ServerError  FaultKind = "server-error" // 500
 	Oversize     FaultKind = "oversize"     // a body of Bytes bytes
 	Redirect     FaultKind = "redirect"     // 302 to Location
 	StartupPage  FaultKind = "startup-page" // the page of a first-boot migration
@@ -106,6 +107,7 @@ type Request struct {
 	Path   string
 	Query  url.Values
 	Header http.Header
+	Body   []byte
 }
 
 // Options configure a Fake.
