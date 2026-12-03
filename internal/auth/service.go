@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
@@ -109,12 +110,17 @@ type Config struct {
 	Now    func() time.Time // time.Now when nil
 	// TokensDisabled refuses every API token and the minting of new ones.
 	TokensDisabled bool
+	// Audit records what happens outside a request that records itself.
+	Audit *audit.Recorder
 }
 
 // Signed is a new session as its owner receives it.
 type Signed struct {
 	Token   string
 	Expires time.Time
+	// AccountID is set whenever the account is known, also when SignIn refuses
+	// it, so that the refusal can be recorded against it.
+	AccountID int64
 }
 
 const (

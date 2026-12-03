@@ -1,0 +1,80 @@
+// Package audit records who did what, append-only (docs/ARCHITECTURE.md 3.6).
+package audit
+
+import (
+	"context"
+	"log/slog"
+	"net/netip"
+	"time"
+
+	"github.com/vavallee/tallyfin/internal/domain/upstream"
+)
+
+// Outcomes of an event.
+const (
+	Success = "success"
+	Failure = "failure"
+	Refused = "refused"
+)
+
+// Actions recorded outside the route table; a route declares its own.
+const (
+	TokenNewAddress        = "token.new_address"
+	PasswordReset          = "account.password_reset"
+	SettingsChange         = "settings.changed"
+	UpstreamAddressRefused = "upstream.address_refused"
+)
+
+// Event is one row. Zero fields are unknown or do not apply. No field may hold
+// a secret or something a person typed that could be one.
+type Event struct {
+	ID        int64
+	Occurred  time.Time
+	AccountID int64
+	TokenID   int64
+	Method    string // how the actor was known: session, token, password, setup, cli
+	Address   netip.Addr
+	Action    string
+	Target    string
+	Outcome   string
+	RequestID string
+}
+
+// Store keeps events. It has no way to change or remove one.
+type Store interface {
+	AppendEvent(ctx context.Context, e Event) error
+	// Events returns up to limit events older than the one with ID before, or
+	// the newest when before is zero, newest first.
+	Events(ctx context.Context, before int64, limit int) ([]Event, error)
+}
+
+// Recorder writes events. A nil Recorder records nothing.
+type Recorder struct{}
+
+// NewRecorder returns a Recorder. logger is slog.Default and now is time.Now
+// when nil.
+func NewRecorder(store Store, logger *slog.Logger, now func() time.Time) *Recorder {
+	return &Recorder{}
+}
+
+// Record writes an event. What it describes has already happened, so a failure
+// to write is logged and not returned.
+func (r *Recorder) Record(ctx context.Context, e Event) {}
+
+// List returns a page of events, newest first.
+func (r *Recorder) List(ctx context.Context, before int64, limit int) ([]Event, error) {
+	return nil, nil
+}
+
+// SettingsChanged describes a change of settings by their names. The values,
+// which may be secrets, are not taken from changes.
+func SettingsChanged(by Event, changes map[string]string) Event { return by }
+
+// Upstreams records what the outbound manager reports. It is its Events.
+type Upstreams struct{ Recorder *Recorder }
+
+// Refused records a request the address policy stopped.
+func (u Upstreams) Refused(ctx context.Context, id int64) {}
+
+// Unhealthy is for notifications, not the audit log.
+func (Upstreams) Unhealthy(context.Context, int64, upstream.Outcome) {}

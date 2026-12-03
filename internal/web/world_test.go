@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
@@ -82,13 +83,15 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	for _, apply := range options {
 		apply(&config)
 	}
+	deps.Audit = audit.NewRecorder(store.NewAudit(app), deps.Logger, w.clock.now)
+	config.Audit = deps.Audit
 	deps.Auth = auth.New(config)
 	deps.Now = w.clock.now
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
 		SetupComplete: deps.Auth.SetupComplete, VerifyCSRF: deps.VerifyCSRF, Authenticate: deps.Authenticate,
-		Now: w.clock.now,
+		Now: w.clock.now, Audit: deps.RecordAudit,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

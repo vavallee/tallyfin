@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
@@ -38,6 +39,7 @@ type Deps struct {
 	LogSignInAddress bool
 	Now              func() time.Time // the limiter's clock; time.Now when nil
 
+	Audit        *audit.Recorder
 	signInByName *inbound.Limiter // set by Routes
 }
 

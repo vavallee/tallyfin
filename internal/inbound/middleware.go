@@ -202,6 +202,10 @@ func (rt *Router) deadline(_ Route, next http.Handler) http.Handler {
 	})
 }
 
+// Annotate adds to what the audit event of this request will say. Zero fields
+// leave what is there. It does nothing on a route that is not audited.
+func Annotate(ctx context.Context, s Subject) {}
+
 // audit reports each call to a route that declares an action, including one
 // that panicked.
 func (rt *Router) audit(route Route, next http.Handler) http.Handler {

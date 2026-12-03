@@ -63,6 +63,15 @@ type AuditEvent struct {
 	Status    int
 	RequestID string
 	Client    Client
+	Subject   Subject // what the handler said it was about
+}
+
+// Subject is what a handler knows about an audited call that the request does
+// not show.
+type Subject struct {
+	AccountID int64  // the account concerned, when no credential names one
+	Method    string // how that account was proven
+	Target    string // what was acted on
 }
 
 // Config is what a Router is built from.
