@@ -219,7 +219,7 @@ item removed.
   URL) at the client boundary (B7, B49).
 - Credentials are encrypted at rest with AES-256-GCM under an operator-supplied
   keyring (key id in each ciphertext; additional authenticated data binds the
-  secret to its upstream id and type). `rekey` rotates offline (B47).
+  secret to its upstream id and type, or to its setting key). `rekey` rotates offline (B47).
 - Every secret can come from an environment variable or a `_FILE` path (B47).
 - The API is write-only for secrets: responses carry `configured: true`; an
   empty value on update keeps the stored secret; an explicit clear removes it
