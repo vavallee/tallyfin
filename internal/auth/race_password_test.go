@@ -80,3 +80,11 @@ func TestChangePassword_OvertakenByAResetChangesNothing(t *testing.T) {
 		t.Errorf("change %v, live sessions %v, the operator's password %v", err, sessions, operator)
 	}
 }
+
+func (m *meanwhile) CreateToken(ctx context.Context, token auth.NewToken) (int64, error) {
+	if then := m.then; then != nil {
+		m.then = nil
+		then()
+	}
+	return m.Store.CreateToken(ctx, token)
+}

@@ -82,16 +82,16 @@ func TestMigrateThenDBCheck(t *testing.T) {
 	again, againErr := command(t, databaseURL, "migrate")
 	after, afterErr := command(t, databaseURL, "db-check")
 
-	if !errors.Is(beforeErr, store.ErrPending) || !strings.Contains(before, "pending: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql") {
+	if !errors.Is(beforeErr, store.ErrPending) || !strings.Contains(before, "pending: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql, 005_token_name.sql") {
 		t.Errorf("db-check before = %q, %v", before, beforeErr)
 	}
-	if applyErr != nil || applied != "applied 001_schema.sql\napplied 002_credential_owner.sql\napplied 003_upstream_state.sql\napplied 004_sign_in.sql\n" {
+	if applyErr != nil || applied != "applied 001_schema.sql\napplied 002_credential_owner.sql\napplied 003_upstream_state.sql\napplied 004_sign_in.sql\napplied 005_token_name.sql\n" {
 		t.Errorf("migrate = %q, %v", applied, applyErr)
 	}
 	if againErr != nil || again != "nothing to apply\n" {
 		t.Errorf("second migrate = %q, %v", again, againErr)
 	}
-	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql\n" {
+	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql, 005_token_name.sql\napplied 005_token_name.sql\n" {
 		t.Errorf("db-check after = %q, %v", after, afterErr)
 	}
 }

@@ -37,6 +37,8 @@ type Config struct {
 	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
 	// LogSignInAddress puts the client address in the failed sign-in line.
 	LogSignInAddress bool `env:"TALLYFIN_LOG_SIGNIN_ADDRESS" secret:"false"`
+	// APITokens false refuses every API token.
+	APITokens bool `env:"TALLYFIN_API_TOKENS_ENABLED" secret:"false"`
 }
 
 const (

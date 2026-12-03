@@ -31,7 +31,7 @@ func resetPassword(username string, in io.Reader) (databaseCommand, error) {
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "password reset; %d sessions ended\n", ended)
+		_, err = fmt.Fprintf(out, "password reset; %d sessions ended\n", ended.Revoked)
 		return err
 	}, nil
 }

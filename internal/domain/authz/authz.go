@@ -92,6 +92,9 @@ func (p Principal) Anonymous() bool { return p.Role == "" || p.Method != Session
 // Scopes returns the closed set of scopes a token can be granted.
 func Scopes() []Scope { return slices.Clone(scopes) }
 
+// Grantable returns the scopes an account of the role may give a token.
+func Grantable(role Role) []Scope { return nil }
+
 // Public reports whether the route is on the list that needs no credential.
 func Public(method, path string) bool { return slices.Contains(public, method+" "+path) }
 

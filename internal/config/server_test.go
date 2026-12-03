@@ -11,7 +11,7 @@ import (
 func TestLoad_ServerDefaults(t *testing.T) {
 	cfg := mustLoad(t, validEnv(t))
 
-	if len(cfg.TrustedProxies) != 0 || len(cfg.AllowedHosts) != 0 || !cfg.MigrateOnStart || !cfg.LogSignInAddress {
+	if len(cfg.TrustedProxies) != 0 || len(cfg.AllowedHosts) != 0 || !cfg.MigrateOnStart || !cfg.LogSignInAddress || !cfg.APITokens {
 		t.Errorf("proxies %v, hosts %v, migrate %v", cfg.TrustedProxies, cfg.AllowedHosts, cfg.MigrateOnStart)
 	}
 }
@@ -22,6 +22,7 @@ func TestLoad_ServerSettings(t *testing.T) {
 	env["TALLYFIN_ALLOWED_HOSTS"] = "stats.lan, 192.0.2.9"
 	env["TALLYFIN_MIGRATE_ON_START"] = "false"
 	env["TALLYFIN_LOG_SIGNIN_ADDRESS"] = "false"
+	env["TALLYFIN_API_TOKENS_ENABLED"] = "false"
 
 	cfg := mustLoad(t, env)
 
@@ -29,7 +30,7 @@ func TestLoad_ServerSettings(t *testing.T) {
 		netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("192.0.2.5/32"), netip.MustParsePrefix("2001:db8::/32"),
 	}
 	if !slices.Equal(cfg.TrustedProxies, want) || !slices.Equal(cfg.AllowedHosts, []string{"stats.lan", "192.0.2.9"}) ||
-		cfg.MigrateOnStart || cfg.LogSignInAddress {
+		cfg.MigrateOnStart || cfg.LogSignInAddress || cfg.APITokens {
 		t.Errorf("proxies %v, hosts %v, migrate %v", cfg.TrustedProxies, cfg.AllowedHosts, cfg.MigrateOnStart)
 	}
 }
@@ -40,6 +41,7 @@ func TestLoad_InvalidServerSettings(t *testing.T) {
 		"TALLYFIN_ALLOWED_HOSTS":      "http://stats.lan",
 		"TALLYFIN_MIGRATE_ON_START":   "yes please",
 		"TALLYFIN_LOG_SIGNIN_ADDRESS": "sometimes",
+		"TALLYFIN_API_TOKENS_ENABLED": "perhaps",
 		"TALLYFIN_HTTP_ADDR":          "8080",
 	} {
 		env := validEnv(t)

@@ -124,7 +124,7 @@ func resetThenSignIn(t *testing.T, databaseURL string, vars map[string]string) {
 	if setupTokenLine.MatchString(s.console.String()) {
 		t.Error("a setup token was printed although the owner exists")
 	}
-	if resetErr != nil || reset.String() != "password reset; 0 sessions ended\n" || old != http.StatusUnauthorized || fresh != http.StatusOK {
+	if resetErr != nil || reset.String() != "password reset; 0 sessions ended, 0 tokens revoked\n" || old != http.StatusUnauthorized || fresh != http.StatusOK {
 		t.Errorf("reset %q %v, old password %d, new %d", reset.String(), resetErr, old, fresh)
 	}
 }
