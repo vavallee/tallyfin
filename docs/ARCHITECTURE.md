@@ -560,7 +560,12 @@ emptied by a crash).
   injection (drops, 401, 503, oversize bodies, redirects to a refused address,
   startup page), and fixtures for 10.10, 10.11 and 12.x.
 - Recorded fixtures from real servers, scrubbed by an allowlist redactor, for
-  client behaviours the rules depend on (L13).
+  client behaviours the rules depend on (L13). `internal/testfake/fixture` holds
+  the redactor, the recorder and the scanner, which share one table: a field not
+  in it is dropped on recording and fails the build if committed. The scanner
+  runs with the tests over every `testdata/jellyfin` directory. It cannot tell a
+  person's name in a field kept as server vocabulary, such as `Client`, so a new
+  recording is still read before it is committed.
 - Nightly runs against real Jellyfin containers of each supported version (B11).
 - Fuzz targets: snapshot decoder, condition parser, template renderer, URL
   validator, importers.
