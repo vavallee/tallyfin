@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -78,7 +79,12 @@ func TestSetup_ConcurrentRequestsCreateOneOwner(t *testing.T) {
 	codes := make([]int, 50)
 	var group sync.WaitGroup
 	for i := range codes {
-		group.Go(func() { codes[i] = w.setUp(setupBody(token, "owner", password)).Code })
+		// Each from its own address: the limit per address is not what this
+		// tests, and the shared fake clock cannot keep it out of the way.
+		group.Go(func() {
+			codes[i] = w.request(request{method: http.MethodPost, path: setupPath, body: setupBody(token, "owner", password),
+				peer: fmt.Sprintf("192.0.2.%d:1000", i+1)}).Code
+		})
 	}
 	group.Wait()
 
