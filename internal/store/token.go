@@ -31,6 +31,9 @@ func (a *Accounts) CreateToken(ctx context.Context, t auth.NewToken) (int64, err
 		if err != nil {
 			return err
 		}
+		if err := roomForToken(ctx, tx, account); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, `insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes, created_at, expires_at)
 			values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
 			t.PublicID, t.Secret.MAC, t.Secret.KeyID, account, t.Name, t.Scopes, t.Created, t.Expires).Scan(&id)
@@ -43,6 +46,20 @@ func (a *Accounts) CreateToken(ctx context.Context, t auth.NewToken) (int64, err
 		return 0, err
 	}
 	return id, nil
+}
+
+// roomForToken refuses an account that has auth.MaxTokens. The advisory lock,
+// which only this takes, makes concurrent mints of an account count in turn.
+func roomForToken(ctx context.Context, tx pgx.Tx, account int64) error {
+	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtext('api_token'), hashtext($1::text))`, account); err != nil {
+		return err
+	}
+	var live int
+	err := tx.QueryRow(ctx, `select count(*) from api_token where account_id = $1 and revoked_at is null`, account).Scan(&live)
+	if err == nil && live >= auth.MaxTokens {
+		err = auth.ErrTooManyTokens
+	}
+	return err
 }
 
 // Token implements auth.TokenStore.

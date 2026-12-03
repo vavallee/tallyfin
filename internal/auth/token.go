@@ -78,7 +78,8 @@ type StoredToken struct {
 
 // TokenStore keeps API tokens.
 type TokenStore interface {
-	// CreateToken returns ErrNoSession or ErrTokenNameTaken.
+	// CreateToken returns ErrNoSession, ErrTokenNameTaken or
+	// ErrTooManyTokens.
 	CreateToken(ctx context.Context, token NewToken) (int64, error)
 	// Token returns ErrNoToken.
 	Token(ctx context.Context, publicID string) (StoredToken, error)

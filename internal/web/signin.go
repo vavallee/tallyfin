@@ -22,6 +22,7 @@ var refusals = map[error]inbound.Problem{
 	// A session that ended between the sign-in check and the work.
 	auth.ErrNoSession:      {Status: http.StatusUnauthorized, Code: "invalid_credential", Detail: "The credential is not valid."},
 	auth.ErrTokensDisabled: {Status: http.StatusForbidden, Code: "tokens_disabled", Detail: "API tokens are disabled on this server."},
+	auth.ErrTooManyTokens:  {Status: http.StatusConflict, Code: "too_many_tokens", Detail: "The account has the most tokens it may. Revoke one."},
 	auth.ErrTokenNameTaken: {Status: http.StatusConflict, Code: "token_name_taken", Detail: "A token of this account already has that name."},
 }
 
