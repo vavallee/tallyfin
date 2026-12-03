@@ -22,7 +22,7 @@ func TestAccounts_OwnerAndSetupToken(t *testing.T) {
 	setErr := errors.Join(accounts.SetSetupToken(ctx, mac.Sum{KeyID: "old", MAC: []byte{9}}), accounts.SetSetupToken(ctx, token))
 	stored, _ := accounts.SetupToken(ctx)
 	before, _ := accounts.OwnerExists(ctx)
-	id, createErr := accounts.CreateOwner(ctx, "owner", "hash")
+	_, createErr := accounts.CreateOwner(ctx, "owner", "hash")
 	after, _ := accounts.OwnerExists(ctx)
 	spent, _ := accounts.SetupToken(ctx)
 	_, second := accounts.CreateOwner(ctx, "other", "hash")
