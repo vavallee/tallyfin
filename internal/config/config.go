@@ -57,13 +57,17 @@ const (
 func Load(lookup LookupFunc) (Config, error) {
 	l := &loader{lookup: lookup}
 	cfg := Config{
-		HTTPAddr:    l.plain("TALLYFIN_HTTP_ADDR", defaultHTTPAddr),
+		HTTPAddr:    l.httpAddr(),
 		PublicURL:   l.publicURL("TALLYFIN_PUBLIC_URL"),
 		DatabaseURL: Secret{l.secret(databaseURLName)},
 		Keyring:     l.keyring(keyringName),
 		SessionKey:  l.sessionKey("TALLYFIN_SESSION_KEY"),
 		CacheDir:    l.writableDir("TALLYFIN_CACHE_DIR", defaultCacheDir),
 		ExportDir:   l.writableDir("TALLYFIN_EXPORT_DIR", defaultExportDir),
+
+		TrustedProxies: l.trustedProxies("TALLYFIN_TRUSTED_PROXIES"),
+		AllowedHosts:   l.hostList("TALLYFIN_ALLOWED_HOSTS"),
+		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {
@@ -137,9 +141,3 @@ func LoadKeyring(lookup LookupFunc) (Keyring, error) {
 	ring := l.keyring(keyringName)
 	return ring, errors.Join(l.errs...)
 }
-
-// HTTPAddr reads only the listen address.
-func HTTPAddr(LookupFunc) (string, error) { return "", nil }
-
-// Hosts are the names the service answers to while it asks for no credential.
-func (Config) Hosts() []string { return nil }

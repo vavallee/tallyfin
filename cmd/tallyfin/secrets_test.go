@@ -111,6 +111,19 @@ func callRefusingUpstream(t *testing.T, databaseURL string, log *slog.Logger, re
 	}
 }
 
+// serveAndSendCanary sends the canary where a client might wrongly put a
+// credential and keeps what the server logged and answered.
+func serveAndSendCanary(t *testing.T, databaseURL string, record func(string, error)) {
+	t.Helper()
+	s := startServe(t, serveEnv(t, databaseURL))
+	for _, path := range []string{"/api/v1/system/info?apikey=", "/nowhere?token=", "/readyz?key="} {
+		_, body := fetch(t, "http://"+s.addr+path+canarySecret)
+		record(body, nil)
+	}
+	err := s.stop()
+	record(s.log.String(), err)
+}
+
 func runRekey(t *testing.T, databaseURL, keyring string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
@@ -166,6 +179,9 @@ func TestCanary_CredentialNeverInLogsOrResponses(t *testing.T) {
 	record(runRekey(t, databaseURL, "k1:"+canarySecret)) // malformed key
 	record(command(t, databaseURL, canarySecret))        // unknown command
 	callRefusingUpstream(t, databaseURL, log, record)
+	record("", run(context.Background(), []string{"serve"},
+		env(serveEnv(t, "postgres://u:"+canarySecret+"@127.0.0.1:1/db")), &seen))
+	serveAndSendCanary(t, databaseURL, record)
 
 	var stored string
 	pool, err := pgxpool.New(context.Background(), databaseURL)

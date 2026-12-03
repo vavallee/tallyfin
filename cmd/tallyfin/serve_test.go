@@ -104,12 +104,18 @@ func (o *output) String() string {
 	return o.buf.String()
 }
 
-func freeAddr(t *testing.T) string {
+func listen(t *testing.T, addr string) net.Listener {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return l
+}
+
+func freeAddr(t *testing.T) string {
+	t.Helper()
+	l := listen(t, "127.0.0.1:0")
 	defer func() { _ = l.Close() }()
 	return l.Addr().String()
 }
@@ -190,19 +196,29 @@ func TestServe_MigratesServesAndStops(t *testing.T) {
 }
 
 // C22: with no upstream configured nothing leaves the process. Everything that
-// can connect goes through internal/outbound, which counts.
+// can connect goes through internal/outbound, which counts. The test waits on
+// the log, because a readiness probe would itself be counted.
 func TestDefaultInstall_ZeroOutboundRequests(t *testing.T) {
 	vars := serveEnv(t, schemaURL(t))
 	before := outbound.Dials()
-	s := startServe(t, vars)
-	probes := outbound.Dials() - before // the readiness probes of startServe
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	log := &output{}
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, []string{"serve"}, env(vars), log) }()
+	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(log.String(), "listening"); {
+		if time.Now().After(deadline) {
+			t.Fatalf("serve never listened:\n%s", log)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 
 	time.Sleep(200 * time.Millisecond)
-	quiet := outbound.Dials() - before - probes
-	err := s.stop()
+	cancel()
+	err := <-done
 
-	if quiet != 0 || err != nil || outbound.Dials()-before != probes {
-		t.Errorf("%d dials from an idle install (%v)", outbound.Dials()-before-probes, err)
+	if dialled := outbound.Dials() - before; dialled != 0 || err != nil {
+		t.Errorf("%d dials from an idle install (%v)", dialled, err)
 	}
 }
 
@@ -219,13 +235,10 @@ func TestServe_RefusesPendingMigrationsWhenNotAllowedToApplyThem(t *testing.T) {
 
 func TestServe_ReportsAnAddressInUse(t *testing.T) {
 	vars := serveEnv(t, schemaURL(t))
-	l, err := net.Listen("tcp", vars["TALLYFIN_HTTP_ADDR"])
-	if err != nil {
-		t.Fatal(err)
-	}
+	l := listen(t, vars["TALLYFIN_HTTP_ADDR"])
 	defer func() { _ = l.Close() }()
 
-	err = run(t.Context(), []string{"serve"}, env(vars), io.Discard)
+	err := run(t.Context(), []string{"serve"}, env(vars), io.Discard)
 
 	if err == nil || !strings.Contains(err.Error(), "address already in use") {
 		t.Errorf("serve = %v", err)

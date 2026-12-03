@@ -1,6 +1,32 @@
 package main
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vavallee/tallyfin/internal/config"
+	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/outbound"
+	"github.com/vavallee/tallyfin/internal/redact"
+	"github.com/vavallee/tallyfin/internal/store"
+	"github.com/vavallee/tallyfin/internal/version"
+	"github.com/vavallee/tallyfin/internal/web"
+)
+
+// shutdownTimeout is longer than a handler may run, so requests in flight can
+// finish.
+const shutdownTimeout = inbound.HandlerDeadline + 5*time.Second
 
 // component is one part of the service. start returns once it is running.
 type component struct {
@@ -9,6 +35,189 @@ type component struct {
 	stop  func(context.Context) error
 }
 
+// parts are the components in the order they start.
 type parts struct{ database, jobs, ingest, http component }
 
-func lifecycle(context.Context, parts, <-chan error) error { return nil }
+// lifecycle starts the parts, waits for ctx to end or a part to fail, and
+// stops what started in reverse order, so HTTP drains first and the database
+// closes last (docs/ARCHITECTURE.md 6.3, B37).
+func lifecycle(ctx context.Context, p parts, failed <-chan error) error {
+	var started []component
+	var err error
+	for _, c := range []component{p.database, p.jobs, p.ingest, p.http} {
+		if startErr := c.start(ctx); startErr != nil {
+			err = fmt.Errorf("start %s: %w", c.name, startErr)
+			break
+		}
+		started = append(started, c)
+	}
+	if err == nil {
+		select {
+		case <-ctx.Done():
+		case err = <-failed:
+		}
+	}
+	stopping, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+	for _, c := range slices.Backward(started) {
+		if stopErr := c.stop(stopping); stopErr != nil {
+			err = errors.Join(err, fmt.Errorf("stop %s: %w", c.name, stopErr))
+		}
+	}
+	return err
+}
+
+// service holds what the parts share.
+type service struct {
+	cfg    config.Config
+	log    *slog.Logger
+	pool   *pgxpool.Pool
+	server *http.Server
+	failed chan error
+}
+
+func serve(ctx context.Context, env config.LookupFunc, out io.Writer) error {
+	cfg, err := config.Load(env)
+	if err != nil {
+		return err
+	}
+	s := &service{cfg: cfg, log: redact.NewLogger(out, slog.LevelInfo), failed: make(chan error, 1)}
+	err = lifecycle(ctx, parts{
+		database: component{"database", s.openDatabase, s.closeDatabase},
+		jobs:     idle("jobs"),
+		ingest:   idle("ingest"),
+		http:     component{"http", s.listen, s.drain},
+	}, s.failed)
+	if err == nil {
+		s.log.Info("stopped")
+	}
+	return err
+}
+
+// idle holds the place of a part that does not exist yet.
+func idle(name string) component {
+	nothing := func(context.Context) error { return nil }
+	return component{name, nothing, nothing}
+}
+
+func (s *service) openDatabase(ctx context.Context) error {
+	pool, err := store.Open(ctx, string(s.cfg.DatabaseURL.Reveal()))
+	if err != nil {
+		return err
+	}
+	if err := s.prepareSchema(ctx, pool); err != nil {
+		pool.Close()
+		return err
+	}
+	s.pool = pool
+	return nil
+}
+
+// prepareSchema applies pending migrations, or, when the service's role may
+// not, refuses to start unless there are none.
+func (s *service) prepareSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	migrator, err := store.Default()
+	if err != nil {
+		return err
+	}
+	if !s.cfg.MigrateOnStart {
+		report, err := migrator.Check(ctx, pool)
+		return errors.Join(err, report.Err())
+	}
+	applied, err := migrator.Migrate(ctx, pool)
+	if len(applied) > 0 {
+		s.log.Info("migrations applied", "names", strings.Join(applied, ", "))
+	}
+	return err
+}
+
+func (s *service) closeDatabase(ctx context.Context) error {
+	closed := make(chan struct{})
+	go func() {
+		s.pool.Close() // waits for connections still in use
+		close(closed)
+	}()
+	select {
+	case <-closed:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *service) router() (*inbound.Router, error) {
+	return inbound.New(inbound.Config{
+		Routes: web.Routes(web.Deps{
+			Version: version.Current(),
+			Logger:  s.log,
+			Ready:   map[string]web.Check{"database": s.pool.Ping, "cache": web.WritableDir(s.cfg.CacheDir)},
+		}),
+		Logger:         s.log,
+		TrustedProxies: s.cfg.TrustedProxies,
+		AllowedHosts:   s.cfg.Hosts(),
+		HSTS:           strings.HasPrefix(s.cfg.PublicURL, "https://"),
+	})
+}
+
+// listen binds before returning, so an address in use is a failure to start.
+func (s *service) listen(ctx context.Context) error {
+	router, err := s.router()
+	if err != nil {
+		return err
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.cfg.HTTPAddr)
+	if err != nil {
+		return err
+	}
+	s.server = inbound.NewServer(s.cfg.HTTPAddr, router)
+	s.server.ErrorLog = slog.NewLogLogger(s.log.Handler(), slog.LevelWarn) // through the redactor
+	go func() {
+		if err := s.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+			s.failed <- err
+		}
+	}()
+	s.log.Info("listening", "address", listener.Addr().String(), "version", version.Current().String())
+	return nil
+}
+
+// drain stops accepting and waits for requests in flight.
+func (s *service) drain(ctx context.Context) error {
+	if err := s.server.Shutdown(ctx); err != nil {
+		return errors.Join(err, s.server.Close())
+	}
+	return nil
+}
+
+// healthcheck asks the service on this host whether it is ready. It is what a
+// container's health check runs, so it needs only the listen address.
+func healthcheck(ctx context.Context, env config.LookupFunc) error {
+	addr, err := config.HTTPAddr(env)
+	if err != nil {
+		return err
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return err
+	}
+	if host == "" || net.ParseIP(host).IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	client, err := outbound.NewClient(outbound.Config{
+		Policy: netpolicy.OperatorService, Timeout: 5 * time.Second, BodyCap: 4 << 10,
+	})
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+"/readyz", nil)
+	if err != nil {
+		return err
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	if response.Status != http.StatusOK {
+		return fmt.Errorf("not ready: status %d", response.Status)
+	}
+	return nil
+}

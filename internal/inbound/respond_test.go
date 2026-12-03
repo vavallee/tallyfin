@@ -1,6 +1,7 @@
 package inbound_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -41,7 +42,7 @@ func TestList_EmptyIsAnArray(t *testing.T) {
 }
 
 func page(query string, allowed ...string) (inbound.Page, error) {
-	return inbound.PageRequest(httptest.NewRequest(http.MethodGet, "/x"+query, nil), allowed...)
+	return inbound.PageRequest(httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/x"+query, nil), allowed...)
 }
 
 func TestPageRequest(t *testing.T) {

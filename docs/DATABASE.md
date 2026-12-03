@@ -18,6 +18,9 @@ binary does not (an older binary), an applied file differs, or a new file is
 numbered below an applied one. Only one `migrate` runs on a database at a time;
 others wait.
 
+`serve` applies pending migrations before it listens, unless
+`TALLYFIN_MIGRATE_ON_START` is `false`.
+
 ## One role (default)
 
 Point `TALLYFIN_DATABASE_URL` at a role that owns the schema. The audit log is
@@ -29,7 +32,7 @@ then **not** protected from the application by the database.
    [`internal/store/sql/roles.sql`](../internal/store/sql/roles.sql), then set a
    password on each role.
 2. Run `tallyfin migrate` as `tallyfin_owner`.
-3. Run the service as `tallyfin_app`.
+3. Run the service as `tallyfin_app` with `TALLYFIN_MIGRATE_ON_START=false`.
 
 | Role | May |
 |---|---|

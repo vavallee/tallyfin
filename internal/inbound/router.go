@@ -3,28 +3,47 @@ package inbound
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"slices"
+	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 const (
-	HandlerDeadline = time.Duration(0)
-	WriteTimeout    = time.Duration(0)
-	DefaultBodyCap  = 0
+	// HandlerDeadline bounds the work of one request. It is shorter than
+	// WriteTimeout so there is time left to answer (B26).
+	HandlerDeadline = 20 * time.Second
+	// WriteTimeout is the server's limit on writing a response.
+	WriteTimeout = 30 * time.Second
+	// DefaultBodyCap is the largest request body a route accepts unless it
+	// says otherwise.
+	DefaultBodyCap = 64 << 10
+
+	readHeaderTimeout = 5 * time.Second
+	readTimeout       = 15 * time.Second
+	idleTimeout       = 2 * time.Minute
+	maxHeaderBytes    = 64 << 10
 )
 
+// Handler answers a request. A returned error becomes a problem document; only
+// a *Problem reaches the caller as written.
 type Handler func(w http.ResponseWriter, r *http.Request) error
 
+// Route is one endpoint and the rules enforced for it.
 type Route struct {
 	Method, Path string
 	Handle       Handler
-	BodyCap      int64
-	AnyHost      bool
-	Audit        string
+	BodyCap      int64  // DefaultBodyCap when zero
+	AnyHost      bool   // answer whatever Host names, for health probes
+	Audit        string // audit action recorded for each call
 }
 
+// AuditEvent is a call to a route that declares an audit action.
 type AuditEvent struct {
 	Action    string
 	Status    int
@@ -32,33 +51,131 @@ type AuditEvent struct {
 	Client    Client
 }
 
+// Config is what a Router is built from.
 type Config struct {
 	Routes         []Route
 	Logger         *slog.Logger
-	TrustedProxies []netip.Prefix
-	AllowedHosts   []string
+	TrustedProxies []netip.Prefix // peers whose forwarded headers are believed
+	AllowedHosts   []string       // names answered to while no credential is asked for
+	// CredentialLess reports whether requests can succeed without a
+	// credential the browser must hold: during setup and behind a proxy that
+	// asserts identity. Nil means yes.
 	CredentialLess func(context.Context) bool
-	HSTS           bool
+	HSTS           bool // set when the public URL is https
 	Audit          func(context.Context, AuditEvent)
-	Deadline       time.Duration
+	Deadline       time.Duration // HandlerDeadline when zero
 }
 
-type Client struct {
-	Addr            netip.Addr
-	ViaTrustedProxy bool
-	Proto           string
+type stage struct {
+	name string
+	wrap func(http.Handler) http.Handler
 }
 
-type Router struct{}
+// Router serves the routes behind the fixed middleware chain.
+type Router struct {
+	cfg     Config
+	mux     *chi.Mux
+	routes  map[string]Route // by "METHOD pattern"
+	hosts   map[string]bool
+	stages  []stage
+	handler http.Handler
+}
 
-func New(Config) (*Router, error) { return &Router{}, errors.New("not implemented") }
+// New builds a Router.
+func New(cfg Config) (*Router, error) {
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	if cfg.Deadline == 0 {
+		cfg.Deadline = HandlerDeadline
+	}
+	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}}
+	for _, host := range cfg.AllowedHosts {
+		rt.hosts[hostName(host)] = true
+	}
+	rt.mux.NotFound(rt.refuse(http.StatusNotFound, "not_found"))
+	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
+	for _, route := range cfg.Routes {
+		if err := rt.register(route); err != nil {
+			return nil, err
+		}
+	}
+	rt.chain()
+	return rt, nil
+}
 
-func (*Router) ServeHTTP(http.ResponseWriter, *http.Request) {}
+func (rt *Router) register(route Route) error {
+	key := route.Method + " " + route.Path
+	if _, declared := rt.routes[key]; declared {
+		return fmt.Errorf("route %s is declared twice", key)
+	}
+	if route.Handle == nil || !strings.HasPrefix(route.Path, "/") {
+		return errors.New("route " + key + " needs a path and a handler")
+	}
+	rt.routes[key] = route
+	rt.mux.MethodFunc(route.Method, route.Path, func(w http.ResponseWriter, r *http.Request) {
+		if err := route.Handle(w, r); err != nil {
+			rt.fail(w, r, err)
+		}
+	})
+	return nil
+}
 
-func (*Router) Stages() []string { return nil }
+// chain is the middleware order of docs/ARCHITECTURE.md 3.1, outermost first.
+// Authentication, route policy, rate limits and CSRF join between
+// content_type and deadline as they are built.
+func (rt *Router) chain() {
+	rt.stages = []stage{
+		{"request_id", rt.requestID},
+		{"forwarded", rt.forwarded},
+		{"host", rt.host},
+		{"recover", rt.recoverPanics},
+		{"security_headers", rt.securityHeaders},
+		{"body_cap", rt.bodyCap},
+		{"content_type", rt.contentType},
+		{"deadline", rt.deadline},
+		{"audit", rt.audit},
+	}
+	rt.handler = rt.mux
+	for _, s := range slices.Backward(rt.stages) {
+		rt.handler = s.wrap(rt.handler)
+	}
+}
 
-func ClientFrom(context.Context) Client { return Client{} }
+// Stages names the middleware in the order a request meets it.
+func (rt *Router) Stages() []string {
+	names := make([]string, len(rt.stages))
+	for i, s := range rt.stages {
+		names[i] = s.name
+	}
+	return names
+}
 
-func RequestID(context.Context) string { return "" }
+// ServeHTTP implements http.Handler.
+func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) { rt.handler.ServeHTTP(w, r) }
 
-func NewServer(string, http.Handler) *http.Server { return &http.Server{} }
+// match returns the declared route a request is for, or the zero Route.
+func (rt *Router) match(r *http.Request) Route {
+	path := r.URL.RawPath // what chi routes on, when the path has escapes
+	if path == "" {
+		path = r.URL.Path
+	}
+	found := chi.NewRouteContext()
+	if !rt.mux.Match(found, r.Method, path) {
+		return Route{}
+	}
+	return rt.routes[r.Method+" "+found.RoutePattern()]
+}
+
+// NewServer returns an http.Server with every timeout set.
+func NewServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      WriteTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+	}
+}

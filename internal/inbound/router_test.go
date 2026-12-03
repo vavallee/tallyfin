@@ -60,7 +60,7 @@ func serve(r http.Handler, c call) *httptest.ResponseRecorder {
 	if c.body != "" {
 		body = strings.NewReader(c.body)
 	}
-	req := httptest.NewRequest(c.method, c.target, body)
+	req := httptest.NewRequestWithContext(context.Background(), c.method, c.target, body)
 	req.Host = "stats.example"
 	if c.host != "" {
 		req.Host = c.host
@@ -372,7 +372,7 @@ func TestDecodeJSON(t *testing.T) {
 	}
 
 	// A body with no declared length is still capped.
-	req := httptest.NewRequest(http.MethodPost, "/x", io.MultiReader(strings.NewReader(`{"Name":"`+strings.Repeat("a", 64)+`"}`)))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", io.MultiReader(strings.NewReader(`{"Name":"`+strings.Repeat("a", 64)+`"}`)))
 	req.Host, req.ContentLength = "stats.example", -1
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -441,5 +441,34 @@ func TestNew_RefusesARouteWithoutAHandlerOrDeclaredTwice(t *testing.T) {
 		if _, err := inbound.New(inbound.Config{Routes: routes}); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// The chain must find the same route the mux serves, or a route's audit action
+// and body cap could be escaped by encoding the path.
+func TestAudit_EscapedPathParameter(t *testing.T) {
+	var actions []string
+	r := router(t, inbound.Config{
+		Audit:  func(_ context.Context, e inbound.AuditEvent) { actions = append(actions, e.Action) },
+		Routes: []inbound.Route{{Method: http.MethodPost, Path: "/x/{id}", Handle: ok, Audit: "x.changed"}},
+	})
+
+	w := serve(r, call{method: http.MethodPost, target: "/x/a%2Fb"})
+
+	if w.Code != http.StatusOK || !slices.Equal(actions, []string{"x.changed"}) {
+		t.Errorf("status %d, actions %v", w.Code, actions)
+	}
+}
+
+func TestProblem_NotAppendedToAStartedResponse(t *testing.T) {
+	r := router(t, inbound.Config{Routes: []inbound.Route{get("/x", func(w http.ResponseWriter, _ *http.Request) error {
+		_, _ = io.WriteString(w, "partial")
+		return errors.New("then failed")
+	})}})
+
+	w := serve(r, call{})
+
+	if w.Code != http.StatusOK || w.Body.String() != "partial" {
+		t.Errorf("got %d %q", w.Code, w.Body)
 	}
 }

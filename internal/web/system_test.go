@@ -23,7 +23,7 @@ func get(t *testing.T, deps web.Deps, path, host string) *httptest.ResponseRecor
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 	req.Host = host
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
