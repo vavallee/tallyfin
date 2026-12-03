@@ -102,7 +102,8 @@ for an upstream by id; they never pass a URL and a credential separately.
 | `address_policy` | which resolved addresses may be dialled (2.2) | `operator-service` | `public`; per-target opt-in `operator-service` |
 | `allowed_ports` | per upstream, not global | any | 80, 443, plus the configured port |
 | `timeout` | per request, including body read | 15 s | 10 s |
-| `body_cap` | maximum response bytes; exceeding is an error, never a truncation | 8 MiB (`/Items` pages), 1 MiB per websocket message | 64 KiB |
+| `body_cap` | maximum response bytes; exceeding is an error, never a truncation | 8 MiB (`/Items` pages) | 64 KiB |
+| `message_cap` | maximum bytes of one websocket message; a longer one ends the socket as `TooLarge` | 1 MiB | none (no websocket) |
 | `concurrency` | in-flight requests | 4 | 2 |
 | `rate` | requests per interval, token bucket | 10/s, burst 10 | 1/s, burst 5 |
 | `quota` | optional daily request cap | none | per agent (e.g. provider limits) |
@@ -165,6 +166,11 @@ Order inside `outbound.Do(ctx, upstreamID, request)`:
    HEAD is retried only after a 429, which says nothing was done.
 10. **Record**: metrics, health state, breaker counters, hold. Redact before
     anything is logged or stored (B7, B49).
+
+A websocket is opened with `outbound.Dial`: steps 1 to 7 apply to the
+handshake, which is attempted once and classified and recorded like a request.
+The concurrency slot and timeout end with the handshake. What happens on the open
+socket is not recorded; ingest decides when to dial again.
 
 Connection tests (`Probe`) skip holds, caches and quota but still obey address
 policy and redaction (B9).
@@ -232,9 +238,16 @@ item removed.
 DeviceId="<install id>", Version="<version>", Token="<key>"` on HTTP and on the
 websocket handshake; never `?api_key=` or `?ApiKey=` (the key would reach
 Jellyfin and proxy access logs). It tolerates version differences listed in
-SCOPE.md section 2 (enum casing of `HardwareAccelerationType`, removed
-`NowPlayingQueueFullItems`, new `TranscodeReasons` values) and preserves unknown
-enum values instead of failing.
+SCOPE.md section 2 (removed `NowPlayingQueueFullItems`, new `TranscodeReasons`
+values) and preserves unknown enum values instead of failing.
+`HardwareAccelerationType` members are lower case in the source at v10.10.7,
+v10.11.11 and v12.0; a known member is accepted in any casing all the same. An
+answer that is not the expected shape is `Invalid`, never an empty result.
+
+The websocket uses `github.com/coder/websocket` (ISC licence, compatible with
+GPL-3.0), which a lint rule limits to `internal/outbound` and test code. The
+client sends `KeepAlive` every 30 s and gives the socket up after 75 s without
+any message.
 
 **Jellyfin credential (P2, proposed).** An API key created in Jellyfin's
 dashboard. Facts: Jellyfin has no scoped or read-only credential (JF

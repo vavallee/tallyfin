@@ -156,6 +156,7 @@ func TestPolicyFor_Defaults(t *testing.T) {
 		"jellyfin": {8096, upstream.Policy{
 			Timeout: 15 * time.Second, BodyCap: 8 << 20, Concurrency: 4, RatePerSecond: 10, Burst: 10, Attempts: 3,
 			BreakerThreshold: 5, BreakerOpen: 30 * time.Second, BreakerMaxOpen: 5 * time.Minute, NeedsCredential: true,
+			MessageCap: 1 << 20,
 		}},
 		"notify:webhook": {8443, upstream.Policy{
 			Timeout: 10 * time.Second, BodyCap: 64 << 10, Concurrency: 2, RatePerSecond: 1, Burst: 5, Attempts: 1,

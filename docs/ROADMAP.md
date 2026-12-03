@@ -642,6 +642,11 @@ integration workflow green on all four images; `make check` green.
 - **Order:** M0.17 was done first, since this depends on it.
   `TestDecode_FixturesForEachVersion` needs M0.18 recordings and M0.18 depends
   on this milestone, so that test lands with M0.18.
+- **Done with:** decode tests run against the fake's documents; nothing here has
+  met a real server before M0.18. `HardwareAccelerationType` casing was not found
+  to differ in Jellyfin's source. The client has no caller until M1.3, which
+  wires the outbound manager. Calls for activity log, media segments and
+  sign-in on behalf of a user land with M5.6, later work and M3.4.
 
 ### M0.17 Fake Jellyfin, recorder, redactor and fixture scanner (M)
 

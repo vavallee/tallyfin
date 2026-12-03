@@ -116,22 +116,33 @@ func (m *Manager) begin(ctx context.Context, id int64, req Request) (*target, st
 
 // once passes the gates and sends one request. Its error is a gate refusing.
 func (m *Manager) once(ctx context.Context, t *target, address string, req Request) (attempt, error) {
-	if err := m.await(ctx, t); err != nil {
-		return attempt{}, err
-	}
-	release, err := t.limit(ctx)
+	release, err := m.pass(ctx, t)
 	if err != nil {
 		return attempt{}, err
 	}
 	defer release()
-	if err := m.admit(ctx, t); err != nil {
-		return attempt{}, err
-	}
 	started := m.cfg.Clock.Now()
 	result := m.send(ctx, t, address, req)
 	m.metrics.observe(t, result.verdict.Outcome, m.cfg.Clock.Now().Sub(started))
 	m.record(ctx, t, result)
 	return result, nil
+}
+
+// pass goes through every gate in order. The caller releases the concurrency
+// slot when it is done with it.
+func (m *Manager) pass(ctx context.Context, t *target) (func(), error) {
+	if err := m.await(ctx, t); err != nil {
+		return nil, err
+	}
+	release, err := t.limit(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.admit(ctx, t); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }
 
 // await stops at an open breaker and waits out a shared hold, or returns Held

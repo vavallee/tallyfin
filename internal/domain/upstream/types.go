@@ -91,6 +91,7 @@ type Policy struct {
 	AllowedPorts     []uint16 // empty allows any
 	SameOriginHops   int      // zero follows no redirect
 	CABundle         string
+	MessageCap       int64 // bytes of one websocket message; zero has no websocket
 	BreakerThreshold int
 	BreakerOpen      time.Duration
 	BreakerMaxOpen   time.Duration

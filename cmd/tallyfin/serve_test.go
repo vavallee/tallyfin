@@ -150,7 +150,9 @@ func startServe(t *testing.T, vars map[string]string) running {
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, []string{"serve"}, env(vars), streams{out: log, console: console}) }()
 	deadline := time.Now().Add(20 * time.Second)
-	for run(ctx, []string{"healthcheck"}, env(vars), quiet) != nil {
+	// Its own log line first: freeAddr lets the port go, so another package's
+	// test server can take it and answer the healthcheck.
+	for !strings.Contains(log.String(), `"msg":"listening"`) || run(ctx, []string{"healthcheck"}, env(vars), quiet) != nil {
 		select {
 		case err := <-done:
 			t.Fatalf("serve stopped: %v\n%s", err, log)
