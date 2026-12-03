@@ -9,7 +9,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/testdb"
 )
 
-func TestJobs_QueueClaimExtendFinish(t *testing.T) {
+func TestJobs_QueueAndClaim(t *testing.T) {
 	ctx := t.Context()
 	queue := store.NewJobs(testdb.New(t))
 	job := jobs.NewJob{Kind: "k", DedupeKey: "d", MaxAttempts: 2, RunAfter: created}
@@ -18,16 +18,34 @@ func TestJobs_QueueClaimExtendFinish(t *testing.T) {
 	second, secondErr := queue.Enqueue(ctx, job)
 	_, early, earlyErr := queue.Claim(ctx, "k", "a", created.Add(-time.Second), created)
 	claimed, found, claimErr := queue.Claim(ctx, "k", "a", created, created.Add(time.Minute))
+
+	if !first || second || firstErr != nil || secondErr != nil || early || earlyErr != nil {
+		t.Errorf("queued %v %v, early claim %v: %v %v %v", first, second, early, firstErr, secondErr, earlyErr)
+	}
+	if !found || claimErr != nil || string(claimed.Payload) != "{}" {
+		t.Errorf("claimed %+v %v %v", claimed, found, claimErr)
+	}
+}
+
+func TestJobs_ExtendAndFinishNeedTheOwner(t *testing.T) {
+	ctx := t.Context()
+	queue := store.NewJobs(testdb.New(t))
+	job := jobs.NewJob{Kind: "k", DedupeKey: "d", MaxAttempts: 2, RunAfter: created}
+	if _, err := queue.Enqueue(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	claimed, _, err := queue.Claim(ctx, "k", "a", created, created.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	held, heldErr := queue.Extend(ctx, claimed.ID, "a", created.Add(2*time.Minute))
 	other, otherErr := queue.Extend(ctx, claimed.ID, "b", created.Add(2*time.Minute))
 	finishErr := queue.Finish(ctx, claimed.ID, "a", jobs.Result{Status: jobs.Done, RunAfter: created})
 	after, afterErr := queue.Enqueue(ctx, job)
 
-	if !first || second || firstErr != nil || secondErr != nil || early || earlyErr != nil {
-		t.Errorf("queued %v %v, early claim %v: %v %v %v", first, second, early, firstErr, secondErr, earlyErr)
-	}
-	if !found || claimErr != nil || string(claimed.Payload) != "{}" || !held || heldErr != nil || other || otherErr != nil {
-		t.Errorf("claimed %+v %v %v, held %v, other %v", claimed, found, claimErr, held, other)
+	if !held || heldErr != nil || other || otherErr != nil {
+		t.Errorf("held %v %v, other %v %v", held, heldErr, other, otherErr)
 	}
 	if finishErr != nil || !after || afterErr != nil {
 		t.Errorf("finish %v, queued again %v %v", finishErr, after, afterErr)
