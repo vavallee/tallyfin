@@ -17,12 +17,26 @@ import (
 
 // Accounts stores accounts, sessions and the setup token. It is the Store of
 // auth.Service.
-type Accounts struct{ pool *pgxpool.Pool }
+type Accounts struct {
+	pool    *pgxpool.Pool
+	discard bool // keep no client address
+}
 
 var _ auth.Store = (*Accounts)(nil)
 
 // NewAccounts returns the store.
-func NewAccounts(pool *pgxpool.Pool) *Accounts { return &Accounts{pool} }
+func NewAccounts(pool *pgxpool.Pool) *Accounts { return &Accounts{pool: pool} }
+
+// WithoutAddresses makes the store keep no client address.
+func (a *Accounts) WithoutAddresses() *Accounts { return &Accounts{pool: a.pool, discard: true} }
+
+// kept is the address as stored: null when unknown or not to be kept.
+func kept(address netip.Addr, discard bool) *netip.Addr {
+	if discard || !address.IsValid() {
+		return nil
+	}
+	return &address
+}
 
 const setupTokenKey = "setup_token"
 
@@ -173,10 +187,7 @@ func (a *Accounts) SetRole(ctx context.Context, accountID int64, role authz.Role
 // makes a concurrent password change wait for this insert, and so revoke it, or
 // makes this insert wait for the change, and so find the version stale.
 func (a *Accounts) CreateSession(ctx context.Context, s auth.NewSession) error {
-	var address *netip.Addr
-	if s.Address.IsValid() {
-		address = &s.Address
-	}
+	address := kept(s.Address, a.discard)
 	return pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
 		if s.PasswordVersion != nil {
 			var current int64

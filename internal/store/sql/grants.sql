@@ -11,6 +11,9 @@ begin
 		execute format('revoke truncate, references, trigger on all tables in schema %I from tallyfin_app', target);
 		-- The audit log is append-only for the application (C16).
 		revoke update, delete on audit_event from tallyfin_app;
+		-- Old events are purged only through these (migration 006).
+		execute format('grant execute on function %I.audit_purge(timestamptz, integer) to tallyfin_app', target);
+		execute format('grant execute on function %I.audit_forget_addresses(timestamptz, boolean, integer) to tallyfin_app', target);
 		revoke insert, update, delete on schema_migrations from tallyfin_app;
 	end if;
 	if exists (select 1 from pg_roles where rolname = 'tallyfin_ro') then

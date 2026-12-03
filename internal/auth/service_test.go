@@ -375,18 +375,20 @@ func TestSignIn_UnknownUserTakesDummyHashTime(t *testing.T) {
 	}
 	f := newFixture(t, auth.DefaultParams)
 	f.owner(t)
-	median := func(name string) time.Duration {
-		taken := make([]time.Duration, 7)
-		for i := range taken {
+	// The names take turns, so that a change in the machine's load falls on all
+	// of them, and the fastest call of each is compared: load only adds time.
+	names := []string{"owner", "nobody", "no spaces"}
+	fastest := map[string]time.Duration{}
+	for range 7 {
+		for _, name := range names {
 			start := time.Now()
 			_, _ = f.service.SignIn(f.ctx, name, "not the password", home)
-			taken[i] = time.Since(start)
+			if taken := time.Since(start); fastest[name] == 0 || taken < fastest[name] {
+				fastest[name] = taken
+			}
 		}
-		slices.Sort(taken)
-		return taken[len(taken)/2]
 	}
-
-	known, unknown, unusable := median("owner"), median("nobody"), median("no spaces")
+	known, unknown, unusable := fastest["owner"], fastest["nobody"], fastest["no spaces"]
 
 	for name, got := range map[string]time.Duration{"unknown": unknown, "unusable": unusable} {
 		if got < known/2 || got > known*2 {

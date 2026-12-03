@@ -79,10 +79,7 @@ func (a *Accounts) Token(ctx context.Context, publicID string) (auth.StoredToken
 // TouchToken implements auth.TokenStore. The row is locked while its previous
 // address is read, so two uses at once report a change once.
 func (a *Accounts) TouchToken(ctx context.Context, id int64, now time.Time, from netip.Addr, resolution time.Duration) (bool, error) {
-	var address *netip.Addr
-	if from.IsValid() {
-		address = &from
-	}
+	address := kept(from, a.discard)
 	var changed bool
 	err := a.pool.QueryRow(ctx, `update api_token t set last_used_at = $2, last_used_address = $3
 		from (select id, last_used_address from api_token where id = $1 for update) old
@@ -92,7 +89,8 @@ func (a *Accounts) TouchToken(ctx context.Context, id int64, now time.Time, from
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil // recorded within the resolution
 	}
-	return changed, err
+	// A stored address going away is not a new one.
+	return changed && !a.discard, err
 }
 
 // Tokens implements auth.TokenStore.
