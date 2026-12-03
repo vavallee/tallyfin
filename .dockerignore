@@ -1,0 +1,6 @@
+# Only what the Dockerfile copies reaches the build.
+*
+!go.mod
+!go.sum
+!cmd
+!internal

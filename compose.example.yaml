@@ -1,0 +1,64 @@
+# Tallyfin with PostgreSQL. Images are not published yet, so Compose builds one
+# from this checkout. First create the secrets (see docs/CONFIGURATION.md):
+#
+#   scripts/compose-secrets.sh ./secrets
+#   docker compose -f compose.example.yaml up -d --build
+services:
+  postgres:
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tallyfin
+      POSTGRES_USER: tallyfin
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      # Checksums can only be enabled when the data directory is created.
+      POSTGRES_INITDB_ARGS: --data-checksums
+    secrets: [postgres_password]
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the database is first initialised, a temporary server
+      # answers on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tallyfin", "-d", "tallyfin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  tallyfin:
+    image: ${TALLYFIN_IMAGE:-tallyfin:local}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Any user works with a new volume. To change it later, give the volume's
+    # contents to the new user first.
+    user: "${TALLYFIN_UID:-65532}:${TALLYFIN_GID:-65532}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TALLYFIN_DATABASE_URL_FILE: /run/secrets/database_url
+      TALLYFIN_KEYRING_FILE: /run/secrets/keyring
+      TALLYFIN_SESSION_KEY_FILE: /run/secrets/session_key
+      TALLYFIN_PUBLIC_URL: ${TALLYFIN_PUBLIC_URL:-http://localhost:8080}
+    secrets: [database_url, keyring, session_key]
+    ports:
+      # Loopback only: put a TLS reverse proxy in front, or change this knowingly.
+      - "127.0.0.1:${TALLYFIN_PORT:-8080}:8080"
+    volumes:
+      - data:/var/lib/tallyfin
+
+secrets:
+  postgres_password:
+    file: ${TALLYFIN_SECRETS_DIR:-./secrets}/postgres_password
+  database_url:
+    file: ${TALLYFIN_SECRETS_DIR:-./secrets}/database_url
+  keyring:
+    file: ${TALLYFIN_SECRETS_DIR:-./secrets}/keyring
+  session_key:
+    file: ${TALLYFIN_SECRETS_DIR:-./secrets}/session_key
+
+volumes:
+  postgres:
+  data:

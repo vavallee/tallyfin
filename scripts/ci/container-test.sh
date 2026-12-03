@@ -33,8 +33,7 @@ beside() {
 }
 
 ready() {
-  local i
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/readyz")" = 200 ] && return 0
     sleep 1
   done
@@ -64,7 +63,8 @@ check_process() {
 check_filesystem() {
   local path got
   beside 'touch /proc/1/root/var/lib/tallyfin/probe' >/dev/null || fail "the volume is not writable"
-  for path in /probe /tmp/probe /home/nonroot/probe /var/lib/probe; do
+  # /tmp is writable by anyone, so only a read-only filesystem refuses it.
+  for path in /probe /tmp/probe /etc/probe /var/lib/probe; do
     if got=$(beside "touch /proc/1/root$path"); then
       fail "$path is writable"
     fi

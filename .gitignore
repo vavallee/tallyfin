@@ -22,3 +22,6 @@ coverage.html
 .DS_Store
 .claude/settings.local.json
 .claude/worktrees/
+
+# Created by scripts/compose-secrets.sh
+/secrets/

@@ -82,3 +82,36 @@ updates:
   #   - npm, directory "/web", grouped like gomod.
   #   - docker, directory "/", ignoring minor and major bumps of `golang`: the
   #     builder image follows go.mod's toolchain (`make go-version-check`).
+
+  # The Dockerfile's base images.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(build)"
+      include: scope
+    ignore:
+      # The toolchain moves with go.mod and every workflow, by hand.
+      - dependency-name: "golang"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
+
+  # The images compose.example.yaml names.
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    commit-message:
+      prefix: "chore(build)"
+      include: scope
+    ignore:
+      - dependency-name: "postgres"
+        update-types:
+          - "version-update:semver-major"

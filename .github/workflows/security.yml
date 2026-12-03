@@ -115,9 +115,107 @@ jobs:
           sarif_file: gitleaks.sarif
           category: gitleaks
 
+  dockerfile-lint:
+    name: Dockerfile Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HADOLINT_VERSION: 2.15.1
+      # sha256 of hadolint-linux-x86_64. Dependabot does not track this pin.
+      HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install hadolint (checksum verified)
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  ${RUNNER_TEMP}/hadolint" | sha256sum --check
+          chmod +x "${RUNNER_TEMP}/hadolint"
+      - name: Hadolint
+        run: |
+          "${RUNNER_TEMP}/hadolint" --failure-threshold warning Dockerfile test/integration/jellyfin/*/Dockerfile
+
+  container-scan:
+    name: Container Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # sha256 of the linux_amd64 archives, from each release's checksums file.
+      # Dependabot does not track these pins; bump each version with its sum.
+      SYFT_VERSION: 1.57.2
+      SYFT_SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+      GRYPE_VERSION: 0.122.1
+      GRYPE_SHA256: f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+      SYFT_CHECK_FOR_APP_UPDATE: "false"
+      GRYPE_CHECK_FOR_APP_UPDATE: "false"
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            registry-1.docker.io:443
+            auth.docker.io:443
+            production.cloudflare.docker.com:443
+            docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
+            gcr.io:443
+            storage.googleapis.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            grype.anchore.io:443
+            *.blob.core.windows.net:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install syft and grype (checksum verified)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/scanners"
+          install_tool() {
+            local name=$1 version=$2 sum=$3
+            local archive="${name}_${version}_linux_amd64.tar.gz"
+            curl -fsSL -o "${RUNNER_TEMP}/${archive}" \
+              "https://github.com/anchore/${name}/releases/download/v${version}/${archive}"
+            echo "${sum}  ${RUNNER_TEMP}/${archive}" | sha256sum --check
+            tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/scanners" "${name}"
+          }
+          install_tool syft "$SYFT_VERSION" "$SYFT_SHA256"
+          install_tool grype "$GRYPE_VERSION" "$GRYPE_SHA256"
+          echo "${RUNNER_TEMP}/scanners" >> "$GITHUB_PATH"
+      - name: Build the image
+        run: make image
+      - name: SBOM (Syft, SPDX)
+        run: syft scan docker:tallyfin:local -o spdx-json=tallyfin.spdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: tallyfin.spdx.json
+          if-no-files-found: error
+      # Fails on a high or critical finding that has a fixed version.
+      - name: Image vulnerabilities (Grype)
+        run: grype docker:tallyfin:local --only-fixed --fail-on high
+
   # Add here when the files exist:
-  #   - Dockerfile: Hadolint, and an image build scanned by Grype with a Syft
-  #     SBOM ("IaC Scan", "Container Scan" in bindery's security.yml).
   #   - web/: npm audit, ESLint security rules and Semgrep ("SAST - Frontend").
   #   - a running server: ZAP baseline ("DAST - ZAP Baseline").
   # Add each new job to `needs` in both jobs below.
@@ -131,6 +229,8 @@ jobs:
     needs:
       - govulncheck
       - secrets-scan
+      - dockerfile-lint
+      - container-scan
     if: always()
     steps:
       - name: Harden the runner (block non-allowlisted egress)
@@ -145,6 +245,8 @@ jobs:
         env:
           GOVULNCHECK: ${{ needs.govulncheck.result }}
           SECRETS_SCAN: ${{ needs.secrets-scan.result }}
+          DOCKERFILE_LINT: ${{ needs.dockerfile-lint.result }}
+          CONTAINER_SCAN: ${{ needs.container-scan.result }}
         run: |
           {
             echo "## Security Scan Summary"
@@ -153,8 +255,10 @@ jobs:
             echo "|-----|--------|"
             echo "| Go Vulnerabilities (govulncheck) | ${GOVULNCHECK} |"
             echo "| Secrets Scan (Gitleaks, full history) | ${SECRETS_SCAN} |"
+            echo "| Dockerfile Lint (Hadolint) | ${DOCKERFILE_LINT} |"
+            echo "| Container Scan (Grype) | ${CONTAINER_SCAN} |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$GOVULNCHECK" "$SECRETS_SCAN"; do
+          for result in "$GOVULNCHECK" "$SECRETS_SCAN" "$DOCKERFILE_LINT" "$CONTAINER_SCAN"; do
             if [ "$result" != "success" ]; then
               echo "::error::A security scan did not succeed; see the summary table."
               exit 1
@@ -170,6 +274,8 @@ jobs:
     needs:
       - govulncheck
       - secrets-scan
+      - dockerfile-lint
+      - container-scan
     if: failure() && github.event_name == 'schedule'
     permissions:
       issues: write
