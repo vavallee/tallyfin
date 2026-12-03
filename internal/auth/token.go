@@ -6,11 +6,13 @@ import (
 	"errors"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 )
@@ -83,8 +85,9 @@ type TokenStore interface {
 	CreateToken(ctx context.Context, token NewToken) (int64, error)
 	// Token returns ErrNoToken.
 	Token(ctx context.Context, publicID string) (StoredToken, error)
-	// TouchToken records use, at most once per resolution.
-	TouchToken(ctx context.Context, id int64, now time.Time, from netip.Addr, resolution time.Duration) error
+	// TouchToken records use, at most once per resolution. newAddress reports
+	// that this recorded an address other than the one recorded before.
+	TouchToken(ctx context.Context, id int64, now time.Time, from netip.Addr, resolution time.Duration) (newAddress bool, err error)
 	// Tokens lists an account's tokens that are not revoked, newest first.
 	Tokens(ctx context.Context, accountID int64) ([]Token, error)
 	// RevokeToken returns ErrNoToken unless the account has the token.
@@ -170,7 +173,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, text string, from netip
 	if !s.cfg.Keys.Verify(mac.Tokens, []byte(secret), stored.Secret) || stored.Revoked || stored.Account.Disabled || expired {
 		return authz.Principal{}, ErrNoToken
 	}
-	if err := s.cfg.Store.TouchToken(ctx, stored.ID, now, from, useResolution); err != nil {
+	if err := s.recordUse(ctx, stored, now, from); err != nil {
 		return authz.Principal{}, err
 	}
 	// Never the owner: what only the owner may do needs the owner signed in.
@@ -178,6 +181,20 @@ func (s *Service) AuthenticateToken(ctx context.Context, text string, from netip
 		AccountID: stored.Account.ID, Role: stored.Account.Role, Method: authz.Token, Scopes: stored.Scopes,
 		TokenID: stored.ID,
 	}, nil
+}
+
+// recordUse notes when and from where a token was used, and audits the first
+// use from an address other than the one last recorded.
+func (s *Service) recordUse(ctx context.Context, token StoredToken, now time.Time, from netip.Addr) error {
+	newAddress, err := s.cfg.Store.TouchToken(ctx, token.ID, now, from, useResolution)
+	if err != nil || !newAddress {
+		return err
+	}
+	s.cfg.Audit.Record(ctx, audit.Event{
+		Action: audit.TokenNewAddress, Outcome: audit.Success, AccountID: token.Account.ID, TokenID: token.ID,
+		Method: string(authz.Token), Address: from, Target: "token " + strconv.FormatInt(token.ID, 10),
+	})
+	return nil
 }
 
 // Tokens lists an account's tokens.

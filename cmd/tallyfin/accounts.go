@@ -6,19 +6,25 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/store"
 )
 
-func newAuth(pool *pgxpool.Pool, keys *mac.Ring, tokens bool) *auth.Service {
+func newAudit(pool *pgxpool.Pool, logger *slog.Logger) *audit.Recorder {
+	return audit.NewRecorder(store.NewAudit(pool), logger, nil)
+}
+
+func newAuth(pool *pgxpool.Pool, keys *mac.Ring, tokens bool, recorder *audit.Recorder) *auth.Service {
 	return auth.New(auth.Config{
 		Store: store.NewAccounts(pool), Keys: keys, Hasher: auth.NewHasher(auth.DefaultParams),
-		TokensDisabled: !tokens,
+		TokensDisabled: !tokens, Audit: recorder,
 	})
 }
 
@@ -30,7 +36,7 @@ func resetPassword(username string, in io.Reader) (databaseCommand, error) {
 		return nil, err
 	}
 	return func(ctx context.Context, _ *store.Migrator, pool *pgxpool.Pool, out io.Writer) error {
-		ended, err := newAuth(pool, nil, false).ResetPassword(ctx, username, password) // needs no keys
+		ended, err := newAuth(pool, nil, false, newAudit(pool, nil)).ResetPassword(ctx, username, password) // needs no keys
 		if err != nil {
 			return err
 		}

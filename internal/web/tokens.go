@@ -34,6 +34,8 @@ func describeToken(t auth.Token) tokenResponse {
 	return out
 }
 
+func tokenTarget(id int64) string { return "token " + strconv.FormatInt(id, 10) }
+
 func (d Deps) listTokens(w http.ResponseWriter, r *http.Request) error {
 	tokens, err := d.Auth.Tokens(r.Context(), inbound.PrincipalFrom(r.Context()).AccountID)
 	if err != nil {
@@ -63,6 +65,7 @@ func (d Deps) createToken(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return tokenProblem(err)
 	}
+	inbound.Annotate(r.Context(), inbound.Subject{Target: tokenTarget(token.ID)})
 	out := describeToken(token)
 	out.Token = text
 	return inbound.WriteJSON(w, http.StatusCreated, out)
@@ -86,6 +89,7 @@ func (d Deps) revokeToken(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return notFound
 	}
+	inbound.Annotate(r.Context(), inbound.Subject{Target: tokenTarget(id)})
 	err = d.Auth.RevokeToken(r.Context(), inbound.PrincipalFrom(r.Context()).AccountID, id)
 	if errors.Is(err, auth.ErrNoToken) {
 		return notFound // also another account's token

@@ -101,6 +101,8 @@ func Routes(deps Deps) []inbound.Route {
 		{Method: http.MethodGet, Path: "/api/v1/tokens", Handle: deps.listTokens, Roles: everyone, Data: authz.NoData},
 		createToken,
 		revokeToken,
+		{Method: http.MethodGet, Path: "/api/v1/audit", Handle: deps.listAudit,
+			Roles: []authz.Role{authz.Viewer}, Scope: "audit:read", Data: authz.AllData},
 		signedIn("/api/v1/system/info", deps.info),
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
