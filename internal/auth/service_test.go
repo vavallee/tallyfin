@@ -33,15 +33,20 @@ type fixture struct {
 
 func (f *fixture) advance(d time.Duration) { f.now = f.now.Add(d) }
 
-func newFixture(t *testing.T, params auth.Params) *fixture {
+func testRing(t *testing.T) *mac.Ring {
 	t.Helper()
-	pool := testdb.New(t)
 	ring, err := mac.NewRing([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return ring
+}
+
+func newFixture(t *testing.T, params auth.Params) *fixture {
+	t.Helper()
+	pool := testdb.New(t)
 	f := &fixture{store: store.NewAccounts(pool), pool: pool, now: time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC), ctx: t.Context()}
-	f.service = auth.New(auth.Config{Store: f.store, Hasher: auth.NewHasher(params), Keys: ring, Now: func() time.Time { return f.now }})
+	f.service = auth.New(auth.Config{Store: f.store, Hasher: auth.NewHasher(params), Keys: testRing(t), Now: func() time.Time { return f.now }})
 	return f
 }
 
@@ -197,9 +202,8 @@ func TestSignIn_WrongNamePasswordAndDisabledLookTheSame(t *testing.T) {
 func TestSignIn_RehashesWhenTheCostsChanged(t *testing.T) {
 	f := newFixture(t, cheap)
 	f.owner(t)
-	ring, _ := mac.NewRing([]byte("0123456789abcdef0123456789abcdef"))
 	raised := auth.New(auth.Config{
-		Store: f.store, Keys: ring,
+		Store: f.store, Keys: testRing(t),
 		Hasher: auth.NewHasher(auth.Params{MemoryKiB: 8 * 1024, Iterations: 2, Parallelism: 1}),
 	})
 
