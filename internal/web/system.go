@@ -76,6 +76,9 @@ func Routes(deps Deps) []inbound.Route {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
+	if deps.LogLevel == nil {
+		deps.LogLevel = new(slog.LevelVar)
+	}
 	deps.signInByName = inbound.NewLimiter(signInLimit, maxNames, deps.Now)
 	var table []inbound.Route
 	everyone := []authz.Role{authz.Viewer, authz.User}
@@ -114,6 +117,13 @@ func Routes(deps Deps) []inbound.Route {
 		revokeToken,
 		{Method: http.MethodGet, Path: "/api/v1/system/jobs", Handle: deps.listJobs,
 			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodGet, Path: "/api/v1/system/log", Handle: deps.getLogSettings,
+			Roles: []authz.Role{authz.Viewer}, Scope: "settings:read", Data: authz.NoData},
+		{Method: http.MethodPut, Path: "/api/v1/system/log", Handle: deps.setLogSettings,
+			Scope: "settings:write", Data: authz.NoData, Audit: audit.SettingsChange},
+		{Method: http.MethodGet, Path: "/metrics", Handle: metrics(deps.Metrics),
+			Roles: []authz.Role{authz.Viewer}, Scope: "metrics:read", Data: authz.NoData,
+			Networks: deps.MetricsNetworks},
 		{Method: http.MethodGet, Path: "/api/v1/audit", Handle: deps.listAudit,
 			Roles: []authz.Role{authz.Viewer}, Scope: "audit:read", Data: authz.AllData},
 		signedIn("/api/v1/system/info", deps.info),

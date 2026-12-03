@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
@@ -23,7 +24,6 @@ import (
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
-	"github.com/vavallee/tallyfin/internal/redact"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
 	"github.com/vavallee/tallyfin/internal/web"
@@ -83,6 +83,8 @@ type service struct {
 	server  *http.Server
 	failed  chan error
 	jobs    *jobs.Runner
+	level   *slog.LevelVar
+	metrics *prometheus.Registry
 }
 
 func serve(ctx context.Context, env config.LookupFunc, std streams) error {
@@ -90,9 +92,11 @@ func serve(ctx context.Context, env config.LookupFunc, std streams) error {
 	if err != nil {
 		return err
 	}
-	s := &service{
-		cfg: cfg, log: redact.NewLogger(std.out, slog.LevelInfo), console: std.console,
-		failed: make(chan error, 1),
+	s := &service{cfg: cfg, level: new(slog.LevelVar), console: std.console, failed: make(chan error, 1)}
+	s.level.Set(cfg.LogLevel)
+	s.log = newLogger(std.out, s.level, cfg.LogMaskUsernames)
+	if s.metrics, err = newRegistry(version.Current()); err != nil {
+		return err
 	}
 	err = lifecycle(ctx, parts{
 		database: component{"database", s.openDatabase, s.closeDatabase},
@@ -186,6 +190,9 @@ func (s *service) router() (*inbound.Router, error) {
 		LogSignInAddress: s.cfg.LogSignInAddress,
 		Audit:            s.audit,
 		Schedules:        s.jobs.Schedules,
+		LogLevel:         s.level,
+		Metrics:          s.metrics,
+		MetricsNetworks:  s.cfg.MetricsNetworks,
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
@@ -198,6 +205,7 @@ func (s *service) router() (*inbound.Router, error) {
 		VerifyCSRF:     deps.VerifyCSRF,
 		SetupComplete:  s.auth.SetupComplete,
 		Audit:          deps.RecordAudit,
+		Metrics:        s.metrics,
 		// The Host allowlist guards what asks for no credential. When it cannot
 		// be told whether there is an owner, it stays.
 		CredentialLess: func(ctx context.Context) bool {

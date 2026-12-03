@@ -1,6 +1,7 @@
 package inbound_test
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -36,7 +37,7 @@ func observed(t *testing.T, level slog.Level) (*inbound.Router, *prometheus.Regi
 		AllowedHosts: []string{"example.com"},
 		Routes: []inbound.Route{
 			{Method: "GET", Path: "/items/{id}", Handle: noContent, Roles: []authz.Role{authz.User}, Data: authz.NoData},
-			{Method: "GET", Path: "/healthz", Handle: ok},
+			{Method: "GET", Path: "/healthz", Handle: noContent},
 			{Method: "GET", Path: "/readyz", Handle: func(http.ResponseWriter, *http.Request) error { panic("boom") }},
 		},
 	})
@@ -97,6 +98,7 @@ func TestLog_RequestLineOnlyAtDebugAndWithoutThePath(t *testing.T) {
 
 func TestNetworks_OpenARouteOnlyToDirectCallersFromThem(t *testing.T) {
 	r, err := inbound.New(inbound.Config{
+		CredentialLess: func(context.Context) bool { return false }, // as after setup
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.9.0.1/32")},
 		AllowedHosts:   []string{"stats.example"},
 		Authenticate: func(req *http.Request) (authz.Principal, error) {

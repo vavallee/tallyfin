@@ -119,6 +119,10 @@ func (d Deps) signIn(w http.ResponseWriter, r *http.Request) error {
 		}
 		return problem(err, "password")
 	}
+	// The name matched an account, so it is not a password typed by mistake.
+	if name, err := auth.NormalizeUsername(in.Username); err == nil {
+		d.Logger.Info("signed in", "request_id", inbound.RequestID(r.Context()), "username", name)
+	}
 	d.setCookie(w, signed)
 	return inbound.WriteJSON(w, http.StatusOK, signedResponse{d.Auth.CSRFToken(signed.Token), auth.RedirectPath(in.Redirect)})
 }

@@ -57,7 +57,8 @@ type Route struct {
 
 // Access is the part of the declaration that says who may call the route.
 func (r Route) Access() authz.Route {
-	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self}
+	return authz.Route{Method: r.Method, Path: r.Path, Roles: r.Roles, Scope: r.Scope, Data: r.Data, Self: r.Self,
+		Networks: len(r.Networks) > 0}
 }
 
 // AuditEvent is a call to a route that declares an audit action.
@@ -128,6 +129,7 @@ type Router struct {
 	routeStages []routeStage
 	handler     http.Handler
 	limits      limiters
+	metrics     routeMetrics
 }
 
 // New builds a Router.
@@ -139,6 +141,11 @@ func New(cfg Config) (*Router, error) {
 		cfg.Deadline = HandlerDeadline
 	}
 	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}, limits: newLimiters(cfg.Now)}
+	metrics, err := newRouteMetrics(cfg.Metrics)
+	if err != nil {
+		return nil, err
+	}
+	rt.metrics = metrics
 	for _, host := range cfg.AllowedHosts {
 		rt.hosts[hostName(host)] = true
 	}
@@ -200,6 +207,7 @@ func (rt *Router) register(route Route) error {
 func (rt *Router) chain() {
 	rt.stages = []stage{
 		{"request_id", rt.requestID},
+		{"observe", rt.observe},
 		{"forwarded", rt.forwarded},
 		{"host", rt.host},
 		{"recover", rt.recoverPanics},
