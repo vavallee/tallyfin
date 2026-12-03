@@ -37,8 +37,8 @@ type Config struct {
 	MigrateOnStart bool           `env:"TALLYFIN_MIGRATE_ON_START" secret:"false"`
 	// LogSignInAddress puts the client address in the failed sign-in line.
 	LogSignInAddress bool `env:"TALLYFIN_LOG_SIGNIN_ADDRESS" secret:"false"`
-	// APITokens false refuses every API token.
-	APITokens bool `env:"TALLYFIN_API_TOKENS_ENABLED" secret:"false"`
+	// APIEnabled false refuses every API token.
+	APIEnabled bool `env:"TALLYFIN_API_TOKENS_ENABLED" secret:"false"`
 }
 
 const (
@@ -74,6 +74,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		MigrateOnStart: l.boolean("TALLYFIN_MIGRATE_ON_START", true),
 
 		LogSignInAddress: l.boolean("TALLYFIN_LOG_SIGNIN_ADDRESS", true),
+		APIEnabled:       l.boolean("TALLYFIN_API_TOKENS_ENABLED", true),
 	}
 	l.requireDistinctKeys(cfg)
 	if err := errors.Join(l.errs...); err != nil {

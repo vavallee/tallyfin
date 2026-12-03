@@ -4,6 +4,7 @@ package authz
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Role is an account's role.
@@ -92,8 +93,21 @@ func (p Principal) Anonymous() bool { return p.Role == "" || p.Method != Session
 // Scopes returns the closed set of scopes a token can be granted.
 func Scopes() []Scope { return slices.Clone(scopes) }
 
-// Grantable returns the scopes an account of the role may give a token.
-func Grantable(role Role) []Scope { return nil }
+// Grantable returns the scopes an account of the role may give a token: all of
+// them to an admin, the reading ones to a viewer, and to a user those over
+// their own plays and the catalogue. What a token may do is still decided per
+// request, from the account's role then.
+func Grantable(role Role) []Scope {
+	switch role {
+	case Admin:
+		return Scopes()
+	case Viewer:
+		return slices.DeleteFunc(Scopes(), func(s Scope) bool { return !strings.HasSuffix(string(s), ":read") })
+	case User:
+		return []Scope{"activity:read", "history:read", "stats:read", "catalogue:read"}
+	}
+	return nil
+}
 
 // Public reports whether the route is on the list that needs no credential.
 func Public(method, path string) bool { return slices.Contains(public, method+" "+path) }

@@ -324,7 +324,9 @@ func (s *Service) ResetPassword(ctx context.Context, username, replacement strin
 	if err != nil {
 		return Changed{}, err
 	}
-	return s.cfg.Store.ChangePassword(ctx, PasswordChange{AccountID: account.ID, Hash: hash, Enable: true})
+	return s.cfg.Store.ChangePassword(ctx, PasswordChange{
+		AccountID: account.ID, Hash: hash, Enable: true, RevokeTokens: true,
+	})
 }
 
 // CSRFToken is the value a browser sends back to show a request is its own. It

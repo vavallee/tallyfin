@@ -11,7 +11,7 @@ import (
 func TestLoad_ServerDefaults(t *testing.T) {
 	cfg := mustLoad(t, validEnv(t))
 
-	if len(cfg.TrustedProxies) != 0 || len(cfg.AllowedHosts) != 0 || !cfg.MigrateOnStart || !cfg.LogSignInAddress || !cfg.APITokens {
+	if len(cfg.TrustedProxies) != 0 || len(cfg.AllowedHosts) != 0 || !cfg.MigrateOnStart || !cfg.LogSignInAddress || !cfg.APIEnabled {
 		t.Errorf("proxies %v, hosts %v, migrate %v", cfg.TrustedProxies, cfg.AllowedHosts, cfg.MigrateOnStart)
 	}
 }
@@ -30,7 +30,7 @@ func TestLoad_ServerSettings(t *testing.T) {
 		netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("192.0.2.5/32"), netip.MustParsePrefix("2001:db8::/32"),
 	}
 	if !slices.Equal(cfg.TrustedProxies, want) || !slices.Equal(cfg.AllowedHosts, []string{"stats.lan", "192.0.2.9"}) ||
-		cfg.MigrateOnStart || cfg.LogSignInAddress || cfg.APITokens {
+		cfg.MigrateOnStart || cfg.LogSignInAddress || cfg.APIEnabled {
 		t.Errorf("proxies %v, hosts %v, migrate %v", cfg.TrustedProxies, cfg.AllowedHosts, cfg.MigrateOnStart)
 	}
 }

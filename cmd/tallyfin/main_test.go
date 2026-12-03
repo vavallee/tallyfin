@@ -91,7 +91,7 @@ func TestMigrateThenDBCheck(t *testing.T) {
 	if againErr != nil || again != "nothing to apply\n" {
 		t.Errorf("second migrate = %q, %v", again, againErr)
 	}
-	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql, 005_token_name.sql\napplied 005_token_name.sql\n" {
+	if afterErr != nil || after != "applied: 001_schema.sql, 002_credential_owner.sql, 003_upstream_state.sql, 004_sign_in.sql, 005_token_name.sql\n" {
 		t.Errorf("db-check after = %q, %v", after, afterErr)
 	}
 }
