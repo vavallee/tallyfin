@@ -164,6 +164,11 @@ func (rt *Router) register(route Route) error {
 	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
 		return errors.New("route " + key + ": a limit needs an account to count against")
 	}
+	for _, limit := range []Limit{route.Limit, route.AddressLimit} {
+		if limit != (Limit{}) && (limit.Requests < 1 || limit.Per <= 0 || limit.Burst < 0) {
+			return errors.New("route " + key + ": a limit needs requests and a period")
+		}
+	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := route.Handle(w, r); err != nil {
