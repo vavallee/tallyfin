@@ -210,3 +210,16 @@ func TestLimiter_ProbesAreNotLimited(t *testing.T) {
 		t.Errorf("%d of 500 probes passed", got)
 	}
 }
+
+func TestRouter_RefusesALimitThatCannotBeCounted(t *testing.T) {
+	for _, limit := range []inbound.Limit{{Requests: 1}, {Per: time.Hour}, {Requests: -1, Per: time.Hour}, {Requests: 1, Per: time.Hour, Burst: -1}} {
+		for _, route := range []inbound.Route{
+			publicPost(limit),
+			{Method: http.MethodPost, Path: "/x", Handle: ok, Data: authz.NoData, Limit: limit},
+		} {
+			if _, err := inbound.New(inbound.Config{Routes: []inbound.Route{route}}); err == nil {
+				t.Errorf("%s accepted %+v", route.Path, limit)
+			}
+		}
+	}
+}
