@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -32,6 +33,8 @@ type Problem struct {
 	Code   string
 	Detail string
 	Errors []FieldError
+	// RetryAfter, when set, is sent as the Retry-After header.
+	RetryAfter time.Duration
 }
 
 func (p *Problem) Error() string { return p.Code }
@@ -79,6 +82,9 @@ func (rt *Router) fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if started(w) != 0 {
 		return // the status line has gone; appending would corrupt the body
+	}
+	if problem.RetryAfter > 0 {
+		w.Header().Set("Retry-After", retryAfterSeconds(problem.RetryAfter))
 	}
 	writeErr := write(w, problem.Status, "application/problem+json", problemDocument{
 		Type: "about:blank", Title: http.StatusText(problem.Status), Status: problem.Status,

@@ -128,6 +128,32 @@ or token and any name is answered.
 `TALLYFIN_TRUSTED_PROXIES`. List only your proxies: any client inside a listed
 range can state its own address.
 
+Set it when there is a proxy. Rate limits count client addresses, so without it
+everyone behind the proxy shares one allowance, including the ten sign-ins per
+15 minutes.
+
+## Rate limits
+
+A refused request is answered 429 with `Retry-After`. The limits are fixed, held
+in memory and cleared by a restart.
+
+| What | Counted by | Allowance |
+|---|---|---|
+| Sign-in | client address, and separately the username tried | 10 per 15 minutes each |
+| Setup | client address | 5 per hour |
+| Password change | account | 5 per hour |
+| Any request that needs a session or token | client address, before it is checked | 20 a second, bursts of 60 |
+| `GET` with a session or token | token, or account | 20 a second, bursts of 60 |
+| Changes with a session or token | token, or account | 5 a second, bursts of 20 |
+
+An IPv6 address is counted with its whole /64. `/healthz` and `/readyz` are not
+limited.
+
+Anyone who can reach the server can use up the sign-in allowance of a username
+they know, which keeps its owner from signing in while they keep it up.
+Sessions already open and API tokens are not affected. Each table holds 10 000
+keys; while one is full, keys it does not hold are refused.
+
 ## Commands that need less
 
 `serve` needs the whole configuration. `healthcheck` reads only

@@ -274,8 +274,8 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 Fixed, tested as a whole (B15): request id → trusted-proxy resolution (B14) →
 Host allowlist (B34) → panic recovery to a problem document → security headers
 → body cap (default 64 KiB, per-route override) → content-type enforcement →
-authentication → route policy (role, scope, data scope) → rate limit → CSRF →
-handler with deadline → audit.
+address rate limit → authentication → route policy (role, scope, data scope) →
+caller rate limit → CSRF → handler with deadline → audit.
 
 - Forwarded headers (`X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`,
   the proxy identity header) are removed unless the TCP peer is in
@@ -346,8 +346,9 @@ inbound.Route{Method: "POST", Path: "/api/v1/activity/{id}/stop",
 | `Data` | `authz.NoData`, `authz.OwnData` (rows filtered to the caller's linked users) or `authz.AllData`. Required unless the route is unauthenticated. |
 
 `Self` marks a change to the caller's own account: a `viewer` may make it and no
-token may. `Limit` counts calls per account (password change); M0.11 adds the
-classes and address keys of 3.5. Building the
+token may. `Limit` counts calls per account (password change) and `AddressLimit` per
+client address (sign-in, setup); the classes of 3.5 apply to every route
+without being declared. Building the
 router fails on a declaration that cannot be enforced as written: an unknown
 role, scope or data scope; `viewer` on a method other than GET; `user` on
 `AllData`; roles or a scope on an unauthenticated route.
@@ -389,6 +390,13 @@ failing closed (B16, B41).
 | read | token or account, and address | 20/s, burst 60 |
 | write | token or account | 5/s, burst 20 |
 | export, import | account | 2 concurrent |
+
+Before authentication, every route that needs a credential is also counted by
+address at the read rate, so refused credentials stop reaching the database.
+The account key of sign-in is the normalised username, existing or not, and is
+counted in the handler because the name is in the body. Each table holds 10 000
+keys, drops only buckets that are full again, and refuses new keys while there
+is no room. The export and import class arrives with the first such route (M5).
 
 Limiters are in memory and per replica; baseline runs one replica (section 6.3).
 

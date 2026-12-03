@@ -51,6 +51,7 @@ type Principal struct {
 	Owner     bool
 	Method    Method
 	Scopes    []Scope // of the token
+	TokenID   int64   // of the token
 }
 
 // Route is one endpoint and who may call it.

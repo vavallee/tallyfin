@@ -60,7 +60,7 @@ func TestToken_ShownOnceStoredAsAMAC(t *testing.T) {
 	if !tokenText.MatchString(text) || !strings.Contains(text, token.PublicID) || len(stored) != 1 || strings.Contains(stored[0], secret) {
 		t.Errorf("token %q, stored %v", text, stored)
 	}
-	if err != nil || who.AccountID != id || who.Role != authz.Admin || who.Owner || who.Method != authz.Token ||
+	if err != nil || who.AccountID != id || who.Role != authz.Admin || who.Owner || who.Method != authz.Token || who.TokenID != token.ID ||
 		!slices.Equal(who.Scopes, reading.Scopes) {
 		t.Errorf("authenticated as %+v, %v", who, err)
 	}

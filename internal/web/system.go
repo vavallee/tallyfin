@@ -36,6 +36,9 @@ type Deps struct {
 	// LogSignInAddress puts the client address in the line written for a failed
 	// sign-in, for tools that ban addresses.
 	LogSignInAddress bool
+	Now              func() time.Time // the limiter's clock; time.Now when nil
+
+	signInByName *inbound.Limiter // set by Routes
 }
 
 // Endpoint names one route.
@@ -60,6 +63,7 @@ func Routes(deps Deps) []inbound.Route {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
+	deps.signInByName = inbound.NewLimiter(signInLimit, maxNames, deps.Now)
 	var table []inbound.Route
 	everyone := []authz.Role{authz.Viewer, authz.User}
 	// signedIn is a route any account and any token may read.
@@ -85,8 +89,10 @@ func Routes(deps Deps) []inbound.Route {
 		{Method: http.MethodGet, Path: "/healthz", AnyHost: true, DuringSetup: true, Handle: healthz},
 		{Method: http.MethodGet, Path: "/readyz", AnyHost: true, DuringSetup: true, Handle: deps.readyz},
 		{Method: http.MethodGet, Path: "/api/v1/setup", DuringSetup: true, Handle: deps.setupStatus},
-		{Method: http.MethodPost, Path: "/api/v1/setup", DuringSetup: true, Audit: "setup.owner_created", Handle: deps.createOwner},
-		{Method: http.MethodPost, Path: "/api/v1/auth/sign-in", Audit: "auth.sign_in", Handle: deps.signIn},
+		{Method: http.MethodPost, Path: "/api/v1/setup", DuringSetup: true, Audit: "setup.owner_created", Handle: deps.createOwner,
+			AddressLimit: setupLimit},
+		{Method: http.MethodPost, Path: "/api/v1/auth/sign-in", Audit: "auth.sign_in", Handle: deps.signIn,
+			AddressLimit: signInLimit},
 		ownAccount("/api/v1/auth/sign-out", "auth.sign_out", deps.signOut),
 		password,
 		// No scope: a token cannot see or make tokens.

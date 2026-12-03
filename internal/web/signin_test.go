@@ -218,6 +218,7 @@ func TestPasswordChange_ReplacesEverySession(t *testing.T) {
 
 func TestPasswordChange_IsRateLimited(t *testing.T) {
 	w := newWorld(t, deps())
+	w.clock.step = 0
 	cookies := w.signedIn("admin")
 
 	for range 5 {

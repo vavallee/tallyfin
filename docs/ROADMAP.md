@@ -508,8 +508,7 @@ integration workflow green on all four images; `make check` green.
 - **Labels:** `area/auth`, `security`
 - **Delivers:** token buckets keyed by (class, key) for the classes of A §3.5,
   IPv6 keyed by /64, 429 with `Retry-After`, bounded memory that fails closed;
-  the limiter declared per route in the table. M0.9 added a per-account `Limit`
-  for password change; sign-in, setup and refused tokens have no limit until this item.
+  the limiter declared per route in the table.
 - **Implements:** A §3.5; B16, B21, B41; C9; S §3.14 "login rate limit".
 - **Acceptance tests:**
   - [ ] `TestLimiter_SignInByAddressAndAccount`.
@@ -519,6 +518,8 @@ integration workflow green on all four images; `make check` green.
 - **Depends on:** M0.8.
 - **Legacy:** carries the rate limiter with changes (keys for token, account,
   route; proxy hop count).
+- **Moved:** the export and import concurrency class of A §3.5 goes to M5.4 and
+  M5.7, which add the first routes it would apply to.
 
 ### M0.12 Audit log (S)
 
@@ -1518,6 +1519,7 @@ S §3.12 (`import_database`); it needs a SCOPE.md change before it is scheduled.
   Jellystat backup file importer.
 - **Implements:** S §6 rank 11; S §8 history before Tallyfin; A §4.4
   `import_run`; C17, C26, C27 (importer targets); TB9.
+- **Also:** 2 concurrent per account on these routes (A §3.5, from M0.11).
 - **Acceptance tests:**
   - [ ] `FuzzJellystatBackup`.
   - [ ] `TestImport_ReimportIsNoOp`.
@@ -1568,6 +1570,7 @@ S §3.12 (`import_database`); it needs a SCOPE.md change before it is scheduled.
   participants) in one audited action.
 - **Implements:** S §3.10 exports table; S §3.12 export commands; S §6 rank 17
   history export; THREAT_MODEL §8 subject export and erasure; C15 (CSV), C21.
+- **Also:** 2 concurrent per account on these routes (A §3.5, from M0.11).
 - **Acceptance tests:**
   - [ ] `TestCSV_FormulaCellsNeutralised`.
   - [ ] `TestErasure_RemovesEveryTableRow` (enumerates tables referencing

@@ -47,6 +47,7 @@ type Route struct {
 	Self         bool         // changes only the caller's own account, so a viewer may
 	DuringSetup  bool         // answers before the owner account exists
 	Limit        Limit        // calls an account may make
+	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
 }
@@ -87,7 +88,8 @@ type Config struct {
 	CredentialLess func(context.Context) bool
 	HSTS           bool // set when the public URL is https
 	Audit          func(context.Context, AuditEvent)
-	Deadline       time.Duration // HandlerDeadline when zero
+	Deadline       time.Duration    // HandlerDeadline when zero
+	Now            func() time.Time // the limiters' clock; time.Now when nil
 }
 
 type stage struct {
@@ -112,6 +114,7 @@ type Router struct {
 	stages      []stage
 	routeStages []routeStage
 	handler     http.Handler
+	limits      limiters
 }
 
 // New builds a Router.
@@ -122,7 +125,7 @@ func New(cfg Config) (*Router, error) {
 	if cfg.Deadline == 0 {
 		cfg.Deadline = HandlerDeadline
 	}
-	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}}
+	rt := &Router{cfg: cfg, mux: chi.NewRouter(), routes: map[string]Route{}, hosts: map[string]bool{}, limits: newLimiters(cfg.Now)}
 	for _, host := range cfg.AllowedHosts {
 		rt.hosts[hostName(host)] = true
 	}
@@ -130,6 +133,7 @@ func New(cfg Config) (*Router, error) {
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
 	rt.routeStages = []routeStage{
 		{"setup", rt.setup},
+		{"address_limit", rt.limitAddress},
 		{"authenticate", rt.authenticate},
 		{"authorize", rt.authorize},
 		{"rate_limit", rt.rateLimit},
@@ -159,6 +163,11 @@ func (rt *Router) register(route Route) error {
 	}
 	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
 		return errors.New("route " + key + ": a limit needs an account to count against")
+	}
+	for _, limit := range []Limit{route.Limit, route.AddressLimit} {
+		if limit != (Limit{}) && (limit.Requests < 1 || limit.Per <= 0 || limit.Burst < 0) {
+			return errors.New("route " + key + ": a limit needs requests and a period")
+		}
 	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
