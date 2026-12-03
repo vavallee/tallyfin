@@ -777,7 +777,8 @@ and C20 tests green; frontend CI live.
   `get_server_info`, `get_server_id`, `get_server_friendly_name`,
   `server_status`; S §3.13 server tab and server identifier rows; B8, B9; C4.
 - **Also:** give the outbound manager `audit.Upstreams` as its events, and
-  audit server and upstream policy changes (from M0.12).
+  audit server and upstream policy changes (from M0.12). Give it the registry
+  `/metrics` serves too (from M0.14).
 - **Acceptance tests:**
   - [ ] `TestServers_SameSystemIDTwiceRefused`.
   - [ ] `TestServers_CredentialWriteOnly` (contract).

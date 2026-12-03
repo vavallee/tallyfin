@@ -201,7 +201,8 @@ to `TALLYFIN_LOG_LEVEL`.
 ## Metrics
 
 `GET /metrics` is in the Prometheus format: requests and their duration by
-route, calls to upstreams, the Go runtime and the process. It needs a session
+route, the Go runtime and the process. Calls to Jellyfin are added once a server
+can be configured. It needs a session
 or a token with `metrics:read` of an `admin` or `viewer`, unless the caller's
 address is in `TALLYFIN_METRICS_ALLOWED_NETWORKS`. It answers once the owner
 account exists.
