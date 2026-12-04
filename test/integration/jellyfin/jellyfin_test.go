@@ -210,7 +210,7 @@ func checkEpisode(ctx context.Context, t *testing.T, c *jellyfin.Client, all []j
 		len(all[i].MediaSources) != 1 || len(all[i].MediaSources[0].MediaStreams) < 2 || all[i].DateCreated.IsZero() {
 		t.Errorf("episode in %+v", all)
 	}
-	above, err := c.Ancestors(ctx, all[max(i, 0)].ID)
+	above, err := c.Ancestors(ctx, all[max(i, 0)].ID, aUser(ctx, t, c))
 	if err != nil || len(above) < 2 {
 		t.Errorf("ancestors %+v %v", above, err)
 	}
@@ -253,4 +253,14 @@ func checkImage(ctx context.Context, t *testing.T, c *jellyfin.Client, id string
 	if err != nil || !again.NotModified {
 		t.Errorf("revalidation: %v %+v", err, again)
 	}
+}
+
+// aUser is any user of the server.
+func aUser(ctx context.Context, t *testing.T, c *jellyfin.Client) string {
+	t.Helper()
+	all, err := c.Users(ctx)
+	if err != nil || len(all) == 0 {
+		t.Fatalf("no user: %v", err)
+	}
+	return all[0].ID
 }

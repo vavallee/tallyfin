@@ -43,12 +43,12 @@ func redacted(t *testing.T, r *fixture.Redactor, document string) (string, []str
 func TestRedactor_DropsEveryFieldNotOnAllowlist(t *testing.T) {
 	clean, dropped := redacted(t, fixture.NewRedactor(), recorded)
 
-	for _, gone := range []string{"NovelField", "private-novel", "AccessToken", "private-token", "ProviderIds", "tt1234567", "Whatever"} {
+	for _, gone := range []string{"NovelField", "private-novel", "private-token", "ProviderIds", "tt1234567", "Whatever"} {
 		if strings.Contains(clean, gone) {
 			t.Errorf("%s survived:\n%s", gone, clean)
 		}
 	}
-	want := []string{"AccessToken", "NovelField", "NowPlayingItem.ProviderIds", "PlayState.Whatever"}
+	want := []string{"NovelField", "NowPlayingItem.ProviderIds", "PlayState.Whatever"}
 	if !slices.Equal(dropped, want) {
 		t.Errorf("dropped %v, want %v", dropped, want)
 	}

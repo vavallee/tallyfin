@@ -17,6 +17,7 @@ const (
 	path         // a file path
 	when         // a time
 	version      // a version number
+	credential   // a credential: only whether one was there is kept
 )
 
 // allowed is the allowlist: a field not named here is dropped, so what a new
@@ -73,4 +74,15 @@ func init() {
 		"HasConfiguredPassword", "Configuration", "AudioLanguagePreference", "SubtitleLanguagePreference",
 		"SubtitleMode", "PlayDefaultAudioTrack", "Policy", "IsAdministrator", "IsDisabled", "Severity",
 		"MessageType", "Data", "NotJSON")
+
+	// A device list, to see whether it carries credentials.
+	allow(credential, "AccessToken")
+
+	// The answer of a server that is still starting spells its names in lower
+	// case (ROADMAP.md V12).
+	allow(url, "localAddress")
+	allow(name, "serverName")
+	allow(version, "version")
+	allow(id, "id")
+	allow(keep, "productName", "operatingSystem", "startupWizardCompleted")
 }

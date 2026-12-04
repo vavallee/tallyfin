@@ -240,13 +240,21 @@ func pathWith(format, id string) (string, error) {
 	return fmt.Sprintf(format, id), nil
 }
 
-// Ancestors are the folders above an item.
-func (c *Client) Ancestors(ctx context.Context, item string) ([]Item, error) {
+// Ancestors are the folders above an item as the user sees them: among them the
+// library, of type CollectionFolder, whose id Libraries gives. Without a user
+// the server answers with folders on disk, which are not libraries. A local
+// extra has none (ROADMAP.md V10).
+func (c *Client) Ancestors(ctx context.Context, item, user string) ([]Item, error) {
 	path, err := pathWith("/Items/%s/Ancestors", item)
 	if err != nil {
 		return nil, err
 	}
-	return fetch(ctx, c, c.api.Do, get(path), list(itemID))
+	if !identifier.MatchString(user) {
+		return nil, errors.New("not a Jellyfin identifier")
+	}
+	req := get(path)
+	req.Query = url.Values{"userId": {user}}
+	return fetch(ctx, c, c.api.Do, req, list(itemID))
 }
 
 var imageKinds = []string{"Primary", "Backdrop", "Thumb", "Logo", "Banner", "Art"}

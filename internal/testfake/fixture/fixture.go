@@ -90,6 +90,8 @@ func (r *Redactor) text(k kind, s string) string {
 	switch {
 	case s == "":
 		return s
+	case k == credential:
+		return redacted
 	case k == keep:
 		return keptAs(s, vocabulary.MatchString(s) && freeText(s) == "")
 	case k == version:
