@@ -88,3 +88,28 @@ func TestServerWatched_WhatNeedsARuntime(t *testing.T) {
 		}
 	}
 }
+
+// Jellyfin marks a track played when it starts, so a track has Tallyfin's own
+// rule: a share of its runtime, whatever the server's settings (SCOPE.md L9).
+func TestServerWatched_ATrackNeedsItsOwnShare(t *testing.T) {
+	server := play.Thresholds{MinResumePct: 5, MaxResumePct: 90, MinResumeDuration: 5 * time.Minute}
+	chosen := server
+	chosen.TrackPercent = 85
+	const runtime = 200 * time.Second
+	for _, c := range []struct {
+		name     string
+		position time.Duration
+		t        play.Thresholds
+		want     bool
+	}{
+		{"skipped", 11 * time.Second, server, false},
+		{"just under half", 100*time.Second - tick, server, false},
+		{"half", 100 * time.Second, server, true},
+		{"half with 85 chosen", 100 * time.Second, chosen, false},
+		{"85 percent", 170 * time.Second, chosen, true},
+	} {
+		if got := play.ServerWatched(play.Track, c.position, runtime, c.t); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}

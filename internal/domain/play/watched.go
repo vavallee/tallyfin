@@ -1,6 +1,9 @@
 package play
 
-import "time"
+import (
+	"cmp"
+	"time"
+)
 
 // Class is what kind of media a play is of (docs/SCOPE.md L2).
 type Class string
@@ -16,7 +19,11 @@ const (
 	LiveTV     Class = "live_tv"
 )
 
-// Thresholds are a server's own settings for what counts as played.
+// DefaultTrackPercent is the share of a track that counts as watched.
+const DefaultTrackPercent = 50
+
+// Thresholds are what counts as watched: a server's own settings, and for
+// tracks Tallyfin's.
 type Thresholds struct {
 	MinResumePct, MaxResumePct int
 	// MinResumeDuration is the runtime below which stopping anywhere past the
@@ -24,12 +31,16 @@ type Thresholds struct {
 	MinResumeDuration time.Duration
 	// An audiobook is judged by time: how far in, and how much remains.
 	MinAudiobookResume, MaxAudiobookResume time.Duration
+	// TrackPercent is the watched_percent setting for tracks; zero means
+	// DefaultTrackPercent.
+	TrackPercent int
 }
 
 // ServerWatched is the "server" mode of rule L9: the mark Jellyfin itself puts
 // on a play that stops at position, compared with real servers in
 // internal/jellyfin/testdata. Unlike Jellyfin, an unknown runtime is not
-// watched. Live TV has no such mark.
+// watched, and a track, which Jellyfin marks as it starts, needs TrackPercent
+// of its runtime. Live TV has no such mark.
 func ServerWatched(class Class, position, runtime time.Duration, t Thresholds) bool {
 	if class == LiveTV || position <= 0 || runtime <= 0 {
 		return false
@@ -41,6 +52,9 @@ func ServerWatched(class Class, position, runtime time.Duration, t Thresholds) b
 	// position/runtime against a percentage, without rounding. In Jellyfin's
 	// units of 100 ns these products stay far below overflow.
 	done, of := int64(position/100)*100, int64(runtime/100)
+	if class == Track {
+		return done >= int64(cmp.Or(t.TrackPercent, DefaultTrackPercent))*of
+	}
 	switch {
 	case done < int64(t.MinResumePct)*of:
 		return false
