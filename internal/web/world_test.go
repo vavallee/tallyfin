@@ -22,6 +22,8 @@ import (
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/outbound"
+	"github.com/vavallee/tallyfin/internal/servers"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/testdb"
@@ -105,6 +107,14 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 	if deps.Settings, err = settings.New(testDefinitions(), store.NewSettings(app), secrets); err != nil {
 		t.Fatal(err)
 	}
+	manager, err := outbound.NewManager(outbound.ManagerConfig{
+		Registry: store.NewUpstreams(app), States: store.NewUpstreams(app), Secrets: secrets, MACs: ring,
+		Events: audit.Upstreams{Recorder: deps.Audit}, Version: "0.0.0", InstallID: "test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.Servers = servers.New(store.NewServers(app), store.NewUpstreams(app), manager, secrets)
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},

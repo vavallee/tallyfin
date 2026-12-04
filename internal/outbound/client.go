@@ -42,6 +42,8 @@ type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
+var systemResolver Resolver = net.DefaultResolver
+
 // Redirects is a redirect policy. The zero value follows none.
 type Redirects struct {
 	// SameOrigin follows a GET or HEAD to the same scheme, host and port.
@@ -101,7 +103,7 @@ func NewClient(cfg Config) (*Client, error) {
 		return nil, err
 	}
 	if cfg.Resolver == nil {
-		cfg.Resolver = net.DefaultResolver
+		cfg.Resolver = systemResolver
 	}
 	dialer := &net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second}
 	c := &Client{cfg: cfg, connect: dialer.DialContext}

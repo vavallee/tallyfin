@@ -180,6 +180,8 @@ var probed = map[string]bool{
 	"POST /api/v1/auth/sign-out": true, "POST /api/v1/auth/password": true,
 	"POST /api/v1/tokens": true, "DELETE /api/v1/tokens/{id}": true,
 	"PUT /api/v1/system/log": true, "PATCH /api/v1/settings": true,
+	"POST /api/v1/servers": true, "PATCH /api/v1/servers/{id}": true,
+	"DELETE /api/v1/servers/{id}": true, "POST /api/v1/servers/{id}/test": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {

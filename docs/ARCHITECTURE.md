@@ -237,7 +237,10 @@ item removed.
 `Authorization: MediaBrowser Client="tallyfin", Device="tallyfin",
 DeviceId="<install id>", Version="<version>", Token="<key>"` on HTTP and on the
 websocket handshake; never `?api_key=` or `?ApiKey=` (the key would reach
-Jellyfin and proxy access logs). It tolerates version differences listed in
+Jellyfin and proxy access logs). The install id is a random UUID made by the
+migrations (`installation`). The key is write-only in the server API, goes only
+to the address it was entered with, and has to be entered again to change that
+address. It tolerates version differences listed in
 SCOPE.md section 2 (removed `NowPlayingQueueFullItems`, new `TranscodeReasons`
 values) and preserves unknown enum values instead of failing.
 `HardwareAccelerationType` members are lower case in the source at v10.10.7,
@@ -460,7 +463,7 @@ migration is designed from this section.
 
 | Entity | Key fields | Relationships |
 |---|---|---|
-| `server` | id, name, `jellyfin_system_id` (unique), version, base_url, deep_link_url, thresholds snapshot, network subnets snapshot | one `upstream` |
+| `server` | id, name, server_name, `jellyfin_system_id` (unique), version, deep_link_url, thresholds snapshot, network subnets snapshot, plaintext-to-public warning | one `upstream`, which holds the base URL; a new address or key makes a new one |
 | `upstream` | id, kind, base_url, policy fields (2.1), credential_id | 0..1 `server`; 0..1 `notification_agent` |
 | `upstream_state` | upstream_id, outcome, hold, breaker, quota counters | 1:1 `upstream` |
 | `credential` | id, type, key_id, ciphertext | referenced by `upstream` |

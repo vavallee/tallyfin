@@ -873,14 +873,20 @@ and C20 tests green; frontend CI live.
   audit server and upstream policy changes (from M0.12). Give it the registry
   `/metrics` serves too (from M0.14).
 - **Acceptance tests:**
-  - [ ] `TestServers_SameSystemIDTwiceRefused`.
-  - [ ] `TestServers_CredentialWriteOnly` (contract).
-  - [ ] `TestServers_ProbeReturnsTypedOutcomeAndFirstLineOnly`.
-  - [ ] `TestServers_PlainHTTPToPublicAddressWarns`.
-  - [ ] `TestServers_URLWithBasePathKept`.
+  - [x] `TestServers_SameSystemIDTwiceRefused`.
+  - [x] `TestServers_CredentialWriteOnly` (contract).
+  - [x] `TestServers_ProbeReturnsTypedOutcomeAndFirstLineOnly`.
+  - [x] `TestServers_PlainHTTPToPublicAddressWarns`.
+  - [x] `TestServers_URLWithBasePathKept`.
 - **Depends on:** M0.6, M0.8, M0.16.
 - **Legacy:** carries the server handlers' tests as reference only; handlers
   rewritten for per-upstream wiring.
+- **Done with:** the routes above plus `POST /api/v1/servers/{id}/test`. A new
+  address needs the API key again, and a changed address or key must reach the
+  same `Id`. A server with plays cannot be removed (`server_has_history`). No
+  route changes an upstream's policy yet, so only server changes are audited;
+  the route that adds one audits it. The address warning and the thresholds and
+  subnets are as of the last add or credential change.
 
 ### M1.4 Users and libraries sync, exclusions (M)
 
