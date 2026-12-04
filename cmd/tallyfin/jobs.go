@@ -7,6 +7,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/retention"
+	"github.com/vavallee/tallyfin/internal/serversync"
 	"github.com/vavallee/tallyfin/internal/store"
 )
 
@@ -27,17 +28,31 @@ func retentionKind(cfg config.Config, target retention.Store, report func(map[st
 	}
 }
 
+// syncKind reads users and libraries again on a schedule and on request.
+func syncKind(cfg config.Config, service *serversync.Service) jobs.Kind {
+	return jobs.Kind{
+		Name: serversync.Kind, Every: time.Duration(cfg.SyncIntervalHours) * time.Hour,
+		Timeout: 10 * time.Minute, MaxAttempts: 3, Backoff: 5 * time.Minute, Concurrency: 1,
+		Run: service.Run,
+	}
+}
+
 func (s *service) startJobs(ctx context.Context) error {
 	runner, err := jobs.New(jobs.Config{
 		Store: store.NewJobs(s.pool), Logger: s.log,
 		Kinds: []jobs.Kind{retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
 			s.log.Info("retention applied", "changed", changed)
-		})},
+		}), syncKind(s.cfg, s.sync)},
 	})
 	if err != nil {
 		return err
 	}
 	s.jobs = runner
+	// Read again at every start (S 3.13); the schedule uses the same key, so
+	// a first start does not queue it twice.
+	if _, err := runner.Enqueue(ctx, serversync.Kind, serversync.Kind, nil); err != nil {
+		return err
+	}
 	return runner.Start(ctx)
 }
 

@@ -418,3 +418,20 @@ func TestKeyring_ReadAloneReportsProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_SyncInterval(t *testing.T) {
+	env := validEnv(t)
+	if got := mustLoad(t, env).SyncIntervalHours; got != 12 {
+		t.Errorf("default %d", got)
+	}
+	env["TALLYFIN_SYNC_INTERVAL_HOURS"] = "6"
+	if got := mustLoad(t, env).SyncIntervalHours; got != 6 {
+		t.Errorf("read %d", got)
+	}
+	for _, bad := range []string{"0", "169", "soon"} {
+		env["TALLYFIN_SYNC_INTERVAL_HOURS"] = bad
+		if _, err := config.Load(lookup(env)); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

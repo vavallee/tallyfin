@@ -356,6 +356,8 @@ func TestOpenAPI_ServerResponsesMatchTheDocument(t *testing.T) {
 		check(http.MethodGet, serversPath+"/{id}", path, "")
 		check(http.MethodGet, serversPath+"/{id}/status", path+"/status", "")
 		check(http.MethodPost, serversPath+"/{id}/test", path+"/test", "")
+		check(http.MethodPost, serversPath+"/{id}/sync", path+"/sync?kind=users", "")
+		check(http.MethodPost, serversPath+"/{id}/sync", path+"/sync", "")
 		check(http.MethodPatch, serversPath+"/{id}", path, `{"name":"n"}`)
 	}
 	jellyfin.set(func() { jellyfin.key = "another" })

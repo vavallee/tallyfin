@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
 	"github.com/vavallee/tallyfin/internal/servers"
+	"github.com/vavallee/tallyfin/internal/serversync"
 )
 
 const plaintextWarning = "plaintext_to_public_address"
@@ -60,6 +62,7 @@ func (d Deps) serverRoutes() []inbound.Route {
 		write(http.MethodDelete, "/api/v1/servers/{id}", "server.deleted", d.deleteServer),
 		write(http.MethodPost, "/api/v1/servers/{id}/test", "server.tested", d.testServer),
 		read("/api/v1/servers/{id}/status", d.serverStatus),
+		write(http.MethodPost, "/api/v1/servers/{id}/sync", "server.synced", d.syncServer),
 	}
 }
 
@@ -149,6 +152,7 @@ func (d Deps) addServer(w http.ResponseWriter, r *http.Request) error {
 		return serverProblem(err)
 	}
 	inbound.Annotate(r.Context(), inbound.Subject{Target: serverTarget(server.ID)})
+	d.syncOnConnect(r.Context(), server.ID)
 	return inbound.WriteJSON(w, http.StatusCreated, describeServer(server))
 }
 
@@ -181,6 +185,9 @@ func (d Deps) updateServer(w http.ResponseWriter, r *http.Request) error {
 	server, err := d.Servers.Update(r.Context(), id, servers.Change(in))
 	if err != nil {
 		return serverProblem(err)
+	}
+	if in.APIKey != nil {
+		d.syncOnConnect(r.Context(), id)
 	}
 	return inbound.WriteJSON(w, http.StatusOK, describeServer(server))
 }
@@ -241,4 +248,32 @@ func (d Deps) serverStatus(w http.ResponseWriter, r *http.Request) error {
 		LastFailureAt *time.Time `json:"lastFailureAt,omitempty"`
 		HeldUntil     *time.Time `json:"heldUntil,omitempty"`
 	}{outcome, optionalTime(status.LastSuccess), optionalTime(status.LastFailure), optionalTime(status.HoldUntil)})
+}
+
+// syncOnConnect queues a sync of a server just connected. The server is saved
+// whether or not that works, and the schedule would catch up.
+func (d Deps) syncOnConnect(ctx context.Context, id int64) {
+	if _, err := d.Sync.Request(ctx, id, ""); err != nil {
+		d.Logger.Warn("sync not queued", "server", id, "error", err)
+	}
+}
+
+// syncServer queues a read of the server's users or libraries. queued is false
+// when one is already waiting or running.
+func (d Deps) syncServer(w http.ResponseWriter, r *http.Request) error {
+	id, err := serverID(r)
+	if err != nil {
+		return err
+	}
+	kind := r.URL.Query().Get("kind")
+	if kind != serversync.Users && kind != serversync.Libraries {
+		return invalidField("kind", errors.New("kind is users or libraries"))
+	}
+	queued, err := d.Sync.Request(r.Context(), id, kind)
+	if err != nil {
+		return serverProblem(err)
+	}
+	return inbound.WriteJSON(w, http.StatusAccepted, struct {
+		Queued bool `json:"queued"`
+	}{queued})
 }

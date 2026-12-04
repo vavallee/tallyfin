@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"strconv"
 )
 
 // LookupFunc reports the value of an environment variable; os.LookupEnv is one.
@@ -47,6 +48,7 @@ type Config struct {
 	RawRetentionDays     int  `env:"TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS" secret:"false"`
 	AuditRetentionDays   int  `env:"TALLYFIN_AUDIT_RETENTION_DAYS" secret:"false"`
 	HistoryRetentionDays int  `env:"TALLYFIN_HISTORY_RETENTION_DAYS" secret:"false"` // zero keeps all
+	SyncIntervalHours    int  `env:"TALLYFIN_SYNC_INTERVAL_HOURS" secret:"false"`    // users and libraries
 
 	LogLevel         slog.Level     `env:"TALLYFIN_LOG_LEVEL" secret:"false"`
 	LogMaskUsernames bool           `env:"TALLYFIN_LOG_MASK_USERNAMES" secret:"false"`
@@ -93,6 +95,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		RawRetentionDays:     l.days("TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS", 30, 1),
 		AuditRetentionDays:   l.days("TALLYFIN_AUDIT_RETENTION_DAYS", 365, retention.MinAuditDays),
 		HistoryRetentionDays: l.days("TALLYFIN_HISTORY_RETENTION_DAYS", 0, 0),
+		SyncIntervalHours:    l.hours("TALLYFIN_SYNC_INTERVAL_HOURS", 12),
 
 		LogLevel:         l.logLevel("TALLYFIN_LOG_LEVEL"),
 		LogMaskUsernames: l.boolean("TALLYFIN_LOG_MASK_USERNAMES", false),
@@ -169,4 +172,20 @@ func LoadKeyring(lookup LookupFunc) (Keyring, error) {
 	l := &loader{lookup: lookup}
 	ring := l.keyring(keyringName)
 	return ring, errors.Join(l.errs...)
+}
+
+// maxHours is a week.
+const maxHours = 7 * 24
+
+func (l *loader) hours(name string, fallback int) int {
+	raw := l.value(name)
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 1 || value > maxHours {
+		l.fail("%s must be a number of hours from 1 to %d", name, maxHours)
+		return fallback
+	}
+	return value
 }

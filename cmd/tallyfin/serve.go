@@ -25,6 +25,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/servers"
+	"github.com/vavallee/tallyfin/internal/serversync"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
@@ -89,6 +90,7 @@ type service struct {
 
 	settings *settings.Service
 	servers  *servers.Service
+	sync     *serversync.Service
 	metrics  *prometheus.Registry
 }
 
@@ -171,7 +173,13 @@ func (s *service) newServers(ctx context.Context, keys *mac.Ring) (*servers.Serv
 	if err != nil {
 		return nil, err
 	}
-	return servers.New(store.NewServers(s.pool), upstreams, manager, secrets), nil
+	configured := servers.New(store.NewServers(s.pool), upstreams, manager, secrets)
+	// s.jobs is started after this and before anything can ask for a sync.
+	s.sync = serversync.New(store.NewDirectory(s.pool), configured, manager,
+		func(ctx context.Context, dedupe string, payload []byte) (bool, error) {
+			return s.jobs.Enqueue(ctx, serversync.Kind, dedupe, payload)
+		})
+	return configured, nil
 }
 
 func newSettings(pool *pgxpool.Pool, keys config.Keyring) (*settings.Service, error) {
@@ -236,6 +244,7 @@ func (s *service) router() (*inbound.Router, error) {
 		LogLevel:         s.level,
 		Settings:         s.settings,
 		Servers:          s.servers,
+		Sync:             s.sync,
 		Metrics:          s.metrics,
 		MetricsNetworks:  s.cfg.MetricsNetworks,
 	}
