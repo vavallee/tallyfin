@@ -204,7 +204,7 @@ V13 (whether `SessionsStart` with an API key works on 10.10) was answered by
 M0.18 on 2026-12-03: it fails on 10.10.7. 10.10 support was dropped the same
 day, which closes V13.
 
-Findings, from real servers (M1.1, 2026-12-03; fixtures in
+Findings, from real servers (M1.1 and M1.2, 2026-12-03 and 04; fixtures in
 `internal/jellyfin/testdata/jellyfin/<version>/<id>`, asserted by
 `test/integration/jellyfin` on every run). 10.11.11, 12.0 and 12.4 agree unless
 said otherwise.
@@ -222,6 +222,18 @@ said otherwise.
 - **V10:** only `Ancestors?userId=` reaches the library (`CollectionFolder`, the
   id `VirtualFolders` gives). A local extra has no ancestors. On 12.x, but not
   10.11, `GET /Items` with type `Video` also returns local extras.
+- **V2** (web client only, 10.11.11 and 12.4): an audio change switches a direct
+  play to a transcode and back; the client sends no new start and no stop, and
+  the session and item stay. `PlaySessionId`, in its reports, is empty while
+  playing directly. The server's `PlayState` shows a change only at the client's
+  next check-in, up to about 10 s later. An external subtitle changes only the
+  stream index.
+- **V7:** the item is `TvChannel` with the channel's name and number, no runtime,
+  and `CurrentProgram` with its own runtime; `PlayState.LiveStreamId` is set.
+  An M3U tuner takes only HTTP stream addresses.
+- **V9** (12.4): each SyncPlay member is an ordinary session of its own with the
+  item, its own check-ins and its own start and stop. Nothing in `/Sessions`
+  marks the group.
 - **V12:** while starting, with or without a migration: `/System/Info/Public`
   503 (empty, `Retry-After: 005`), then 200 with lower-case names and
   `startupWizardCompleted: false`, then 503 text; other calls 503; a websocket
@@ -834,6 +846,13 @@ and C20 tests green; frontend CI live.
     tests.
 - **Depends on:** M0.17.
 - **Legacy:** none.
+- **Done with:** the web client only (section 12 item 3), scripted with
+  Playwright in `test/integration/jellyfin/web` and run by the integration
+  workflow, so there is no hand procedure; `docs/fixtures.md` describes it. Live
+  TV needed no sidecar: the tuner's channel is the server's own stream of a file.
+  The fixtures replay through the fake (`fake.Step.Recorded`) into
+  `internal/jellyfin/clients_test.go`; replaying them into the play timelines is
+  M1.5's, whose tests name them.
 
 ### M1.3 Server onboarding and server API (M)
 
@@ -914,6 +933,9 @@ and C20 tests green; frontend CI live.
 - **Legacy:** carries the `ingest` transition logic and the normalizer property
   test with changes. Defects fixed: stop-event id pairing; season and episode 0
   dropped.
+- **From M1.2:** the web client's track change is one session throughout with no
+  stop (`*/v2/tracks.200.json`), so L13's rejoin is not exercised by it: test the
+  rejoin with a scripted timeline. SyncPlay is `12.4.0/v9/syncplay.200.json`.
 
 ### M1.6 Play domain: accounting (M)
 
@@ -960,6 +982,8 @@ and C20 tests green; frontend CI live.
   - [ ] `TestProjection_MissingFieldIsNotReportedNeverZero`.
 - **Depends on:** M1.5; gated by V4 and V7 for those fields.
 - **Legacy:** none (legacy stored no per-stream segments).
+- **From M1.2:** stream changes arrive up to a check-in (about 10 s) late; Live
+  TV has no item runtime, and its channel name is the item's `Name`.
 
 ### M1.8 Ingest adapter (L)
 

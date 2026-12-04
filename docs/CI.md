@@ -67,6 +67,7 @@ titled "Scheduled fuzzing failed". Locally: `make fuzz FUZZTIME=30s`.
 
 | Workflow | Runs on | What it does |
 |----------|---------|--------------|
+| `integration.yml`, jobs `integration (Jellyfin <line>)` | pull requests, nightly | The client against real servers (roadmap 3.2): the tests of `test/integration/jellyfin`, including the web client in a browser (`docs/fixtures.md`), and the upgrade from 10.11 on the 12.x lines. Ends early when nothing it tests changed. |
 | `codeql.yml`, job `Analyze (go)` | pull requests, `main`, weekly | CodeQL static analysis for Go. Findings go to the Security tab. |
 | `dependency-review.yml`, job `dependency-review` | pull requests | Fails when the pull request adds a dependency version with a known vulnerability. |
 | `scorecard.yml`, job `Scorecard Analysis` | `main`, weekly | OpenSSF Scorecard, published to scorecard.dev and the Security tab. Not run on pull requests. |

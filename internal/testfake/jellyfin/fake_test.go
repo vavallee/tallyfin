@@ -472,3 +472,19 @@ func TestFake_ImagesServerErrorsAndBodies(t *testing.T) {
 		t.Errorf("%v %+v %d %q %d", err, first, again.status, sent, failed.status)
 	}
 }
+
+func TestFake_ARecordedAnswerIsServedAndPushed(t *testing.T) {
+	f := start(t, fake.Options{})
+	ws := subscribe(t, f)
+	recorded := `[{"Id":"recorded-session","PlayState":{"PositionTicks":7}}]`
+	f.Script(fake.Step{At: time.Second, Recorded: []byte(recorded)})
+
+	if _, _, err := f.Advance(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	pushed, polled := ws.read(5*time.Second), get(t, f, "/Sessions").body
+	if !strings.Contains(pushed, "recorded-session") || !strings.Contains(string(polled), "recorded-session") {
+		t.Errorf("pushed %q, polled %q", pushed, polled)
+	}
+}

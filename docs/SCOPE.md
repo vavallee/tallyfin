@@ -213,7 +213,7 @@ key sees all sessions (JF `SessionManager.cs:2081-2181`).
 | Location: geolocation modal | partial: needs a local database | later | Decision 6. |
 | Progress: offset / duration, progress bar, "ends at" | yes: `PlayState.PositionTicks`, `NowPlayingItem.RunTimeTicks` | baseline | Position is server-extrapolated between check-ins (JF `SessionManager.cs:903`); see L8. |
 | Transcoder progress bar | partial: `TranscodingInfo.CompletionPercentage` | baseline | |
-| Live TV bar, channel fields | partial: `NowPlayingItem` of type `TvChannel` with `ChannelName`, `CurrentProgram` | baseline | Not examined in depth; fixture needed. |
+| Live TV bar, channel fields | partial: `NowPlayingItem` of type `TvChannel`; its `Name` and `ChannelNumber` are the channel, `CurrentProgram` the programme (with `ChannelName`); no `RunTimeTicks` on the item; `PlayState.LiveStreamId` is set | baseline | Observed with an M3U tuner and XMLTV guide on 10.11, 12.0 and 12.4. |
 | Metadata line: state icon, media type, titles, season/episode, year | yes: `PlayState.IsPaused`, `NowPlayingItem` `Type`, `SeriesName`, `ParentIndexNumber`, `IndexNumber`, `ProductionYear` | baseline | |
 | User avatar, friendly name, archived badge | yes: `UserId`, `UserName`, `UserPrimaryImageTag` | baseline | |
 | Raw stream info modal (admin) | yes: retained raw payload | baseline | Redacted (ARCHITECTURE.md, raw payloads). |
@@ -917,9 +917,10 @@ position within `resume_tolerance` of `final_position`, the closed instance is
 reopened instead of a new one being created. The gap goes to `unobserved_ms` and
 a stream-change event records the restart. Purpose: clients that restart
 playback to switch audio or subtitle tracks, and short disappearances, must not
-create extra plays (Jellystat#320, Jellystat disc 380). *(Inference: which
-clients restart playback on track change is to be confirmed with recorded
-fixtures.)*
+create extra plays (Jellystat#320, Jellystat disc 380). The web client is not
+such a client: changing the audio or subtitle track keeps the session and the
+item and sends no stop (observed on 10.11 and 12.4). *(Inference: other clients
+are unverified.)*
 
 **L14 Initial versus continued session.** A new instance is `initial` when
 `started_at − last stopped_at` for the same user, `DeviceId` and class is at

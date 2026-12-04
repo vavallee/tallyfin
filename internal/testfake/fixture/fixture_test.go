@@ -269,3 +269,21 @@ func TestRedactor_KeepsThatACredentialWasSentAndTheStartupAnswer(t *testing.T) {
 		t.Errorf("a credential passed: %v", found)
 	}
 }
+
+// A recording of a client is a timeline of the server's sessions and what the
+// client reported.
+func TestRedactor_KeepsAClientTimeline(t *testing.T) {
+	document := `{"Items":[{"At":250,"Action":"audio-german","Sessions":[{"Client":"Jellyfin Web"}]}],
+		"Reports":[{"At":300,"Action":"audio-german","Route":"Playing/Progress","EventName":"timeupdate","PlaySessionId":"0123abcd"}]}`
+
+	clean, dropped, err := fixture.NewRedactor().Redact([]byte(document))
+
+	if err != nil || len(dropped) != 0 {
+		t.Fatalf("%v %v", err, dropped)
+	}
+	for _, kept := range []string{`"audio-german"`, `"Playing/Progress"`, `"timeupdate"`, `"Jellyfin Web"`} {
+		if !strings.Contains(string(clean), kept) {
+			t.Errorf("%s is gone: %s", kept, clean)
+		}
+	}
+}
