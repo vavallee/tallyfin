@@ -22,6 +22,8 @@ func TestVerification_OneFixturePerBehaviourAndVersion(t *testing.T) {
 	register := map[string][]string{
 		"v1": supported, "v3": supported, "v4": supported, "v5": supported, "v6": supported, "v10": supported,
 		"v12": {"12.0.0", "12.4.0"}, // upgraded from 10.11.11
+		// The web client, driven by test/integration/jellyfin.
+		"v2": {"10.11.11", "12.4.0"}, "v7": supported, "v9": {"12.4.0"},
 	}
 	for id, versions := range register {
 		for _, version := range versions {
