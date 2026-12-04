@@ -250,8 +250,8 @@ func TestServers_NothingIsSentToARefusedURLOrSavedOnFailure(t *testing.T) {
 		"no url":       {"apiKey": apiKey},
 		"no key":       {"url": jellyfin.URL},
 		"metadata":     {"url": "http://169.254.169.254", "apiKey": apiKey},
-		"a quote":      {"url": jellyfin.URL, "apiKey": `x", Client="y`},
-		"user in url":  {"url": "http://a:b@jellyfin.invalid", "apiKey": apiKey},
+		"a quote":      {"url": jellyfin.URL, "apiKey": `x", Client="y`},         //nolint:gosec // G101: made-up values that are refused
+		"user in url":  {"url": "http://a:b@jellyfin.invalid", "apiKey": apiKey}, //nolint:gosec // G101: made-up values that are refused
 		"bad deeplink": {"url": jellyfin.URL, "apiKey": apiKey, "deepLinkUrl": "javascript:alert(1)"},
 	} {
 		got := api.call(http.MethodPost, serversPath, in)
