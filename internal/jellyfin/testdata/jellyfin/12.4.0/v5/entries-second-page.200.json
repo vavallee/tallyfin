@@ -1,0 +1,24 @@
+{
+  "Items": [
+    {
+      "Date": "2026-12-04T03:18:24.8038871Z",
+      "Id": 168,
+      "Name": "synthetic name 4",
+      "Severity": "Information",
+      "ShortOverview": "synthetic name 3",
+      "Type": "SessionStarted",
+      "UserId": "00000000000000000000000000000002"
+    },
+    {
+      "Date": "2026-12-04T03:18:24.8030804Z",
+      "Id": 167,
+      "Name": "synthetic name 5",
+      "Severity": "Information",
+      "ShortOverview": "synthetic name 3",
+      "Type": "SessionEnded",
+      "UserId": "00000000000000000000000000000002"
+    }
+  ],
+  "StartIndex": 2,
+  "TotalRecordCount": 170
+}

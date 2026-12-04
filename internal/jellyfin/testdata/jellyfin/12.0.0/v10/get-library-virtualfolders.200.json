@@ -1,0 +1,47 @@
+[
+  {
+    "CollectionType": "music",
+    "ItemId": "00000000000000000000000000000001",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-1"
+    ],
+    "Name": "synthetic name 1"
+  },
+  {
+    "CollectionType": "movies",
+    "ItemId": "00000000000000000000000000000002",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-2"
+    ],
+    "Name": "synthetic name 2",
+    "PrimaryImageItemId": "00000000000000000000000000000002"
+  },
+  {
+    "CollectionType": "books",
+    "ItemId": "00000000000000000000000000000003",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-3"
+    ],
+    "Name": "synthetic name 3"
+  },
+  {
+    "CollectionType": "tvshows",
+    "ItemId": "00000000000000000000000000000004",
+    "LibraryOptions": {
+      "EnablePhotos": true
+    },
+    "Locations": [
+      "/media/synthetic-4"
+    ],
+    "Name": "synthetic name 4"
+  }
+]

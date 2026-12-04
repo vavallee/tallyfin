@@ -117,7 +117,7 @@ MIT). Tallyfin copies code from none of them.
 | `Authorization: MediaBrowser Token=` | accepted | accepted |
 | Legacy auth (`X-Emby-Token`, `?api_key=`) | flag, default on | flag, default off |
 | `/MediaSegments/{itemId}` (intro, credits) | present | present |
-| `ActivityLogEntryStart` for API keys | not checked | allowed |
+| `ActivityLogEntryStart` for API keys; each push is an empty list (observed) | allowed | allowed |
 
 Consequences:
 
@@ -126,9 +126,13 @@ Consequences:
   never puts the credential in a URL.
 - 12.0 can be reached from any 10.11.x (Jellyfin 12.0 release notes), so
   10.11 servers will be upgraded under a running Tallyfin.
-  The 10.11 and 12.0 first-boot migrations serve a startup page instead of the
-  API for minutes to hours; Tallyfin treats that as "server upgrading", not as
-  "all sessions ended" (rule L8).
+  A starting server, and a migrating one for minutes to hours, answers 503 with
+  a startup page, and for a moment `/System/Info/Public` answers 200 with
+  `startupWizardCompleted: false`; a websocket can be accepted before any other
+  call works (observed on restarts and on upgrades to 12.0 and 12.4). Tallyfin
+  treats a server whose public information says any of these as "server
+  upgrading", not as "all sessions ended" (rule L8). A server whose setup wizard
+  was never run is reported the same way.
 - Version detection uses `GET /System/Info/Public` (unauthenticated): `Version`,
   `Id` (the server's persistent SystemId, used as the server identity).
 
@@ -775,10 +779,13 @@ snapshot push. Test: two snapshots across a websocket drop are not continuous.
   `/Sessions` as a userless session, JF `AuthorizationContext`);
 - it has no `NowPlayingItem`;
 - `NowPlayingItem.Type` is not recordable, or the item is an extra (`ExtraType`
-  set) *(inference: field presence on `NowPlayingItem` to be confirmed by
-  fixture)*;
+  set: observed as `Trailer` on a local trailer, and `BehindTheScenes` on an
+  item of type `Video`);
 - the Jellyfin user or the library is excluded (privacy: excluded means not
-  stored anywhere, including raw payloads).
+  stored anywhere, including raw payloads). The library of an item is the
+  `CollectionFolder` in `GET /Items/{id}/Ancestors?userId=`; without `userId`
+  the answer holds folders on disk only, and a local extra has no ancestors
+  (observed).
 
 | `BaseItemKind` | Class | Tautulli logs it |
 |---|---|---|
@@ -870,7 +877,12 @@ for `on_watched` (fires at most once per instance, as TT
 - Live TV: not applicable; shown as "live".
 
 Rationale for `server` default: Tallyfin's "watched" then agrees with Jellyfin's
-own played mark for the same play.
+own played mark for the same play. Compared on 10.11.11, 12.0 and 12.4 for video
+and audiobooks at both sides of every limit.
+**Open since 2026-12-03:** for tracks (and trailers) it cannot agree: Jellyfin
+marks what cannot be resumed as played the moment it starts. Whether a started
+track counts as watched, or the thresholds above apply to it, is to be decided
+before M1.6. The code applies the thresholds.
 
 **L10 Counted plays.** An instance counts as a play when `play_ms ≥
 min_play(class)`. Tracks use `min_play_track` only when runtime ≥ 30 s; shorter

@@ -1,0 +1,984 @@
+{
+  "Items": [
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 200011499,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 200011500,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 2000115000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3600207000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3600207001,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3990229999,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3990230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 4000230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 100011499,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 100011500,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 1000115000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 1800207000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 1800207001,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 1990229999,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 1990230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 2000230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 2999999999,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3000000000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 9000000000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 9000000001,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 11999999999,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 12000000000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 29999999,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 30000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 300000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 540000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 540000001,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 589999999,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 590000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 600000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 200011499,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 200011500,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 2000115000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3600207000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3600207001,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3990229999,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 3990230000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 5,
+        "MaxResumePct": 90,
+        "MinAudiobookResume": 5,
+        "MinResumeDurationSeconds": 300,
+        "MinResumePct": 5
+      },
+      "PlaybackPositionTicks": 4000230000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 2000115000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 3990229999,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 3990230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 4000230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 4000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 1000115000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 1990229999,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 1990230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 2000230000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 2000230000,
+      "Type": "Movie"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 599999999,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 600000000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 11400000000,
+      "Played": false,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 11400000001,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 11999999999,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 12000000000,
+      "Played": true,
+      "PlayedAfterStart": false,
+      "RunTimeTicks": 12000000000,
+      "Type": "AudioBook"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 300000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 589999999,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 590000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 600000000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 600000000,
+      "Type": "Audio"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 0,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 2000115000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 3990229999,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 3990230000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    },
+    {
+      "Configuration": {
+        "MaxAudiobookResume": 1,
+        "MaxResumePct": 100,
+        "MinAudiobookResume": 1,
+        "MinResumeDurationSeconds": 0,
+        "MinResumePct": 0
+      },
+      "PlaybackPositionTicks": 4000230000,
+      "Played": true,
+      "PlayedAfterStart": true,
+      "RunTimeTicks": 4000230000,
+      "Type": "Trailer"
+    }
+  ]
+}

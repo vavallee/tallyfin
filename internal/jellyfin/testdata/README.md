@@ -9,3 +9,12 @@ redacted as they were recorded. Do not edit by hand. To record again:
       go test -tags integration -run Record ./test/integration/jellyfin
 
 Read a new recording before committing it.
+
+The `v<n>` directories are the behaviours of `docs/ROADMAP.md` section 3.3,
+written by the `TestIntegration_V<n>_…` tests:
+
+    TALLYFIN_IT_RECORD=<absolute dir> go test -tags integration -run 'TestIntegration_V[0-9]+_' …
+    TALLYFIN_IT_RECORD=<absolute dir> scripts/ci/jellyfin-upgrade.sh <12.x line>   # v12
+
+Delete a behaviour's directory before recording it again: answers are numbered,
+and a stale one would be left behind.

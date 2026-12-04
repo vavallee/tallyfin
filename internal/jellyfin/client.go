@@ -103,16 +103,27 @@ func get(path string) outbound.Request {
 }
 
 // publicRequest is the one call whose non-JSON answer means the server is
-// upgrading. The rule is provisional until recorded (ROADMAP.md V12).
+// upgrading (ROADMAP.md V12).
 func publicRequest() outbound.Request {
 	return outbound.Request{Path: "/System/Info/Public", NonJSONMeansUpgrade: true}
 }
 
 func identified(info SystemInfo) bool { return info.ID != "" && info.Version != "" }
 
+// publicInfo refuses the answer of a server that is still starting: its
+// placeholder says the setup wizard is not done (ROADMAP.md V12). So does a
+// server nobody has set up, which has no API key either.
+func publicInfo(body []byte) (SystemInfo, error) {
+	info, err := object(identified)(body)
+	if err == nil && !info.StartupWizardCompleted {
+		return SystemInfo{}, outbound.ErrStarting
+	}
+	return info, err
+}
+
 // PublicInfo needs no credential and tells an upgrading server from a broken one.
 func (c *Client) PublicInfo(ctx context.Context) (SystemInfo, error) {
-	return fetch(ctx, c, c.api.Do, publicRequest(), object(identified))
+	return fetch(ctx, c, c.api.Do, publicRequest(), publicInfo)
 }
 
 // ErrUnsupportedVersion refuses a server older than the oldest supported line.
@@ -131,7 +142,7 @@ func supported(version string) error {
 // whether the key is accepted. With ErrUnsupportedVersion the public details are
 // returned too, and the key has not been sent to Info.
 func (c *Client) TestConnection(ctx context.Context) (SystemInfo, error) {
-	public, err := fetch(ctx, c, c.api.Probe, publicRequest(), object(identified))
+	public, err := fetch(ctx, c, c.api.Probe, publicRequest(), publicInfo)
 	if err != nil {
 		return SystemInfo{}, err
 	}

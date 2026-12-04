@@ -1,0 +1,98 @@
+[
+  {
+    "Artists": [],
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:39.9461871Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000010",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 8",
+    "ParentId": "00000000000000000000000000000011",
+    "Path": "/media/synthetic-10",
+    "RunTimeTicks": 600000000,
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "MusicAlbum",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000010",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:39.7918208Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000011",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 9",
+    "ParentId": "00000000000000000000000000000012",
+    "Path": "/media/synthetic-11",
+    "RunTimeTicks": 0,
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "MusicArtist",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000011",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "CollectionType": "music",
+    "DateCreated": "2026-12-04T03:16:37.6418717Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000001",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 1",
+    "ParentId": "00000000000000000000000000000005",
+    "Path": "/media/synthetic-12",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "CollectionFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000001",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:03.31223Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000005",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 5",
+    "ParentId": null,
+    "Path": "/media/synthetic-6",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "UserRootFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000005",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  }
+]

@@ -274,7 +274,8 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 | Libraries | `GET /Library/VirtualFolders` | 12 h, on connect, manual |
 | Catalogue | `GET /Items?recursive=true&includeItemTypes=…&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=`; next page at `startIndex+limit`, end at an empty page | incremental hourly, full weekly, paced |
 | Recently added | `GET /Items?sortBy=DateCreated&sortOrder=Descending&limit=50` | 5 min |
-| Activity log (sign-in audit, backfill) | `GET /System/ActivityLog/Entries?minDate=` | on `ActivityLogEntry` signal (12.4) or 5 min |
+| Activity log (sign-in audit, backfill) | `GET /System/ActivityLog/Entries?minDate=` | on `ActivityLogEntry` signal (an empty message) or 5 min |
+| Library of a playing item | `GET /Items/{id}/Ancestors?userId=`, the `CollectionFolder` | per item, cached |
 | Media segments (later) | `GET /MediaSegments/{itemId}` | per item, cached |
 | Images | `GET /Items/{id}/Images/{type}?tag=&maxWidth=` with `If-Modified-Since` (no `ETag` is sent) | on demand, cached |
 | Stop, message | `POST /Sessions/{id}/Playing/Stop`, `POST /Sessions/{id}/Message` | admin action |
@@ -549,7 +550,7 @@ stateDiagram-v2
 | `Subscribed` | snapshots from websocket; reconcile poll every 60 s; `KeepAlive` every 30 s | normal (L1–L19) |
 | `Degraded` | reconcile poll only, same 60 s interval; reconnect with backoff | continuity kept while polls succeed (L1) |
 | `Down`, `Backoff` | no snapshots | stay open; closed after `server_down_close_after` (L8); `on_intdown` after 60 s |
-| `Upgrading` | probe `/System/Info/Public` every 30 s | as `Down`, but `on_intdown` is labelled "upgrading" |
+| `Upgrading` | probe `/System/Info/Public` every 30 s | as `Down`, but `on_intdown` is labelled "upgrading". Only this call tells it apart: other calls answer 503, with `Retry-After` (read as rate limiting) or without (unavailable), and the websocket may be accepted |
 | `Restarting` | — | all open plays closed at message time (L8) |
 | `CredentialRejected` | no requests until the credential changes | as `Down`; `on_tokenexpired` once |
 

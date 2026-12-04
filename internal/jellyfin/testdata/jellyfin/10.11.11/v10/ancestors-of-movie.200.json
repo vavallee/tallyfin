@@ -1,0 +1,49 @@
+[
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "CollectionType": "movies",
+    "DateCreated": "2026-12-04T03:16:35.4980957Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000002",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 2",
+    "ParentId": "00000000000000000000000000000005",
+    "Path": "/media/synthetic-5",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "CollectionFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000002",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:03.31223Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000005",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 5",
+    "ParentId": null,
+    "Path": "/media/synthetic-6",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "UserRootFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000005",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  }
+]

@@ -7,17 +7,17 @@ type kind int
 // names, and containers, whose own fields have rules. Numbers and booleans pass
 // whatever the kind.
 const (
-	keep    kind = iota
-	user         // a user name
-	name         // other text that could identify
-	id           // an opaque identifier
-	address      // an IP address, with or without a port
-	subnet       // a network, address or proxy name
-	url          // a server's URL
-	path         // a file path
-	when         // a time
-	version      // a version number
-	credential   // a credential: only whether one was there is kept
+	keep       kind = iota
+	user            // a user name
+	name            // other text that could identify
+	id              // an opaque identifier
+	address         // an IP address, with or without a port
+	subnet          // a network, address or proxy name
+	url             // a server's URL
+	path            // a file path
+	when            // a time
+	version         // a version number
+	credential      // a credential: only whether one was there is kept
 )
 
 // allowed is the allowlist: a field not named here is dropped, so what a new

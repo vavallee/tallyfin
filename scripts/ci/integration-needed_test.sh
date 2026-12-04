@@ -25,6 +25,7 @@ check true internal/outbound/socket.go
 check true internal/testfake/fixture/rules.go
 check true test/integration/jellyfin/10.11/Dockerfile
 check true scripts/ci/jellyfin-up.sh
+check true scripts/ci/jellyfin-upgrade.sh
 check true .github/workflows/integration.yml
 check true go.mod
 check true README.md internal/outbound/client.go

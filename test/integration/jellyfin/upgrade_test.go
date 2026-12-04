@@ -26,7 +26,7 @@ const container = "tallyfin-it-jellyfin"
 // docker runs one docker command on the disposable server's container.
 func docker(t *testing.T, args ...string) {
 	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput() // #nosec G204 -- the test's own arguments
+	out, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput() //nolint:gosec // G702: the test's own arguments
 	if err != nil {
 		t.Fatalf("docker %v: %v: %s", args, err, out)
 	}
@@ -54,7 +54,8 @@ type starting struct {
 
 func (s starting) once(name string, status int, body []byte) {
 	s.t.Helper()
-	key := fmt.Sprintf("%s %d %v %d", name, status, json.Valid(body), len(body))
+	// A startup page differs on every request, by the log lines in it.
+	key := fmt.Sprintf("%s %d %v %v", name, status, json.Valid(body), len(body) == 0)
 	if !s.seen[key] {
 		s.seen[key] = true
 		s.keep(name, status, body)
