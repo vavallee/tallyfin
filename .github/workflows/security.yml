@@ -216,6 +216,41 @@ jobs:
       - name: Image vulnerabilities (Grype)
         run: grype docker:tallyfin:local --only-fixed --fail-on high
 
+  licences:
+    name: Licence Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            go.dev:443
+            golang.org:443
+            dl.google.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          cache-dependency-path: go.sum
+      - name: Dependency licences are compatible with GPL-3.0
+        run: make licences
+
   # Add here when the files exist:
   #   - web/: npm audit, ESLint security rules and Semgrep ("SAST - Frontend").
   #   - a running server: ZAP baseline ("DAST - ZAP Baseline").
@@ -232,6 +267,7 @@ jobs:
       - secrets-scan
       - dockerfile-lint
       - container-scan
+      - licences
     if: always()
     steps:
       - name: Harden the runner (block non-allowlisted egress)
@@ -248,6 +284,7 @@ jobs:
           SECRETS_SCAN: ${{ needs.secrets-scan.result }}
           DOCKERFILE_LINT: ${{ needs.dockerfile-lint.result }}
           CONTAINER_SCAN: ${{ needs.container-scan.result }}
+          LICENCES: ${{ needs.licences.result }}
         run: |
           {
             echo "## Security Scan Summary"
@@ -258,8 +295,9 @@ jobs:
             echo "| Secrets Scan (Gitleaks, full history) | ${SECRETS_SCAN} |"
             echo "| Dockerfile Lint (Hadolint) | ${DOCKERFILE_LINT} |"
             echo "| Container Scan (Grype) | ${CONTAINER_SCAN} |"
+            echo "| Licence Check (go-licenses) | ${LICENCES} |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$GOVULNCHECK" "$SECRETS_SCAN" "$DOCKERFILE_LINT" "$CONTAINER_SCAN"; do
+          for result in "$GOVULNCHECK" "$SECRETS_SCAN" "$DOCKERFILE_LINT" "$CONTAINER_SCAN" "$LICENCES"; do
             if [ "$result" != "success" ]; then
               echo "::error::A security scan did not succeed; see the summary table."
               exit 1
@@ -277,6 +315,7 @@ jobs:
       - secrets-scan
       - dockerfile-lint
       - container-scan
+      - licences
     if: failure() && github.event_name == 'schedule'
     permissions:
       issues: write

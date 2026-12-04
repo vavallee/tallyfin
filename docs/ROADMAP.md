@@ -759,6 +759,11 @@ integration workflow green on every image; `make check` green.
 - **Depends on:** M0.1 (targets arrive with M0.5 and M0.16).
 - **Legacy:** carries the fuzz script with changes. Defect fixed: zero fuzz
   targets while the fuzz step passed.
+- **Done with:** the tests are `scripts/ci/fuzz_test.sh` and
+  `scripts/ci/licence-check_test.sh`. The licence check is `go-licenses` with an
+  allow-list, so an unknown or missing licence fails too. It is the
+  `Licence Check` job in Security, covered by `Security Summary`; fuzzing is the
+  `Fuzz` workflow.
 
 ## 5. M1 Live activity
 

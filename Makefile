@@ -1,4 +1,4 @@
-.PHONY: help build image container-test test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
+.PHONY: help build image container-test fuzz licences test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
 
 # Pinned so `make vuln` locally and the govulncheck job in
 # .github/workflows/security.yml resolve the same tool; @latest would let a
@@ -41,6 +41,16 @@ ci-scripts: ## Shellcheck scripts/ci and run their tests
 	shellcheck scripts/*.sh scripts/ci/*.sh
 	bash scripts/ci/go-version-check_test.sh
 	bash scripts/ci/integration-needed_test.sh
+	bash scripts/ci/fuzz_test.sh
+	bash scripts/ci/licence-check_test.sh
+
+FUZZTIME ?= 30s
+
+fuzz: ## Fuzz every target for FUZZTIME each
+	bash scripts/ci/fuzz.sh run $(FUZZTIME)
+
+licences: ## Fail on a dependency licence not compatible with GPL-3.0
+	bash scripts/ci/licence-check.sh
 
 go-version-check: ## Fail if a Dockerfile or workflow uses a Go other than go.mod's toolchain
 	@bash scripts/ci/go-version-check.sh
@@ -51,7 +61,7 @@ vuln: ## Run govulncheck at the revision CI uses
 secrets-scan: ## Scan the whole git history for secrets (needs gitleaks)
 	gitleaks git --redact --no-banner .
 
-check: ci-scripts go-version-check lint lint-rules cover test-race vuln ## Run what the gating CI jobs run (do this before opening a pull request)
+check: ci-scripts go-version-check lint lint-rules cover test-race vuln licences ## Run what the gating CI jobs run (do this before opening a pull request)
 
 clean: ## Remove build and coverage output
 	rm -rf bin coverage.out
