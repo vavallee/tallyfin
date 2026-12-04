@@ -244,3 +244,28 @@ func TestRecorder_WritesOnlyRedactedDocuments(t *testing.T) {
 		t.Errorf("%v %v %v %v", names, found, scanErr, dropped)
 	}
 }
+
+// A fixture must be able to show whether a server sent a credential, and the
+// starting-up answer, whose names are in lower case.
+func TestRedactor_KeepsThatACredentialWasSentAndTheStartupAnswer(t *testing.T) {
+	document := `{"AccessToken":"not-a-real-token","Items":[{"AccessToken":""}],
+		"version":"12.4.0","id":"0123456789abcdef0123456789abcdef","startupWizardCompleted":false,
+		"serverName":"Marguerite","localAddress":"http://10.0.0.1:8096","productName":"Jellyfin Server","operatingSystem":""}`
+
+	clean, dropped, err := fixture.NewRedactor().Redact([]byte(document))
+
+	var got map[string]any
+	if err != nil || len(dropped) != 0 || json.Unmarshal(clean, &got) != nil {
+		t.Fatalf("%v %v %s", err, dropped, clean)
+	}
+	if got["AccessToken"] != "redacted" || got["version"] != "12.4.0" || got["id"] != fixture.ID(1) ||
+		got["startupWizardCompleted"] != false || strings.Contains(string(clean), "Marguerite") || strings.Contains(string(clean), "10.0.0.1") {
+		t.Errorf("%s", clean)
+	}
+	if found := fixture.ScanDocument("x.json", clean); len(found) != 0 {
+		t.Errorf("%v", found)
+	}
+	if found := fixture.ScanDocument("x.json", []byte(`{"AccessToken":"abc"}`)); len(found) != 1 {
+		t.Errorf("a credential passed: %v", found)
+	}
+}

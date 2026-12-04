@@ -171,7 +171,7 @@ func checkUsersAndLibraries(ctx context.Context, t *testing.T, c *jellyfin.Clien
 		kinds = append(kinds, l.CollectionType)
 	}
 	slices.Sort(kinds)
-	if !slices.Equal(kinds, []string{"movies", "music", "tvshows"}) {
+	if !slices.Equal(kinds, []string{"books", "movies", "music", "tvshows"}) {
 		t.Errorf("libraries %+v", libraries)
 	}
 }
