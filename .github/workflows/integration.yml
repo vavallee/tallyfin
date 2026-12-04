@@ -88,6 +88,11 @@ jobs:
         if: steps.changes.outputs.needed == 'true'
         run: go test -tags integration -count=1 -timeout 10m ./test/integration/jellyfin
 
+      # A 10.11 server's data started on this line's image (ROADMAP.md V12).
+      - name: Upgrade from 10.11
+        if: steps.changes.outputs.needed == 'true' && matrix.line != '10.11'
+        run: scripts/ci/jellyfin-upgrade.sh "${{ matrix.line }}"
+
       - &logs
         name: Jellyfin's log
         if: failure()

@@ -7,16 +7,17 @@ type kind int
 // names, and containers, whose own fields have rules. Numbers and booleans pass
 // whatever the kind.
 const (
-	keep    kind = iota
-	user         // a user name
-	name         // other text that could identify
-	id           // an opaque identifier
-	address      // an IP address, with or without a port
-	subnet       // a network, address or proxy name
-	url          // a server's URL
-	path         // a file path
-	when         // a time
-	version      // a version number
+	keep       kind = iota
+	user            // a user name
+	name            // other text that could identify
+	id              // an opaque identifier
+	address         // an IP address, with or without a port
+	subnet          // a network, address or proxy name
+	url             // a server's URL
+	path            // a file path
+	when            // a time
+	version         // a version number
+	credential      // a credential: only whether one was there is kept
 )
 
 // allowed is the allowlist: a field not named here is dropped, so what a new
@@ -59,7 +60,7 @@ func init() {
 		"Height", "Width", "AverageFrameRate", "AspectRatio", "Index", "IsDefault", "IsForced", "IsExternal",
 		"IsHearingImpaired", "ChannelLayout", "Channels", "SampleRate", "VideoRange", "VideoRangeType",
 		"AudioSpatialFormat", "Size", "Protocol")
-	allow(keep, "PlaybackPositionTicks", "PlayCount", "Played", "IsFavorite", "PlayedPercentage")
+	allow(keep, "PlaybackPositionTicks", "PlayCount", "Played", "IsFavorite", "PlayedPercentage", "PlayedAfterStart")
 
 	// Server, users, libraries, activity log and websocket envelope.
 	allow(name, "ServerName")
@@ -73,4 +74,15 @@ func init() {
 		"HasConfiguredPassword", "Configuration", "AudioLanguagePreference", "SubtitleLanguagePreference",
 		"SubtitleMode", "PlayDefaultAudioTrack", "Policy", "IsAdministrator", "IsDisabled", "Severity",
 		"MessageType", "Data", "NotJSON")
+
+	// A device list, to see whether it carries credentials.
+	allow(credential, "AccessToken")
+
+	// The answer of a server that is still starting spells its names in lower
+	// case (ROADMAP.md V12).
+	allow(url, "localAddress")
+	allow(name, "serverName")
+	allow(version, "version")
+	allow(id, "id")
+	allow(keep, "productName", "operatingSystem", "startupWizardCompleted")
 }

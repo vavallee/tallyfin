@@ -88,7 +88,7 @@ func recordAnswers(ctx context.Context, t *testing.T, c *jellyfin.Client) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := c.Ancestors(ctx, items[0].ID); err != nil {
+	if _, err := c.Ancestors(ctx, items[0].ID, aUser(ctx, t, c)); err != nil {
 		t.Fatal(err)
 	}
 }

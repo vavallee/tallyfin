@@ -102,7 +102,7 @@ func checkRecordedCatalogue(t *testing.T, c *jellyfin.Client) {
 	users, errUsers := c.Users(ctx)
 	libraries, errLibraries := c.Libraries(ctx)
 	items, errItems := c.Items(ctx, jellyfin.ItemsQuery{})
-	above, errAbove := c.Ancestors(ctx, "00000000000000000000000000000001")
+	above, errAbove := c.Ancestors(ctx, "00000000000000000000000000000001", "00000000000000000000000000000002")
 	if errUsers != nil || errLibraries != nil || errItems != nil || errAbove != nil {
 		t.Fatal(errUsers, errLibraries, errItems, errAbove)
 	}

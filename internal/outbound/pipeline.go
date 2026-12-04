@@ -19,6 +19,10 @@ import (
 
 const maxDetail = 200
 
+// ErrStarting is what Request.Parse returns for a successful answer that says
+// the server is not yet serving: the outcome is then ServerUpgrading.
+var ErrStarting = errors.New("the server is still starting")
+
 // Request is a call to make on an upstream, relative to its base URL.
 type Request struct {
 	Method              string // GET when empty
@@ -276,7 +280,7 @@ func judged(id int64, response *Response, verdict upstream.Verdict, req Request)
 	var cause error
 	if verdict.Outcome == upstream.OK && req.Parse != nil {
 		if cause = req.Parse(response.Body); cause != nil {
-			verdict = upstream.Verdict{Outcome: upstream.Invalid}
+			verdict = parseVerdict(cause)
 		}
 	}
 	response.Outcome = verdict.Outcome
@@ -341,4 +345,11 @@ func detail(body []byte, secret string) string {
 		return -1
 	}, redact.String(line))
 	return string([]rune(printable)[:min(len([]rune(printable)), maxDetail)])
+}
+
+func parseVerdict(cause error) upstream.Verdict {
+	if errors.Is(cause, ErrStarting) {
+		return upstream.Verdict{Outcome: upstream.ServerUpgrading}
+	}
+	return upstream.Verdict{Outcome: upstream.Invalid}
 }

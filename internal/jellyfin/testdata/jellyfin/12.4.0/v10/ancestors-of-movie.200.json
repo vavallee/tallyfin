@@ -1,0 +1,51 @@
+[
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "CollectionType": "movies",
+    "DateCreated": "2026-12-04T03:18:14.1208307Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000002",
+    "ImageTags": {
+      "Primary": "00000000000000000000000000000005"
+    },
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 2",
+    "ParentId": "00000000000000000000000000000006",
+    "Path": "/media/synthetic-5",
+    "ServerId": "00000000000000000000000000000007",
+    "Type": "CollectionFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000002",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:17:39.3352272Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000006",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 5",
+    "ParentId": null,
+    "Path": "/media/synthetic-6",
+    "ServerId": "00000000000000000000000000000007",
+    "Type": "UserRootFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000006",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  }
+]

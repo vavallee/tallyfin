@@ -204,6 +204,30 @@ V13 (whether `SessionsStart` with an API key works on 10.10) was answered by
 M0.18 on 2026-12-03: it fails on 10.10.7. 10.10 support was dropped the same
 day, which closes V13.
 
+Findings, from real servers (M1.1, 2026-12-03; fixtures in
+`internal/jellyfin/testdata/jellyfin/<version>/<id>`, asserted by
+`test/integration/jellyfin` on every run). 10.11.11, 12.0 and 12.4 agree unless
+said otherwise.
+
+- **V1:** yes. A local trailer is `Type` and `ExtraType` `Trailer`; a
+  "behind the scenes" file is `Type` `Video`, `ExtraType` `BehindTheScenes`.
+- **V3:** the same rule on all three, for video and audiobooks, with the default
+  thresholds and with changed ones. Starting a track or a trailer marks it
+  played before any stop (SCOPE.md L9, open).
+- **V4:** `LocalNetworkSubnets` and `KnownProxies` are lists of strings, empty
+  by default.
+- **V5:** `minDate`, `startIndex`, `limit` and `hasUserId` work; newest first.
+  An API key may send `ActivityLogEntryStart`; each push is an empty list.
+- **V6:** `GET /Devices` sends no `AccessToken` field.
+- **V10:** only `Ancestors?userId=` reaches the library (`CollectionFolder`, the
+  id `VirtualFolders` gives). A local extra has no ancestors. On 12.x, but not
+  10.11, `GET /Items` with type `Video` also returns local extras.
+- **V12:** while starting, with or without a migration: `/System/Info/Public`
+  503 (empty, `Retry-After: 005`), then 200 with lower-case names and
+  `startupWizardCompleted: false`, then 503 text; other calls 503; a websocket
+  is first refused with 503, later accepted before HTTP works. The upgrades
+  recorded took seconds; a large library was not tried.
+
 ## 4. M0 Foundation
 
 Exit criteria: every item below merged; controls C1–C18, C21–C25 and C27
@@ -788,6 +812,12 @@ and C20 tests green; frontend CI live.
     recorded migration responses.
 - **Depends on:** M0.18.
 - **Legacy:** none.
+- **Done with:** each fixture is recorded by a test that asserts the behaviour,
+  so the integration workflow repeats it; the upgrade is
+  `scripts/ci/jellyfin-upgrade.sh`, run for both 12.x lines. Fixed on the way:
+  `Client.Ancestors` takes a user; the placeholder startup answer is
+  `server_upgrading` (`outbound.ErrStarting`). `domain/play.ServerWatched` is
+  the server mode of L9, ahead of M1.6.
 
 ### M1.2 Recorded real-client fixtures (M)
 
@@ -854,6 +884,8 @@ and C20 tests green; frontend CI live.
   - [ ] `TestExclusion_LibraryResolvedFromFixture` (V10).
 - **Depends on:** M1.3, M0.13. Gated by V10 for library exclusion.
 - **Legacy:** none carried (legacy sync lived in ingest).
+- **From M1.1:** resolve a library with `Client.Ancestors(item, user)` and take
+  the `CollectionFolder`; an extra has none, and L2 ignores extras anyway.
 
 ### M1.5 Play domain: identity and lifecycle (L)
 
@@ -963,6 +995,9 @@ and C20 tests green; frontend CI live.
   Defects fixed: one advisory lock for all servers; open plays in an unlogged
   table were emptied by a crash; a normalised copy was stored instead of the raw
   payload.
+- **From M1.1:** a starting server answers calls other than
+  `/System/Info/Public` with `rate_limited` or `unavailable`, and may accept the
+  websocket: ask the public information before concluding either.
 
 ### M1.9 Live activity API, Server-Sent Events and stream control (M)
 
@@ -1086,6 +1121,8 @@ tests.
   - [ ] Integration: full sync of the harness library on each image.
 - **Depends on:** M1.4, M0.13.
 - **Legacy:** none carried.
+- **From M1.1:** on 12.x the catalogue query returns local extras; decide
+  whether to drop items with `ExtraType`.
 
 ### M2.2 Plays query API, grouping and history maintenance (L)
 

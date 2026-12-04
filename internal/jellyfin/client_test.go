@@ -28,7 +28,7 @@ func everyCall(ctx context.Context, c *jellyfin.Client) map[string]error {
 	_, errs["users"] = c.Users(ctx)
 	_, errs["libraries"] = c.Libraries(ctx)
 	_, errs["items"] = c.Items(ctx, jellyfin.ItemsQuery{Limit: 2})
-	_, errs["ancestors"] = c.Ancestors(ctx, fixture.ID(100))
+	_, errs["ancestors"] = c.Ancestors(ctx, fixture.ID(100), fixture.ID(1))
 	_, errs["image"] = c.Image(ctx, fixture.ID(100), "Primary", "abc", 300, "")
 	errs["stop"] = c.Stop(ctx, fixture.ID(5))
 	errs["message"] = c.Message(ctx, fixture.ID(5), "Notice", "hello", 5*time.Second)
@@ -263,7 +263,7 @@ func TestClient_RefusesWhatIsNotAnIdentifier(t *testing.T) {
 	ctx := within(t)
 
 	for _, bad := range []string{"", "..", "a/b", fixture.ID(1) + "/Delete", "x?y=1", strings.Repeat("a", 200)} {
-		_, ancestors := c.Ancestors(ctx, bad)
+		_, ancestors := c.Ancestors(ctx, bad, fixture.ID(1))
 		_, image := c.Image(ctx, bad, "Primary", "", 0, "")
 		if ancestors == nil || image == nil || c.Stop(ctx, bad) == nil || c.Message(ctx, bad, "h", "t", 0) == nil {
 			t.Errorf("%q was accepted", bad)
@@ -291,5 +291,19 @@ func TestClient_ConnectionTestRefusesAServerOlderThan1011(t *testing.T) {
 		if sent := f.Count("GET /System/Info"); refused && sent != 0 {
 			t.Errorf("%s: the key was used %d times", version, sent)
 		}
+	}
+}
+
+// Without a user, a real server's ancestors stop at the folder on disk, which
+// is not the library (ROADMAP.md V10).
+func TestClient_AncestorsAreAskedForAUser(t *testing.T) {
+	c, f, _ := setup(t, fake.Options{State: full()}, "")
+
+	_, err := c.Ancestors(within(t), fixture.ID(100), fixture.ID(1))
+	_, bad := c.Ancestors(within(t), fixture.ID(100), "x&api_key=1")
+
+	asked := f.Requests()
+	if err != nil || bad == nil || len(asked) != 1 || asked[0].Query.Get("userId") != fixture.ID(1) {
+		t.Errorf("%v %v %+v", err, bad, asked)
 	}
 }

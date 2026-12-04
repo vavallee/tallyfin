@@ -1,0 +1,9 @@
+{
+  "KnownProxies": [
+    "192.0.2.1"
+  ],
+  "LocalNetworkSubnets": [
+    "192.0.2.0/24",
+    "2001:db8::/32"
+  ]
+}

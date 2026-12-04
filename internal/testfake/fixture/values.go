@@ -138,6 +138,8 @@ func synthetic(k kind, s string) bool {
 		return syntheticName.MatchString(s) || syntheticUser.MatchString(s)
 	case id:
 		return syntheticID.MatchString(s)
+	case credential:
+		return s == redacted
 	case address:
 		addr, ok := hostAddress(s)
 		return ok && documented(addr)

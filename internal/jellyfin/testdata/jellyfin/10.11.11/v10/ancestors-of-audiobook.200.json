@@ -1,0 +1,73 @@
+[
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:39.7910367Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000013",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 10",
+    "ParentId": "00000000000000000000000000000014",
+    "Path": "/media/synthetic-13",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "Folder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000013",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false,
+      "PlayedPercentage": 0
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "CollectionType": "books",
+    "DateCreated": "2026-12-04T03:16:38.6832101Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000003",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 3",
+    "ParentId": "00000000000000000000000000000005",
+    "Path": "/media/synthetic-14",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "CollectionFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000003",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  },
+  {
+    "BackdropImageTags": [],
+    "ChannelId": null,
+    "DateCreated": "2026-12-04T03:16:03.31223Z",
+    "Genres": [],
+    "Id": "00000000000000000000000000000005",
+    "ImageTags": {},
+    "IsFolder": true,
+    "LocationType": "FileSystem",
+    "MediaType": "Unknown",
+    "Name": "synthetic name 5",
+    "ParentId": null,
+    "Path": "/media/synthetic-6",
+    "ServerId": "00000000000000000000000000000006",
+    "Type": "UserRootFolder",
+    "UserData": {
+      "IsFavorite": false,
+      "ItemId": "00000000000000000000000000000005",
+      "PlayCount": 0,
+      "PlaybackPositionTicks": 0,
+      "Played": false
+    }
+  }
+]

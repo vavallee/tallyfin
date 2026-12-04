@@ -211,7 +211,7 @@ func noFetchers() map[string]any {
 // libraries adds one per kind of media and waits for the scan to find it all.
 func (s *server) libraries(ctx context.Context) error {
 	for _, l := range []struct{ name, kind, dir string }{
-		{"Synthetic movies", "movies", "movies"}, {"Synthetic shows", "tvshows", "shows"}, {"Synthetic music", "music", "music"},
+		{"Synthetic movies", "movies", "movies"}, {"Synthetic shows", "tvshows", "shows"}, {"Synthetic music", "music", "music"}, {"Synthetic books", "books", "books"},
 	} {
 		query := url.Values{"name": {l.name}, "collectionType": {l.kind}, "paths": {"/media/" + l.dir}, "refreshLibrary": {"false"}}
 		err := s.call(ctx, http.MethodPost, "/Library/VirtualFolders?"+query.Encode(), s.admin, noFetchers(), nil)
@@ -226,7 +226,7 @@ func (s *server) libraries(ctx context.Context) error {
 		found, err := s.items(ctx)
 		// A duration is known once the file has been probed.
 		unprobed := slices.ContainsFunc(found, func(i item) bool { return i.RunTimeTicks == 0 })
-		return len(found) == 4 && !unprobed, err
+		return len(found) == 6 && !unprobed, err
 	})
 }
 
@@ -237,10 +237,11 @@ type item struct {
 	RunTimeTicks int64
 }
 
-// items are the playable items: two movies, an episode and a track.
+// items are the playable items: three movies, an episode, a track and an
+// audiobook.
 func (s *server) items(ctx context.Context) ([]item, error) {
 	var page struct{ Items []item }
-	err := s.call(ctx, http.MethodGet, "/Items?recursive=true&includeItemTypes=Movie,Episode,Audio", s.admin, nil, &page)
+	err := s.call(ctx, http.MethodGet, "/Items?recursive=true&includeItemTypes=Movie,Episode,Audio,AudioBook", s.admin, nil, &page)
 	return page.Items, err
 }
 

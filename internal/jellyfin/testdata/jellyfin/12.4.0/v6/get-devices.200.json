@@ -1,0 +1,60 @@
+{
+  "Items": [
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000001",
+      "Name": "synthetic name 1"
+    },
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000002",
+      "Name": "synthetic name 1"
+    },
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000003",
+      "Name": "synthetic name 1"
+    },
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000004",
+      "Name": "synthetic name 1"
+    },
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000005",
+      "Name": "synthetic name 1"
+    },
+    {
+      "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false
+      },
+      "Id": "00000000000000000000000000000006",
+      "Name": "synthetic name 1"
+    }
+  ],
+  "StartIndex": 0,
+  "TotalRecordCount": 6
+}

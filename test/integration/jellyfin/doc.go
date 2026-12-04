@@ -6,5 +6,7 @@
 //	TALLYFIN_IT_URL=http://127.0.0.1:58096 go test -tags integration ./test/integration/jellyfin
 //
 // The tests set the server up, so it must not be one anybody uses.
-// TALLYFIN_IT_RECORD=<directory> also writes redacted recordings there.
+// TALLYFIN_IT_RECORD=<directory> also writes redacted recordings there. The
+// upgrade of a server's data to another version has its own script,
+// scripts/ci/jellyfin-upgrade.sh.
 package jellyfinit
