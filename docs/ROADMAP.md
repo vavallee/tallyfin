@@ -928,8 +928,9 @@ and C20 tests green; frontend CI live.
     started_at` as a property test.
   - [ ] L6: credit stops at `last_checkin + checkin_grace`.
   - [ ] L7: a 3 s pause inside a 5 s interval counted once with 3 s ± latency.
-  - [ ] L9: server mode table per version (gated by V3); fixed mode table; zero
-    runtime gives not watched and null percent; Live TV "live".
+  - [ ] L9: server mode table per version (gated by V3); a track needs
+    `watched_percent(track)`, 50 by default, in both modes; fixed mode table;
+    zero runtime gives not watched and null percent; Live TV "live".
   - [ ] L10: track under 30 s always counts; 14 s of a 3-minute track kept with
     `counted=false`.
   - [ ] L14, L17: `AdditionalUsers` stored as participants, not credited.

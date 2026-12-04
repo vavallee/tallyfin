@@ -72,7 +72,8 @@ Confirmed by the owner on 2026-12-02.
 Also confirmed on 2026-12-02:
 
 - **P1.** Default watched rule follows each Jellyfin server's own resume
-  thresholds; a fixed-percent mode reproduces Tautulli (rule L9).
+  thresholds, except for tracks, which need half their runtime; a fixed-percent
+  mode reproduces Tautulli (rule L9).
 - **P2.** The Jellyfin credential is an API key, not an administrator user token
   (ARCHITECTURE.md, "Jellyfin credential").
 - **P3.** Plays shorter than the minimum are kept and flagged, not dropped as
@@ -755,7 +756,7 @@ configurable per instance unless marked fixed.
 | `min_play_video` (movie, episode, music video, other video, live TV, audiobook) | 120 s | 0–600 s | `LOGGING_IGNORE_INTERVAL` 120 s (movie, episode only) |
 | `min_play_track` | 15 s, for tracks with runtime ≥ 30 s | 0–60 s | 15 s (see note in L10) |
 | `watched_mode` | `server` | `server`, `fixed` | fixed percent |
-| `watched_percent` (fixed mode) movie / episode / track / other | 85 / 85 / 85 / 85 | 50–100 | `MOVIE_`/`TV_`/`MUSIC_WATCHED_PERCENT` 85 |
+| `watched_percent` movie / episode / track / other (track in both modes, the rest in `fixed` mode) | 85 / 85 / 50 / 85 | 50–100 | `MOVIE_`/`TV_`/`MUSIC_WATCHED_PERCENT` 85 |
 | `end_snap` (fixed mode) | 10 s | 0–60 s | stop within 10 s of end snaps to end (TT `activity_handler.py:159-175`) |
 | `group_history` | on | on/off | `GROUP_HISTORY_TABLES` on |
 | `resume_tolerance` | 60 s | 0–300 s | none (requires `view_offset` not to go backwards) |
@@ -869,6 +870,8 @@ for `on_watched` (fires at most once per instance, as TT
   `< MinResumeDurationSeconds`. Audiobooks use `MinAudiobookResume` /
   `MaxAudiobookResume`. Values are read from `GET /System/Configuration` on
   connect and on each catalogue sync, and stored with each play.
+  Tracks are the exception: watched if `position ≥ watched_percent(track) ×
+  runtime`, because Jellyfin has no stop rule for them (below).
 - `fixed` mode: watched if `position ≥ watched_percent(class) × runtime` or
   `runtime − position ≤ end_snap`. This reproduces Tautulli's default
   (`WATCHED_MARKER` 0 behaviour, TT `helpers.py:1734-1760`).
@@ -879,10 +882,10 @@ for `on_watched` (fires at most once per instance, as TT
 Rationale for `server` default: Tallyfin's "watched" then agrees with Jellyfin's
 own played mark for the same play. Compared on 10.11.11, 12.0 and 12.4 for video
 and audiobooks at both sides of every limit.
-**Open since 2026-12-03:** for tracks (and trailers) it cannot agree: Jellyfin
-marks what cannot be resumed as played the moment it starts. Whether a started
-track counts as watched, or the thresholds above apply to it, is to be decided
-before M1.6. The code applies the thresholds.
+Tracks differ (decided 2026-12-04): Jellyfin marks a track played the moment it
+starts, and its resume thresholds would mark a song under
+`MinResumeDurationSeconds` watched after `MinResumePct` of it. Tallyfin uses
+half the runtime by default; Tautulli's default is 85 %.
 
 **L10 Counted plays.** An instance counts as a play when `play_ms ≥
 min_play(class)`. Tracks use `min_play_track` only when runtime ≥ 30 s; shorter
