@@ -23,8 +23,8 @@ type timeline struct {
 	Reports []struct{ Action, Route string }
 }
 
-// replay returns what Tallyfin's client reads when the fake plays a recording.
-func replay(t *testing.T, file string) (recorded timeline, polls [][]jellyfin.Session) {
+// replayClient returns what Tallyfin's client reads when the fake plays a recording.
+func replayClient(t *testing.T, file string) (recorded timeline, polls [][]jellyfin.Session) {
 	t.Helper()
 	body, err := os.ReadFile(file) // #nosec G304 -- committed fixtures
 	if err != nil {
@@ -64,8 +64,8 @@ func clientRecordings(t *testing.T, id string) []string {
 	return files
 }
 
-// playing are the ids of the sessions and items seen playing.
-func playing(polls [][]jellyfin.Session) (sessions, items []string) {
+// seenPlaying are the ids of the sessions and items seen playing.
+func seenPlaying(polls [][]jellyfin.Session) (sessions, items []string) {
 	for _, poll := range polls {
 		for _, s := range poll {
 			if s.NowPlayingItem != nil {
@@ -88,33 +88,57 @@ func routes(recorded timeline, route string) (n int) {
 	return n
 }
 
+// course is what one playing session showed over a recording.
+type course struct {
+	gaps             int // polls between the first and last with nothing playing
+	methods          map[jellyfin.PlayMethod]bool
+	audio            []int
+	subtitleVariants map[int]bool
+}
+
+func courseOf(polls [][]jellyfin.Session) course {
+	c := course{methods: map[jellyfin.PlayMethod]bool{}, subtitleVariants: map[int]bool{}}
+	last, idle := -1, 0
+	for _, poll := range polls {
+		at := slices.IndexFunc(poll, func(s jellyfin.Session) bool { return s.NowPlayingItem != nil })
+		if at < 0 {
+			idle++
+			continue
+		}
+		if last >= 0 {
+			c.gaps += idle
+		}
+		last, idle = at, 0
+		c.add(poll[at].PlayState)
+	}
+	return c
+}
+
+func (c *course) add(state jellyfin.PlayState) {
+	c.methods[state.PlayMethod] = true
+	if state.AudioStreamIndex != nil {
+		c.audio = append(c.audio, *state.AudioStreamIndex)
+	}
+	if state.SubtitleStreamIndex != nil {
+		c.subtitleVariants[*state.SubtitleStreamIndex] = true
+	}
+}
+
 // V2: changing tracks in the web client is neither a new session nor a new play.
 func TestRecordedClients_TrackChangesAreOnePlay(t *testing.T) {
 	for _, file := range clientRecordings(t, "v2") {
-		recorded, polls := replay(t, file)
+		recorded, polls := replayClient(t, file)
 
-		sessions, items := playing(polls)
-		methods, audio := map[jellyfin.PlayMethod]bool{}, map[int]bool{}
-		first, last, gaps := -1, -1, 0
-		for i, poll := range polls {
-			at := slices.IndexFunc(poll, func(s jellyfin.Session) bool { return s.NowPlayingItem != nil })
-			if at < 0 {
-				continue
-			}
-			if first < 0 {
-				first = i
-			} else {
-				gaps += i - last - 1
-			}
-			last = i
-			methods[poll[at].PlayState.PlayMethod] = true
-			if index := poll[at].PlayState.AudioStreamIndex; index != nil {
-				audio[*index] = true
-			}
+		sessions, items := seenPlaying(polls)
+		seen := courseOf(polls)
+
+		if len(sessions) != 1 || len(items) != 1 || seen.gaps != 0 {
+			t.Errorf("%s: sessions %v items %v gaps %d", file, sessions, items, seen.gaps)
 		}
-
-		if len(sessions) != 1 || len(items) != 1 || gaps != 0 || len(methods) < 2 || len(audio) < 2 {
-			t.Errorf("%s: sessions %v items %v gaps %d methods %v audio %v", file, sessions, items, gaps, methods, audio)
+		// Direct and transcoded, both audio tracks and back, and German, English
+		// and no subtitles.
+		if len(seen.methods) < 2 || len(slices.Compact(slices.Clone(seen.audio))) != 3 || len(seen.subtitleVariants) != 3 {
+			t.Errorf("%s: methods %v audio %v subtitles %v", file, seen.methods, seen.audio, seen.subtitleVariants)
 		}
 		if routes(recorded, "Playing") != 1 || routes(recorded, "Playing/Stopped") != 1 {
 			t.Errorf("%s: %d starts, %d stops", file, routes(recorded, "Playing"), routes(recorded, "Playing/Stopped"))
@@ -125,7 +149,7 @@ func TestRecordedClients_TrackChangesAreOnePlay(t *testing.T) {
 // V7: a live channel is an item with a programme and no runtime of its own.
 func TestRecordedClients_LiveTVShape(t *testing.T) {
 	for _, file := range clientRecordings(t, "v7") {
-		_, polls := replay(t, file)
+		_, polls := replayClient(t, file)
 
 		found := false
 		for _, poll := range polls {
@@ -148,7 +172,7 @@ func TestRecordedClients_LiveTVShape(t *testing.T) {
 // V9: a SyncPlay group is one ordinary session per member.
 func TestRecordedClients_SyncPlayIsOneSessionPerMember(t *testing.T) {
 	for _, file := range clientRecordings(t, "v9") {
-		_, polls := replay(t, file)
+		_, polls := replayClient(t, file)
 
 		together := slices.ContainsFunc(polls, func(poll []jellyfin.Session) bool {
 			var members []jellyfin.Session

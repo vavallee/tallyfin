@@ -75,6 +75,9 @@ func init() {
 		"SubtitleMode", "PlayDefaultAudioTrack", "Policy", "IsAdministrator", "IsDisabled", "Severity",
 		"MessageType", "Data", "NotJSON")
 
+	// A recorded timeline of a client (ROADMAP.md V2, V7, V9).
+	allow(keep, "At", "Action", "Sessions", "Reports", "Route", "EventName", "ChannelType")
+
 	// A device list, to see whether it carries credentials.
 	allow(credential, "AccessToken")
 

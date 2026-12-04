@@ -69,6 +69,9 @@ type Step struct {
 	State
 	Fault   *Fault
 	Message json.RawMessage // sent to websocket subscribers as written
+	// Recorded is a recorded GET /Sessions answer: served from here on, and
+	// pushed to subscribers.
+	Recorded json.RawMessage
 }
 
 // FaultKind is a way the server fails.
@@ -205,10 +208,22 @@ func (f *Fake) Advance(ctx context.Context) (time.Duration, bool, error) {
 		f.Inject(*step.Fault)
 	}
 	err := f.Set(ctx, step.State)
+	if step.Recorded != nil {
+		err = errors.Join(err, f.sendRecorded(ctx, step.Recorded))
+	}
 	if step.Message != nil {
 		err = errors.Join(err, f.Send(ctx, step.Message))
 	}
 	return step.At, true, err
+}
+
+func (f *Fake) sendRecorded(ctx context.Context, sessions []byte) error {
+	f.SetDocument("GET /Sessions", sessions)
+	message, err := f.sessionsMessage()
+	if err != nil {
+		return err
+	}
+	return f.Send(ctx, message)
 }
 
 // Inject adds a fault. A Drop on the websocket also closes what is open.

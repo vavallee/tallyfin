@@ -24,7 +24,7 @@ jobs:
   integration:
     name: integration (Jellyfin ${{ matrix.line }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +53,9 @@ jobs:
             dl.google.com:443
             ghcr.io:443
             pkg-containers.githubusercontent.com:443
+            mcr.microsoft.com:443
+            *.data.mcr.microsoft.com:443
+            registry.npmjs.org:443
 
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,9 +87,13 @@ jobs:
         if: steps.changes.outputs.needed == 'true'
         run: scripts/ci/jellyfin-up.sh "${{ matrix.line }}"
 
+      # TALLYFIN_IT_WEB also drives the server's web client in a browser, which
+      # needs the Playwright image and playwright-core (docs/fixtures.md).
       - name: Integration tests
         if: steps.changes.outputs.needed == 'true'
-        run: go test -tags integration -count=1 -timeout 10m ./test/integration/jellyfin
+        env:
+          TALLYFIN_IT_WEB: '1'
+        run: go test -tags integration -count=1 -timeout 15m ./test/integration/jellyfin
 
       # A 10.11 server's data started on this line's image (ROADMAP.md V12).
       - name: Upgrade from 10.11

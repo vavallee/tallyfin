@@ -1,0 +1,9 @@
+{
+  "name": "tallyfin-web-client-recorder",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}
