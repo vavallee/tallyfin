@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -76,7 +76,7 @@ jobs:
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -125,7 +125,7 @@ jobs:
       HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -164,7 +164,7 @@ jobs:
       GRYPE_CHECK_FOR_APP_UPDATE: "false"
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -222,7 +222,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -271,7 +271,7 @@ jobs:
     if: always()
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
@@ -321,7 +321,7 @@ jobs:
       issues: write
     steps:
       - name: Harden the runner (block non-allowlisted egress)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
