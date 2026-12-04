@@ -20,6 +20,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/servers"
+	"github.com/vavallee/tallyfin/internal/serversync"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/version"
 )
@@ -55,6 +56,7 @@ type Deps struct {
 
 	Settings *settings.Service
 	Servers  *servers.Service
+	Sync     *serversync.Service
 
 	signInByName *inbound.Limiter // set by Routes
 }

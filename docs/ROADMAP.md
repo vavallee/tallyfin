@@ -902,15 +902,21 @@ and C20 tests green; frontend CI live.
   library exclusion; C20, C21.
 - **Also:** paced fan-out and a per-run wait budget in `jobs` (B6, B27, from M0.13).
 - **Acceptance tests:**
-  - [ ] `TestSync_UnavailableNeverDeletesUsers` (fake returns 503).
-  - [ ] `TestSync_RenamedUserMatchedByID`.
-  - [ ] `TestExclusion_ExcludedUserNotStoredAnywhere` (no play, no raw payload,
-    no address after a scripted play).
-  - [ ] `TestExclusion_LibraryResolvedFromFixture` (V10).
+  - [x] `TestSync_UnavailableNeverDeletesUsers` (fake returns 503).
+  - [x] `TestSync_RenamedUserMatchedByID`.
+  - [x] `TestExclusion_LibraryResolvedFromFixture` (V10).
 - **Depends on:** M1.3, M0.13. Gated by V10 for library exclusion.
 - **Legacy:** none carried (legacy sync lived in ingest).
 - **From M1.1:** resolve a library with `Client.Ancestors(item, user)` and take
   the `CollectionFolder`; an extra has none, and L2 ignores extras anyway.
+- **Moved:** `TestExclusion_ExcludedUserNotStoredAnywhere` goes to M1.8, the
+  first code that stores a play. Auto-unarchive goes to M2.7, with archiving.
+- **Done with:** `internal/serversync`. What a successful answer no longer lists
+  is marked `deleted_at`; an empty user list is a failure.
+  `serversync.Service.Excluded` is the exclusion check for M1.8: on an error the
+  play must not be stored. The flags are set only in the database until M2.7.
+  `jobs.FanOut` paces a run and bounds it by a deadline; the failure breaker of
+  B27 is the upstream's own.
 
 ### M1.5 Play domain: identity and lifecycle (L)
 
@@ -1018,6 +1024,8 @@ and C20 tests green; frontend CI live.
   - [ ] `TestIngest_CrashMidPlayResumes` (kill the process between snapshots,
     restart, play continues, `tallyfin_restart` only if the session vanished).
   - [ ] `TestIngest_TwoReplicasOneWriterPerServer`.
+  - [ ] `TestExclusion_ExcludedUserNotStoredAnywhere` (no play, no raw payload,
+    no address after a scripted play; from M1.4).
   - [ ] `TestRawPayload_NoSecretAndNoDeviceProfile`, `…ExcludedUserNeverStored`.
   - [ ] Integration (M0.18): a simulated play on each image produces one closed,
     counted play with the expected `play_ms` within the receive-latency bound.

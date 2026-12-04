@@ -356,6 +356,8 @@ func TestOpenAPI_ServerResponsesMatchTheDocument(t *testing.T) {
 		check(http.MethodGet, serversPath+"/{id}", path, "")
 		check(http.MethodGet, serversPath+"/{id}/status", path+"/status", "")
 		check(http.MethodPost, serversPath+"/{id}/test", path+"/test", "")
+		check(http.MethodPost, serversPath+"/{id}/sync", path+"/sync?kind=users", "")
+		check(http.MethodPost, serversPath+"/{id}/sync", path+"/sync", "")
 		check(http.MethodPatch, serversPath+"/{id}", path, `{"name":"n"}`)
 	}
 	jellyfin.set(func() { jellyfin.key = "another" })
@@ -384,5 +386,37 @@ func TestServers_DeleteWithHistoryRefused(t *testing.T) {
 	}
 	if u, c := api.upstreams(); u != 1 || c != 1 {
 		t.Errorf("%d upstreams and %d credentials", u, c)
+	}
+}
+
+func TestServers_SyncIsQueuedOnConnectAndOnDemand(t *testing.T) {
+	api, jellyfin := newServerAPI(t), newStub(t)
+	queued := func() (keys string) {
+		t.Helper()
+		err := api.w.owner.QueryRow(t.Context(), `select coalesce(string_agg(dedupe_key, ' ' order by id), '') from job
+			where kind = 'sync'`).Scan(&keys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return keys
+	}
+	added := api.add(jellyfin.URL)
+	id := strconv.FormatInt(added.ID, 10)
+	if got := queued(); got != "server:"+id+":" {
+		t.Fatalf("on connect: %q", got)
+	}
+
+	first := api.call(http.MethodPost, one(added.ID, "/sync?kind=users"), nil)
+	again := api.call(http.MethodPost, one(added.ID, "/sync?kind=users"), nil)
+	bad := api.call(http.MethodPost, one(added.ID, "/sync?kind=films"), nil)
+	none := api.call(http.MethodPost, one(999999, "/sync?kind=users"), nil)
+
+	if first.status != http.StatusAccepted || !strings.Contains(first.text, `"queued":true`) ||
+		again.status != http.StatusAccepted || !strings.Contains(again.text, `"queued":false`) ||
+		bad.status != http.StatusBadRequest || none.status != http.StatusNotFound {
+		t.Errorf("%d %s / %d %s / %d / %d", first.status, first.text, again.status, again.text, bad.status, none.status)
+	}
+	if got := queued(); got != "server:"+id+": server:"+id+":users" {
+		t.Errorf("queued %q", got)
 	}
 }

@@ -135,6 +135,7 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"PATCH /api/v1/servers/{id}":      " servers:write none",
 		"DELETE /api/v1/servers/{id}":     " servers:write none",
 		"POST /api/v1/servers/{id}/test":  " servers:write none",
+		"POST /api/v1/servers/{id}/sync":  " servers:write none",
 	}
 
 	got := map[string]string{}

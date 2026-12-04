@@ -60,6 +60,7 @@ and trailing whitespace, including the newline `echo` writes, is removed.
 | `TALLYFIN_RAW_PAYLOAD_RETENTION_DAYS` | no | `30` | How long Jellyfin's raw documents are kept; at least 1 |
 | `TALLYFIN_AUDIT_RETENTION_DAYS` | no | `365` | How long audit entries are kept; at least 30 |
 | `TALLYFIN_HISTORY_RETENTION_DAYS` | no | `0` | Age at which plays are deleted; `0` keeps all history |
+| `TALLYFIN_SYNC_INTERVAL_HOURS` | no | `12` | How often each server's users and libraries are read again, 1 to 168. Also read at start, when a server is added, and on request |
 | `TALLYFIN_LOG_LEVEL` | no | `info` | `debug`, `info`, `warn` or `error` (see Logs) |
 | `TALLYFIN_LOG_MASK_USERNAMES` | no | `false` | Write `[masked]` for usernames in logs |
 | `TALLYFIN_METRICS_ALLOWED_NETWORKS` | no | none | Addresses or CIDRs that may read `/metrics` without a token (see Metrics) |

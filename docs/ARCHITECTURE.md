@@ -479,7 +479,7 @@ migration is designed from this section.
 
 | Entity | Key fields | Relationships |
 |---|---|---|
-| `library` | server_id, jellyfin item id, name, collection_type, keep_history, archived, excluded | many items |
+| `library` | server_id, jellyfin item id, name, collection_type, keep_history, archived, excluded, deleted | many items |
 | `media_item` | server_id, jellyfin_item_id, kind, name, original title, series/season/album/artist references, index numbers, runtime, year, `provider_ids`, path (admin-only), date_created, last_seen_at, removed_at, superseded_by | self-references for hierarchy and re-link |
 | `media_source` | media_item_id, jellyfin source id, container, size, bitrate | many `media_stream` |
 | `media_stream` | media_source_id, index, type, codec, profile, language, channels, layout, bitrate, width, height, frame rate, bit depth, range type, spatial format, forced, default, external | |

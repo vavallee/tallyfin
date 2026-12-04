@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -22,8 +23,10 @@ import (
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/servers"
+	"github.com/vavallee/tallyfin/internal/serversync"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/testdb"
@@ -115,6 +118,12 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 		t.Fatal(err)
 	}
 	deps.Servers = servers.New(store.NewServers(app), store.NewUpstreams(app), manager, secrets)
+	deps.Sync = serversync.New(store.NewDirectory(app), deps.Servers, manager,
+		func(ctx context.Context, dedupe string, payload []byte) (bool, error) {
+			return store.NewJobs(app).Enqueue(ctx, jobs.NewJob{
+				Kind: serversync.Kind, DedupeKey: dedupe, Payload: payload, MaxAttempts: 1, RunAfter: w.clock.now(),
+			})
+		})
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},

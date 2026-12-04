@@ -182,6 +182,7 @@ var probed = map[string]bool{
 	"PUT /api/v1/system/log": true, "PATCH /api/v1/settings": true,
 	"POST /api/v1/servers": true, "PATCH /api/v1/servers/{id}": true,
 	"DELETE /api/v1/servers/{id}": true, "POST /api/v1/servers/{id}/test": true,
+	"POST /api/v1/servers/{id}/sync": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
