@@ -72,6 +72,13 @@ func setup(t *testing.T, opts fake.Options, policy string) (*jellyfin.Client, *f
 	t.Helper()
 	f := fake.New(opts)
 	t.Cleanup(f.Close)
+	c, store := clientOf(t, f.URL(), policy)
+	return c, f, store
+}
+
+// clientOf is setup for any server.
+func clientOf(t *testing.T, base, policy string) (*jellyfin.Client, *memory) {
+	t.Helper()
 	ring, err := secretbox.NewRing(secretbox.Key{ID: "k1", Material: make([]byte, 32)})
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +93,7 @@ func setup(t *testing.T, opts fake.Options, policy string) (*jellyfin.Client, *f
 	}
 	overrides := `{"attempts":1,"rate_per_second":1000,"burst":100` + strings.TrimSuffix(","+policy, ",") + `}`
 	store := &memory{record: upstream.Record{ //nolint:gosec // G101: names a credential type
-		ID: 1, Kind: "jellyfin", BaseURL: f.URL(), AddressPolicy: netpolicy.OperatorService,
+		ID: 1, Kind: "jellyfin", BaseURL: base, AddressPolicy: netpolicy.OperatorService,
 		Overrides: []byte(overrides), CredentialType: "jellyfin_api_key", KeyID: sealed.KeyID, Ciphertext: sealed.Ciphertext,
 	}}
 	manager, err := outbound.NewManager(outbound.ManagerConfig{
@@ -95,7 +102,7 @@ func setup(t *testing.T, opts fake.Options, policy string) (*jellyfin.Client, *f
 	if err != nil {
 		t.Fatal(err)
 	}
-	return jellyfin.New(manager, 1), f, store
+	return jellyfin.New(manager, 1), store
 }
 
 func within(t *testing.T) context.Context {

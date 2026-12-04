@@ -60,7 +60,7 @@ func init() {
 		"Height", "Width", "AverageFrameRate", "AspectRatio", "Index", "IsDefault", "IsForced", "IsExternal",
 		"IsHearingImpaired", "ChannelLayout", "Channels", "SampleRate", "VideoRange", "VideoRangeType",
 		"AudioSpatialFormat", "Size", "Protocol")
-	allow(keep, "PlaybackPositionTicks", "PlayCount", "Played", "IsFavorite", "PlayedPercentage")
+	allow(keep, "PlaybackPositionTicks", "PlayCount", "Played", "IsFavorite", "PlayedPercentage", "PlayedAfterStart")
 
 	// Server, users, libraries, activity log and websocket envelope.
 	allow(name, "ServerName")
