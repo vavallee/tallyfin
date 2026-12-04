@@ -1,0 +1,122 @@
+name: Fuzz
+
+# Every fuzz target in the tree (scripts/ci/fuzz.sh): briefly on pull requests
+# that touch a package with one, ten minutes each every night. No paths filter
+# on the trigger, so the job can be a required check.
+on:
+  pull_request:
+  schedule:
+    # Nightly, 02:00 UTC.
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-latest
+    # Ten targets at ten minutes each, with room to build them.
+    timeout-minutes: 120
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            raw.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            go.dev:443
+            golang.org:443
+            dl.google.com:443
+            *.blob.core.windows.net:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Has a package with fuzz targets changed?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          needed=true
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only "$BASE"...HEAD)
+            needed=$(printf '%s\n' "$changed" | bash scripts/ci/fuzz.sh needed)
+          fi
+          echo "needed=$needed" >>"$GITHUB_OUTPUT"
+
+      - if: steps.changes.outputs.needed == 'true'
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Fuzz every target
+        if: steps.changes.outputs.needed == 'true'
+        env:
+          DURATION: ${{ github.event_name == 'pull_request' && '30s' || '10m' }}
+        run: bash scripts/ci/fuzz.sh run "$DURATION"
+
+      # The inputs that crashed, to be committed with the fix.
+      - name: Collect crashing inputs
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/crashers"
+          { git ls-files --others --exclude-standard | grep 'testdata/fuzz/' || true; } |
+            xargs -r -I{} cp --parents {} "$RUNNER_TEMP/crashers"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crashers
+          path: ${{ runner.temp }}/crashers
+          if-no-files-found: ignore
+
+  report-scheduled-failure:
+    name: Report Scheduled Failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: fuzz
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Scheduled fuzzing failed
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The scheduled Fuzz workflow failed: ${RUN_URL}"
+          existing=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

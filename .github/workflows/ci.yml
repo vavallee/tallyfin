@@ -43,8 +43,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: CI scripts (shellcheck and their tests)
-        run: make ci-scripts
       # Runs before setup-go on purpose: it reads files, not the toolchain, and
       # a workflow that installs the wrong Go should fail here first.
       - name: Go version matches across go.mod, Dockerfiles and workflows
@@ -57,6 +55,9 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
+      # After setup-go: the fuzz and licence script tests run Go.
+      - name: CI scripts (shellcheck and their tests)
+        run: make ci-scripts
       # gofmt and go vet run inside golangci-lint (.golangci.yml).
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:

@@ -38,6 +38,7 @@ printf 'package a\n\nimport "testing"\n\nfunc Fuzzy(t *testing.T) {}\n' >"$work/
 add none testdata/x FuzzFixture ''
 expect 1 "listing a tree without targets" list "$work/none"
 expect 1 "running a tree without targets" run 1s "$work/none"
+grep -q "no fuzz targets" <<<"$out" || fail "not the reason: $out"
 
 module two
 add two a FuzzOne ''
@@ -58,7 +59,7 @@ module crash
 add crash a FuzzBoom 'if len(b) > 2 { t.Fatal("boom") }'
 add crash b FuzzFine ''
 expect 1 "a crashing target" run 5s "$work/crash"
-grep -q '^== b FuzzFine' <<<"$out" || fail "stopped at the crash: $out"
+grep -q '^== FuzzFine in b' <<<"$out" || fail "stopped at the crash: $out"
 ls "$work"/crash/a/testdata/fuzz/FuzzBoom/* >/dev/null 2>&1 || fail "the crashing input was not kept"
 
 needed() {

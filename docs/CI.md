@@ -24,7 +24,7 @@ export TALLYFIN_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:55432/tall
 
 | Job | Runs on | What it does |
 |-----|---------|--------------|
-| `lint` | pull requests, `main` | `make ci-scripts` (shellcheck and the tests of `scripts/ci`), `make go-version-check`, then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and the architecture rules: `forbidigo` bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm` everywhere, and `http.Client`, `http.Transport`, `net.Dialer`, `net.Dial`, `net.DialTimeout`, `tls.Dial` and `tls.DialWithDialer` outside `internal/outbound`; `depguard` limits `internal/domain/...` to the standard library and other domain packages (no `net/http`, `database/sql`, pgx or adapter), and bans `os/exec` outside tests. Then `make lint-rules` runs those rules over `scripts/ci/testdata/lint`, whose marked lines must each produce exactly one finding, so a rule that stops matching fails the job. |
+| `lint` | pull requests, `main` | `make go-version-check`, `make ci-scripts` (shellcheck and the tests of `scripts/ci`), then golangci-lint v2.11.4 with `.golangci.yml`, which includes gofmt, go vet, gosec and the architecture rules: `forbidigo` bans `http.DefaultClient`, `http.DefaultTransport`, `http.Get`, `http.Post`, `http.Head` and `http.PostForm` everywhere, and `http.Client`, `http.Transport`, `net.Dialer`, `net.Dial`, `net.DialTimeout`, `tls.Dial` and `tls.DialWithDialer` outside `internal/outbound`; `depguard` limits `internal/domain/...` to the standard library and other domain packages (no `net/http`, `database/sql`, pgx or adapter), and bans `os/exec` outside tests. Then `make lint-rules` runs those rules over `scripts/ci/testdata/lint`, whose marked lines must each produce exactly one finding, so a rule that stops matching fails the job. |
 | `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
 | `validate (PostgreSQL 16)` | pull requests, `main` | `make test` against PostgreSQL 16, the oldest supported. The other test jobs use PostgreSQL 18. |
@@ -47,8 +47,21 @@ Runs on pull requests, on `main`, weekly, and on manual dispatch.
 | `Secrets Scan` | Gitleaks over the whole git history, on every event. |
 | `Dockerfile Lint` | Hadolint over every Dockerfile; fails on a warning or worse. |
 | `Container Scan` | Builds the image, uploads its SBOM (software bill of materials, SPDX from Syft) as the artifact `sbom`, and fails on a high or critical Grype finding that has a fixed version. |
+| `Licence Check` | `make licences`: fails when a Go package that is built or tested with has no licence, or one not on the allow-list of GPL-3.0-compatible licences in `scripts/ci/licence-check.sh`. npm packages are added with the web interface (roadmap M1.11). |
 | `Security Summary` | Fails when any scan failed or was cancelled. |
 | `Report Scheduled Failure` | Only when the weekly run fails: opens an issue titled "Scheduled security scan failed", or comments on the open one. |
+
+### `fuzz.yml` (Fuzz)
+
+`scripts/ci/fuzz.sh` finds every `Fuzz*` target in the tree and fuzzes each one;
+it fails when there is none, or when one does not run. On a pull request that
+touches a package with a target (or `go.mod`, `go.sum`, the script or the
+workflow) each gets 30 seconds; nightly and on manual dispatch, 10 minutes. A
+crash uploads its input as the artifact `crashers`: commit it under that
+package's `testdata/fuzz/` with the fix, and `go test` runs it from then on.
+Artifacts and logs of this repository are public, so a crash with security
+impact is visible once a run finds it. A failed nightly run opens an issue
+titled "Scheduled fuzzing failed". Locally: `make fuzz FUZZTIME=30s`.
 
 ### Other workflows
 
@@ -101,6 +114,7 @@ the secret, a failed upload fails the job.
 - Gitleaks: `GITLEAKS_VERSION` and `GITLEAKS_SHA256` in `security.yml`.
 - PostgreSQL service images: the `image:` digests in `ci.yml`.
 - Hadolint, Syft and Grype: the versions and checksums in `security.yml`.
+- go-licenses: the version in `scripts/ci/licence-check.sh`.
 - Go: `toolchain` in `go.mod`, every `go-version` in the workflows and the
   `golang:` tag in the `Dockerfile`.
 
@@ -110,4 +124,3 @@ the secret, a failed upload fails the job.
 |----------|----------|
 | `validate (frontend)` job and the `frontend` Codecov upload; npm in Dependabot; frontend SAST; `javascript-typescript` in CodeQL | `web/` exists |
 | Image publishing, release build, tag-triggered `test` | the first release |
-| Fuzzing workflow | roadmap M0.20; `FuzzValidateURL` exists and runs only its seed inputs until then |
