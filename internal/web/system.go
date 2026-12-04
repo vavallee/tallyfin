@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
+	"github.com/vavallee/tallyfin/internal/servers"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/version"
 )
@@ -53,6 +54,7 @@ type Deps struct {
 	LogLevel        *slog.LevelVar // the logger's level, changeable at run time
 
 	Settings *settings.Service
+	Servers  *servers.Service
 
 	signInByName *inbound.Limiter // set by Routes
 }
@@ -137,6 +139,7 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
+	table = append(table, deps.serverRoutes()...)
 	return table
 }
 

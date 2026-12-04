@@ -58,6 +58,24 @@ func (u *Upstreams) SetCredential(ctx context.Context, id int64, kind, keyID str
 	})
 }
 
+// Delete removes an upstream, its state and its credential.
+func (u *Upstreams) Delete(ctx context.Context, id int64) error {
+	return pgx.BeginFunc(ctx, u.pool, func(tx pgx.Tx) error { return deleteUpstream(ctx, tx, id) })
+}
+
+func deleteUpstream(ctx context.Context, tx pgx.Tx, id int64) error {
+	var credential *int64
+	err := tx.QueryRow(ctx, `delete from upstream where id = $1 returning credential_id`, id).Scan(&credential)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil || credential == nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `delete from credential where id = $1`, *credential)
+	return err
+}
+
 // Upstream implements outbound.Registry.
 func (u *Upstreams) Upstream(ctx context.Context, id int64) (upstream.Record, error) {
 	r := upstream.Record{ID: id}

@@ -18,6 +18,13 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 		select 'p', '\\x02', 'k', id, 'n', '{history:read}' from account where is_owner`); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
+	// The routes with an {id} are asked for 999999.
+	if _, err := w.owner.Exec(t.Context(), `with u as (
+			insert into upstream (kind, base_url) values ('jellyfin', 'http://jellyfin.invalid') returning id)
+		insert into server (id, upstream_id, name, jellyfin_system_id) overriding system value
+		select 999999, id, 'n', 'system' from u`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
 	cookies := w.signedIn("admin")
 	var seen time.Time
 	age := `update session set last_seen_at = $1`

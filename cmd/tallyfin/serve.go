@@ -24,6 +24,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
+	"github.com/vavallee/tallyfin/internal/servers"
 	"github.com/vavallee/tallyfin/internal/settings"
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
@@ -87,6 +88,7 @@ type service struct {
 	level   *slog.LevelVar
 
 	settings *settings.Service
+	servers  *servers.Service
 	metrics  *prometheus.Registry
 }
 
@@ -142,8 +144,34 @@ func (s *service) openDatabase(ctx context.Context) error {
 		accounts = accounts.WithoutAddresses()
 	}
 	s.pool, s.audit = pool, newAudit(pool, s.log, s.cfg.StoreAddresses)
+	if s.servers, err = s.newServers(ctx, keys); err != nil {
+		pool.Close()
+		return err
+	}
 	s.auth = newAuth(accounts, keys, s.cfg.APIEnabled, s.audit)
 	return nil
+}
+
+// newServers wires the Jellyfin servers to the one way out.
+func (s *service) newServers(ctx context.Context, keys *mac.Ring) (*servers.Service, error) {
+	secrets, err := ringOf(s.cfg.Keyring)
+	if err != nil {
+		return nil, err
+	}
+	install, err := store.InstallID(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	upstreams := store.NewUpstreams(s.pool)
+	manager, err := outbound.NewManager(outbound.ManagerConfig{
+		Registry: upstreams, States: upstreams, Secrets: secrets, MACs: keys,
+		Events: audit.Upstreams{Recorder: s.audit}, Metrics: s.metrics, Logger: s.log,
+		Version: version.Current().Version, InstallID: install,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return servers.New(store.NewServers(s.pool), upstreams, manager, secrets), nil
 }
 
 func newSettings(pool *pgxpool.Pool, keys config.Keyring) (*settings.Service, error) {
@@ -207,6 +235,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Schedules:        s.jobs.Schedules,
 		LogLevel:         s.level,
 		Settings:         s.settings,
+		Servers:          s.servers,
 		Metrics:          s.metrics,
 		MetricsNetworks:  s.cfg.MetricsNetworks,
 	}

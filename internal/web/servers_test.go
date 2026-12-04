@@ -335,3 +335,54 @@ func TestServers_Delete(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenAPI_ServerResponsesMatchTheDocument(t *testing.T) {
+	doc := spec(t)
+	api, jellyfin := newServerAPI(t), newStub(t)
+	check := func(method, template, path, body string) {
+		t.Helper()
+		conforms(t, doc, method, template, api.w.request(request{method: method, path: path, body: body, cookies: api.cookies}))
+	}
+	add := `{"url":"` + jellyfin.URL + `","apiKey":"` + apiKey + `","deepLinkUrl":"https://jellyfin.invalid"}`
+	check(http.MethodPost, serversPath, serversPath, add)
+	check(http.MethodPost, serversPath, serversPath, add)
+	check(http.MethodPost, serversPath, serversPath, `{}`)
+	var id int64
+	if err := api.w.owner.QueryRow(t.Context(), `select id from server`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	check(http.MethodGet, serversPath, serversPath, "")
+	for _, path := range []string{one(id), one(999999)} {
+		check(http.MethodGet, serversPath+"/{id}", path, "")
+		check(http.MethodGet, serversPath+"/{id}/status", path+"/status", "")
+		check(http.MethodPost, serversPath+"/{id}/test", path+"/test", "")
+		check(http.MethodPatch, serversPath+"/{id}", path, `{"name":"n"}`)
+	}
+	jellyfin.set(func() { jellyfin.key = "another" })
+	check(http.MethodPost, serversPath, serversPath, add)
+	check(http.MethodPost, serversPath+"/{id}/test", one(id, "/test"), "")
+	check(http.MethodGet, serversPath+"/{id}/status", one(id, "/status"), "")
+	check(http.MethodDelete, serversPath+"/{id}", one(id), "")
+	check(http.MethodDelete, serversPath+"/{id}", one(id), "")
+}
+
+// History is not destroyed with the configuration that produced it.
+func TestServers_DeleteWithHistoryRefused(t *testing.T) {
+	api, jellyfin := newServerAPI(t), newStub(t)
+	added := api.add(jellyfin.URL)
+	if _, err := api.w.owner.Exec(t.Context(), `with u as (
+			insert into jellyfin_user (server_id, jellyfin_user_id, name) values ($1, 'a', 'a') returning id)
+		insert into play (server_id, user_id, title, jellyfin_item_id, started_at, last_observed_at, source)
+		select $1, id, 't', 'i', now(), now(), 'live' from u`, added.ID); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	got := api.call(http.MethodDelete, one(added.ID), nil)
+
+	if got.status != http.StatusConflict || got.Code != "server_has_history" {
+		t.Errorf("%d %s", got.status, got.text)
+	}
+	if u, c := api.upstreams(); u != 1 || c != 1 {
+		t.Errorf("%d upstreams and %d credentials", u, c)
+	}
+}

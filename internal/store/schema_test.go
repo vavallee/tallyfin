@@ -21,7 +21,7 @@ var entities = []string{
 	"library", "jellyfin_user_library", "media_item", "media_source", "media_stream",
 	"play", "play_stream", "stream_change", "play_participant", "raw_payload",
 	"notification_agent", "notification_rule", "notification_event", "notification_delivery", "recently_added_pending",
-	"newsletter", "newsletter_issue", "export", "import_run", "setting", "setting_secret", "job", "schedule",
+	"newsletter", "newsletter_issue", "export", "import_run", "setting", "setting_secret", "job", "schedule", "installation",
 }
 
 func TestSchema_HasEveryEntity(t *testing.T) {
