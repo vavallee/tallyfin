@@ -771,7 +771,8 @@ result is a full snapshot for one server. Snapshots for one server are applied i
 receive order by a single writer. A snapshot is "continuous" with the previous
 one when the websocket stayed connected with keep-alives acknowledged in
 between, or when reconcile polls succeeded at most `2 × reconcile_interval`
-apart. Tautulli: Plex events plus a reconcile at websocket start. Jellyfin:
+apart. The first snapshot after a Tallyfin start is never continuous.
+Tautulli: Plex events plus a reconcile at websocket start. Jellyfin:
 snapshot push. Test: two snapshots across a websocket drop are not continuous.
 
 **L2 Recordable sessions.** A session is ignored when any of these holds:
@@ -813,7 +814,10 @@ produce two instances.
 `NowPlayingItem.Id` or `UserId`, the instance closes (`end_reason=item_change`,
 `stopped_at` = snapshot time) and a new one opens at the same time. A change of
 `MediaSourceId` (alternate version) or of audio/subtitle index is not an item
-change; it is a stream change (L15). Tautulli: rating key / guid mismatch forces
+change; it is a stream change (L15). A change to an item that is not recorded
+closes the instance and opens none. When the snapshot is not continuous (L1),
+the L8 row for a reconnect applies instead: the change did not necessarily
+happen at the snapshot time. Tautulli: rating key / guid mismatch forces
 stop then start (TT `activity_handler.py:344-347`).
 
 **L5 Restart of the same item.** When the same item continues in the same session
@@ -852,6 +856,11 @@ counted once with 3 s ± receive latency.
 | Server unreachable for `server_down_close_after` | last continuous snapshot time | `server_down` |
 | After a reconnect or a Tallyfin restart, the first snapshot no longer shows the session | last continuous snapshot time | `server_down` or `tallyfin_restart` |
 | An admin closes open plays (`delete_temp_sessions`) | action time | `admin` |
+
+`last_checkin` is the time Tallyfin first saw the session's current
+`LastPlaybackCheckIn`, so that one clock times a play. A play closed as `stale`
+or by an admin while its session still shows the item is not opened again until
+the session checks in.
 
 A failed poll or a dropped websocket never closes a play by itself (bindery
 requirement 24). Open instances are stored durably, so a Tallyfin restart

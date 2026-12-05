@@ -928,18 +928,18 @@ and C20 tests green; frontend CI live.
   upgrades (L19); open instances as data the adapter persists.
 - **Implements:** L1, L2, L3, L4, L5, L8, L13, L19; S §5.2 defaults; C20; B24.
 - **Acceptance tests** (each a scripted snapshot timeline, no database):
-  - [ ] L1: two snapshots across a websocket drop are not continuous.
-  - [ ] L2: Tallyfin's own device ignored; no `NowPlayingItem` ignored;
+  - [x] L1: two snapshots across a websocket drop are not continuous.
+  - [x] L2: Tallyfin's own device ignored; no `NowPlayingItem` ignored;
     `Trailer`, `Photo`, `Book` not recorded; extra ignored (gated by V1).
-  - [ ] L3: two consecutive episodes in one session produce two instances.
-  - [ ] L4: alternate `MediaSourceId` or track change is not an item change.
-  - [ ] L5: watch to 95 %, seek to 0:10, two instances, the first watched.
-  - [ ] L8: one test per table row, including "failed poll alone never closes".
-  - [ ] L13: the recorded track-change fixture yields one play (gated by V2).
-  - [ ] L19: a 10.11 to 12.0 upgrade timeline (from V12) closes plays at
+  - [x] L3: two consecutive episodes in one session produce two instances.
+  - [x] L4: alternate `MediaSourceId` or track change is not an item change.
+  - [x] L5: watch to 95 %, seek to 0:10, two instances, the first watched.
+  - [x] L8: one test per table row, including "failed poll alone never closes".
+  - [x] L13: the recorded track-change fixture yields one play (gated by V2).
+  - [x] L19: a 10.11 to 12.0 upgrade timeline (from V12) closes plays at
     `ServerRestarting` and the new `Session.Id` derivation creates no duplicate.
-  - [ ] SyncPlay timeline (V9) yields one play per member.
-  - [ ] Property test: random snapshot sequences never produce two open
+  - [x] SyncPlay timeline (V9) yields one play per member.
+  - [x] Property test: random snapshot sequences never produce two open
     instances for one key.
 - **Depends on:** M1.1 (V1, V12), M1.2 (V2, V9).
 - **Legacy:** carries the `ingest` transition logic and the normalizer property
@@ -948,6 +948,16 @@ and C20 tests green; frontend CI live.
 - **From M1.2:** the web client's track change is one session throughout with no
   stop (`*/v2/tracks.200.json`), so L13's rejoin is not exercised by it: test the
   rejoin with a scripted timeline. SyncPlay is `12.4.0/v9/syncplay.200.json`.
+- **Done with:** `Apply` takes an input union (`Snapshot`, `SocketLost`,
+  `Unreachable`, `ServerRestarting`, `TallyfinStarted`, `AdminClose`) rather
+  than only a snapshot. The recordings replay through `ingest.Observe` in
+  `internal/ingest`, because domain packages import no adapter. Season and
+  episode 0: nothing here reads them; the title snapshot is M1.8's.
+- **For M1.8:** persist all of `play.State`, including `Held`, `Rejoinable` and
+  each open play's `CheckIn`, `CheckInAt` and `ReachedWatched` (A §4.3 lists no
+  columns for these); send `Unreachable` only when neither the websocket nor a
+  poll works, and keep sending it on a timer when no request is made; set
+  `Session.Excluded`; test that season 0 and episode 0 are stored.
 
 ### M1.6 Play domain: accounting (M)
 

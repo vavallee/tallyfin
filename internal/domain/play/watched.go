@@ -63,3 +63,35 @@ func ServerWatched(class Class, position, runtime time.Duration, t Thresholds) b
 	}
 	return runtime < t.MinResumeDuration
 }
+
+// fixedFloorPct is where, in fixed mode, a return counts as starting again (L5).
+const fixedFloorPct = 5
+
+// reached says whether position is as far as watched needs, in either mode.
+func (st Settings) reached(class Class, position, runtime time.Duration) bool {
+	if st.WatchedMode != FixedMode {
+		return ServerWatched(class, position, runtime, st.Thresholds)
+	}
+	if class == LiveTV || position <= 0 || runtime <= 0 {
+		return false
+	}
+	return !percentBelow(position, runtime, st.fixedPercent(class)) || runtime-position <= st.EndSnap
+}
+
+func (st Settings) fixedPercent(class Class) int {
+	switch class {
+	case Movie:
+		return st.MoviePercent
+	case Episode:
+		return st.EpisodePercent
+	case Track:
+		return cmp.Or(st.Thresholds.TrackPercent, DefaultTrackPercent)
+	}
+	return st.OtherPercent
+}
+
+// percentBelow says whether position is less than percent of a known runtime,
+// without rounding.
+func percentBelow(position, runtime time.Duration, percent int) bool {
+	return runtime > 0 && int64(position/100)*100 < int64(percent)*int64(runtime/100)
+}
