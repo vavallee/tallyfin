@@ -465,3 +465,24 @@ func TestApply_LeavesTheStateItWasGivenAlone(t *testing.T) {
 		t.Errorf("%+v", before)
 	}
 }
+
+func TestApply_AClockSetBackNeverEndsAPlayBeforeItBegan(t *testing.T) {
+	tl := newTimeline(t)
+	tl.polled(m, watching(movie("a"), 0, 0))
+
+	tl.at(0, play.ServerRestarting{})
+
+	tl.ended(play.ServerRestart, m)
+}
+
+func TestL13_ARejoinPastTheThresholdCountsAsReached(t *testing.T) {
+	tl := newTimeline(t)
+	tl.pushed(0, watching(movie("a"), 90*m-30*s, 0))
+	tl.pushed(5*s, idle())
+
+	tl.pushed(10*s, watching(movie("a"), 90*m+20*s, 10*s))
+
+	if got := tl.state.Open; len(got) != 1 || got[0].ID != "play-1" || !got[0].ReachedWatched {
+		t.Errorf("%+v", got)
+	}
+}

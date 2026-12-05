@@ -73,12 +73,13 @@ Dependencies point inward (CLAUDE.md): domain packages import neither
 |---|---|---|
 | Domain | `internal/domain/play` (L1–L19 as pure functions over snapshots), `internal/domain/notify` (conditions, templates), `internal/domain/stats` (bucket arithmetic), `internal/domain/netpolicy` (address policy and URL validator, 2.2), `internal/domain/upstream` (request classification, breaker, 2.4), `internal/domain/authz` (who may call a route, 3.4) | standard library only |
 | Ports | interfaces declared next to their domain consumer | domain |
-| Adapters | `internal/store` (pgx, SQL), `internal/jellyfin` (typed Jellyfin client), `internal/outbound` (API manager, outbound), `internal/inbound` (auth, route table, limits), `internal/notify/agents`, `internal/jobs`, `internal/web` | domain, ports |
+| Adapters | `internal/store` (pgx, SQL), `internal/jellyfin` (typed Jellyfin client), `internal/ingest` (Jellyfin sessions to play-rule inputs, the connection to each server), `internal/outbound` (API manager, outbound), `internal/inbound` (auth, route table, limits), `internal/notify/agents`, `internal/jobs`, `internal/web` | domain, ports |
 | Composition | `cmd/tallyfin` | everything; wiring only |
 
-The ingest state machine is a pure function `Apply(state, snapshot, now,
-settings) → (state', events)`; persistence and notification fan-out happen in
-adapters. Every L-rule test runs against that function without a database.
+The play rules are a pure function `Apply(state, input, now, settings) →
+(state', events)`, where an input is a snapshot of sessions, a lost websocket, an
+unreachable server, a restart announcement, a Tallyfin start or an admin's close;
+persistence and notification fan-out happen in adapters. Every L-rule test runs against that function without a database.
 
 ## 2. API manager, outbound
 
