@@ -346,9 +346,8 @@ func TestProjection_MissingFieldIsNotReportedNeverZero(t *testing.T) {
 	tl.pushed(0, session)
 
 	got := tl.segment()
-	v := got.Video.Source
-	if v.Width != nil || v.Height != nil || v.Bitrate != nil || v.FrameRate != nil || v.Level != nil ||
-		v.Channels != nil || v.BitDepth != nil {
+	want := play.SourceStream{} // every number nil
+	if v := *got.Video.Source; !reflect.DeepEqual(v, want) {
 		t.Errorf("video %+v", v)
 	}
 	// Audio alone would understate a video's bitrate.
@@ -392,5 +391,15 @@ func TestLiveTV_ChannelAndProgramme(t *testing.T) {
 
 	if tl.state.Open[0].Live.Program.ID != "p2" || len(tl.changes()) != 0 {
 		t.Errorf("%+v", tl.state.Open[0].Live)
+	}
+}
+
+func TestProjection_ADirectPlayDeliversTheContainerItHas(t *testing.T) {
+	tl := newTimeline(t)
+
+	tl.pushed(0, direct(0))
+
+	if got := tl.segment().DeliveredContainer; got != "mkv" {
+		t.Errorf("%q", got)
 	}
 }

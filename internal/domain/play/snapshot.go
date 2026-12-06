@@ -27,6 +27,7 @@ func (a *application) continuity() continuity {
 func (a *application) snapshot(in Snapshot) {
 	c := a.continuity()
 	shown := a.recordable(in.Sessions)
+	a.state.SharedAddresses = shared(in.Sessions)
 	a.release(shown)
 	a.follow(shown, in.Sessions, c)
 	a.forgetRejoinable()
@@ -117,6 +118,8 @@ func (a *application) proceed(p Instance, s Session, observed bool) {
 		p.checkIn(s, a.now)
 		a.reach(&p)
 	}
+	a.locate(&p, s)
+	a.stream(&p, s)
 	if !p.Paused && a.now.Sub(p.CheckInAt) >= a.settings.StaleCloseAfter {
 		a.state.Held = append(a.state.Held, p)
 		a.close(p, p.CheckInAt.Add(a.settings.CheckinGrace), Stale)
@@ -171,6 +174,10 @@ func (a *application) open(s Session) {
 	p.checkIn(s, a.now)
 	p.join(s.AdditionalUserIDs)
 	p.Initial = a.initial(p)
+	a.locate(&p, s)
+	p.InitialPlayMethod = s.PlayMethod
+	p.Segment = Segment{Ordinal: 1, From: a.now, Projection: project(s)}
+	p.Now, p.Live = gauges(s, p.Segment.Projection), liveChannel(p.Class, *s.Item)
 	p.ReachedWatched = a.settings.reached(p.Class, p.Position, p.Runtime)
 	a.events = append(a.events, Event{Kind: Opened, Play: p})
 	if p.ReachedWatched {
@@ -208,6 +215,10 @@ func (a *application) rejoin(s Session) bool {
 	p.join(s.AdditionalUserIDs)
 	a.events = append(a.events, Event{Kind: Rejoined, Play: p, GapFrom: gapFrom})
 	a.reach(&p)
+	a.locate(&p, s)
+	next := project(s)
+	p.Now, p.Live = gauges(s, next), liveChannel(p.Class, *s.Item)
+	a.restream(&p, next, CauseRejoin, differences(p.Segment.Projection, next), false)
 	a.state.Open = append(a.state.Open, p)
 	return true
 }
