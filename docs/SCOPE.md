@@ -206,7 +206,7 @@ key sees all sessions (JF `SessionManager.cs:2081-2181`).
 | Audio: decision, language, codec, channel layout | yes: `MediaStreams[]` at `PlayState.AudioStreamIndex`; `TranscodingInfo.AudioCodec`, `AudioChannels`, `IsAudioDirect` | baseline | |
 | Audio: Atmos | partial: source `AudioSpatialFormat`; delivered not reported | baseline | |
 | Subtitle: decision (transcode / direct / burn / none), language, codec | partial: selected track at `PlayState.SubtitleStreamIndex` yes; burn-in derivable from `TranscodeReasons` containing `SubtitleCodecNotSupported` with `IsVideoDirect=false`; `DeliveryMethod` not reliably set per session | baseline | Decision labelled "derived" when inferred. |
-| Location: LAN/WAN | partial: classify `RemoteEndPoint` against the server's `LocalNetworkSubnets` (`GET /System/Configuration/network`) or the RFC 1918 fallback (JF `src/Jellyfin.Networking/Manager/NetworkManager.cs:316-345`) | baseline | Wrong behind a proxy not in Jellyfin's `KnownProxies`; Tallyfin detects many users on one private address and shows "unknown" with a warning. |
+| Location: LAN/WAN | partial: classify `RemoteEndPoint` against the server's `LocalNetworkSubnets` (`GET /System/Configuration/network`) or the RFC 1918 fallback (JF `src/Jellyfin.Networking/Manager/NetworkManager.cs:316-345`) | baseline | Wrong behind a proxy not in Jellyfin's `KnownProxies`; Tallyfin shows "unknown" with a warning when three or more users play from one private address at once; a play keeps "unknown" after the others leave. The fallback is what Jellyfin 10.11 uses: loopback, RFC 1918, `fc00::/7` and `fec0::/10`. |
 | Location: IP address | yes: `RemoteEndPoint` (no port) | baseline | |
 | Location: secure-connection lock | no: HTTPS use not recorded per session | excluded | Section 8. |
 | Location: relay indicator | no: no relay concept | excluded | Plex-only. |
@@ -945,6 +945,13 @@ and delivered properties. When the projection changes, the current stream
 segment is closed (`valid_to`), a new one opens, and a stream-change event is
 stored. `on_change` fires when the play method or any stream decision changes
 (Tautulli: transcode decision change, TT `activity_handler.py:381-382`).
+The projection is: play method, media source, delivered container, transcode
+reasons, server HW setting and, for each stream, its index, decision, delivered
+codec and resolution. Bitrate, transcode speed and progress change with every
+report and open no segment. A transcode that reports no `TranscodingInfo` in one
+snapshot keeps the segment it had. A decision that only becomes known, or stops
+being reported, does not fire `on_change`. A rejoin (L13) always opens a
+segment, with cause `rejoin`.
 
 **L16 Concurrency.** Concurrent streams at time `t` = counted instances with
 `started_at ≤ t < stopped_at`; open instances count. "Most concurrent" is the

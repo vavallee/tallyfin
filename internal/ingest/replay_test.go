@@ -45,6 +45,16 @@ func decode(t *testing.T, raw json.RawMessage) []jellyfin.Session {
 // replay applies a recording of a client to the play rules.
 func replay(t *testing.T, file string) (play.State, map[play.EventKind][]play.Instance) {
 	t.Helper()
+	state, all := replayEvents(t, file)
+	events := map[play.EventKind][]play.Instance{}
+	for _, e := range all {
+		events[e.Kind] = append(events[e.Kind], e.Play)
+	}
+	return state, events
+}
+
+func replayEvents(t *testing.T, file string) (play.State, []play.Event) {
+	t.Helper()
 	var recorded struct {
 		Items []struct {
 			At       int64
@@ -56,14 +66,12 @@ func replay(t *testing.T, file string) (play.State, map[play.EventKind][]play.In
 	n := 0
 	settings.NewID = func() string { n++; return strconv.Itoa(n) }
 	var state play.State
-	events := map[play.EventKind][]play.Instance{}
+	var events []play.Event
 	for _, item := range recorded.Items {
 		at := time.Date(2026, 3, 1, 20, 0, 0, 0, time.UTC).Add(time.Duration(item.At) * time.Millisecond)
 		next, changed := play.Apply(state, play.Snapshot{Sessions: ingest.Observe(decode(t, item.Sessions))}, at, settings)
 		state = next
-		for _, e := range changed {
-			events[e.Kind] = append(events[e.Kind], e.Play)
-		}
+		events = append(events, changed...)
 	}
 	return state, events
 }
@@ -112,6 +120,41 @@ func TestRecordings_ExtrasAreNotRecorded(t *testing.T) {
 
 		if len(extras) == 0 || len(events) != 0 {
 			t.Errorf("%s: %d extras, recorded %+v", file, len(extras), events)
+		}
+	}
+}
+
+// V2, L15: the web client's track changes are segments of one play.
+func TestRecordings_TrackChangesAreSegments(t *testing.T) {
+	for _, file := range recordings(t, "v2") {
+		_, events := replayEvents(t, file)
+
+		causes := map[play.ChangeCause]int{}
+		announced := 0
+		for _, e := range events {
+			if e.Kind == play.Restreamed {
+				causes[e.Change.Cause]++
+				if e.Change.DecisionChanged {
+					announced++
+				}
+			}
+		}
+		// Audio to German and back; subtitles to German and off.
+		if causes[play.CauseAudio] != 2 || causes[play.CauseSubtitle] != 2 || announced == 0 {
+			t.Errorf("%s: %v, %d announced", file, causes, announced)
+		}
+	}
+}
+
+// V7: a live play knows its channel and programme.
+func TestRecordings_LiveTVFields(t *testing.T) {
+	for _, file := range recordings(t, "v7") {
+		_, events := replay(t, file)
+
+		opened := events[play.Opened]
+		if len(opened) == 0 || opened[0].Live == nil || opened[0].Live.Channel == "" || opened[0].Live.Number == "" ||
+			opened[0].Live.Program == nil || opened[0].Live.Program.Title == "" || !opened[0].Live.Program.End.After(opened[0].Live.Program.Start) {
+			t.Errorf("%s: %+v", file, opened)
 		}
 	}
 }

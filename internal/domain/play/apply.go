@@ -73,6 +73,7 @@ type application struct {
 func (a *application) close(p Instance, at time.Time, reason EndReason) {
 	a.credit(&p, at, a.continuity().continuous)
 	p.StoppedAt, p.EndReason = p.endAt(at), reason
+	p.Segment.From = earlier(p.Segment.From, p.StoppedAt)
 	a.settings.judge(&p)
 	a.state.Stops = append(a.state.Stops, Stop{UserID: p.UserID, DeviceID: p.DeviceID, Class: p.Class, At: p.StoppedAt})
 	a.events = append(a.events, Event{Kind: Closed, Play: p})

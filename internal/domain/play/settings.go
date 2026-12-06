@@ -30,6 +30,9 @@ type Settings struct {
 	MoviePercent, EpisodePercent, OtherPercent int
 	EndSnap                                    time.Duration
 
+	// LocalSubnets are the server's LocalNetworkSubnets, as it lists them.
+	LocalSubnets []string
+
 	// OwnDeviceID is Tallyfin's device, whose session is not a viewer.
 	OwnDeviceID string
 	// NewID names a new play.

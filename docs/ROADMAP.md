@@ -1002,17 +1002,27 @@ and C20 tests green; frontend CI live.
 - **Implements:** L15, L16 (live count); S §3.2 every baseline row; S §8; S §6
   rank 7 (per-stream detail).
 - **Acceptance tests:**
-  - [ ] L15: audio track switch closes one segment, opens another, records a
+  - [x] L15: audio track switch closes one segment, opens another, records a
     `stream_change` with cause `audio_track`, emits `on_change` event.
-  - [ ] `TestDerive_BurnInFromTranscodeReasons`, `…HWSettingNeverClaimedAsUsed`,
+  - [x] `TestDerive_BurnInFromTranscodeReasons`, `…HWSettingNeverClaimedAsUsed`,
     `…DeliveredRangeOnlyWhenDirect`.
-  - [ ] `TestNetwork_ClassifiesAgainstServerSubnets` (V4 fixtures) and
+  - [x] `TestNetwork_ClassifiesAgainstServerSubnets` (V4 fixtures) and
     `…FallsBackToRFC1918`, `…ManyUsersOnePrivateAddressIsUnknown`.
-  - [ ] `TestProjection_MissingFieldIsNotReportedNeverZero`.
+  - [x] `TestProjection_MissingFieldIsNotReportedNeverZero`.
 - **Depends on:** M1.5; gated by V4 and V7 for those fields.
 - **Legacy:** none (legacy stored no per-stream segments).
 - **From M1.2:** stream changes arrive up to a check-in (about 10 s) late; Live
   TV has no item runtime, and its channel name is the item's `Name`.
+- **Done with:** the shared-address warning is `State.SharedAddresses`, and the
+  header counts are `play.Summarise`; nothing shows either until M1.9. No
+  recording holds both a track change and a `TranscodingInfo`: the transcode
+  derivations are tested with constructed sessions, shaped by
+  `get-sessions.200.json` and the fake.
+- **For M1.8:** persist each play's `Segment`, `InitialPlayMethod`, `Network` and
+  `RemoteAddress`; a segment's `valid_to` is the next change's time or the play's
+  end, whichever is earlier; set `Settings.LocalSubnets` from the server; do not
+  persist `State.SharedAddresses` (recomputed each snapshot, and not an address
+  to keep when addresses are not stored).
 
 ### M1.8 Ingest adapter (L)
 

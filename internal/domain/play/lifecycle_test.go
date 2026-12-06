@@ -373,7 +373,7 @@ func TestL13_APlayThatStopsAndResumesAtOnceIsOnePlay(t *testing.T) {
 	events := tl.pushed(m+20*s, back)
 
 	tl.opened(1)
-	if len(events) != 1 || events[0].Kind != play.Rejoined || !events[0].GapFrom.Equal(start.Add(m+5*s)) {
+	if len(events) != 2 || events[0].Kind != play.Rejoined || !events[0].GapFrom.Equal(start.Add(m+5*s)) {
 		t.Fatalf("%+v", events)
 	}
 	got := events[0].Play

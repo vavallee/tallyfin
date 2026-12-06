@@ -14,7 +14,8 @@ func randomSession(r *rand.Rand, now time.Duration) play.Session {
 	out := play.Session{
 		ID: "session-" + pick(), UserID: "user-" + pick(), DeviceID: "device-" + pick(),
 		Position: time.Duration(r.Int64N(int64(feature))), Paused: r.IntN(4) == 0, Excluded: r.IntN(10) == 0,
-		CheckIn: start.Add(now - time.Duration(r.IntN(3))*time.Minute),
+		CheckIn:       start.Add(now - time.Duration(r.IntN(3))*time.Minute),
+		RemoteAddress: "192.168.1." + pick(), PlayMethod: []string{"DirectPlay", "Transcode"}[r.IntN(2)],
 	}
 	if r.IntN(4) != 0 {
 		kinds := []string{"Movie", "Episode", "Audio", "Trailer"}
@@ -70,6 +71,10 @@ func (l ledger) note(e play.Event) {
 	l.t.Helper()
 	id := e.Play.ID
 	switch {
+	case e.Kind == play.Restreamed:
+		if !l.open[id] || e.Change == nil || e.Play.Segment.Ordinal != e.Change.Previous.Ordinal+1 {
+			l.t.Fatalf("seed %d: stream change %+v of %+v", l.seed, e.Change, e.Play)
+		}
 	case e.Kind == play.Reached:
 		if !l.open[id] || l.reached[id] {
 			l.t.Fatalf("seed %d: reached twice, or when not open: %+v", l.seed, e.Play)
