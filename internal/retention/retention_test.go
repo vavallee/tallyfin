@@ -262,3 +262,42 @@ func TestRoles_AppRoleCanOnlyRemoveOldAuditRows(t *testing.T) {
 		t.Errorf("the read-only role may purge: %v %v", executable, err)
 	}
 }
+
+// A raw payload holds the viewer's address as Jellyfin sent it, so it goes when
+// addresses are cut and not when it is 30 days old.
+func TestRetention_RawPayloadAddressesFollowTheAddressPolicy(t *testing.T) {
+	f := newFixture(t)
+	for tag, days := range map[string]int{"old": old, "recent": recent} {
+		f.exec(`insert into raw_payload (server_id, received_at, source, message_type, document, payload_hash)
+			select id, $2, 'ws', $1, '{"Id":"s","RemoteEndPoint":"192.0.2.77"}', convert_to($1, 'UTF8') from server`,
+			tag, time.Now().AddDate(0, 0, -days))
+	}
+	hasAddress := `select message_type || '=' || (document ? 'RemoteEndPoint')::text from raw_payload order by 1`
+	policy := defaults
+	policy.RawPayloadDays = 365
+
+	f.run(policy)
+	truncated := f.strings(hasAddress)
+	policy.StoreAddresses = false
+	f.run(policy)
+	forgotten := f.strings(hasAddress)
+
+	if len(truncated) != 2 || truncated[0] != "old=false" || truncated[1] != "recent=true" ||
+		len(forgotten) != 2 || forgotten[0] != "old=false" || forgotten[1] != "recent=false" {
+		t.Errorf("after truncation %v, after forgetting %v", truncated, forgotten)
+	}
+}
+
+func TestRetention_PurgesConnectionHistoryWithTheAuditLog(t *testing.T) {
+	f := newFixture(t)
+	for tag, days := range map[string]int{"old": 366, "new": 364} {
+		f.exec(`insert into ingest_connection (server_id, occurred_at, status, outcome)
+			select id, $2, 'down', $1 from server`, tag, time.Now().AddDate(0, 0, -days))
+	}
+
+	f.run(defaults)
+
+	if got := f.strings(`select outcome from ingest_connection`); len(got) != 1 || got[0] != "new" {
+		t.Errorf("kept %v", got)
+	}
+}

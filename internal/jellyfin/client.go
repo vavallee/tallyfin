@@ -339,3 +339,7 @@ func (c *Client) Message(ctx context.Context, session, header, text string, show
 	}
 	return c.command(ctx, "/Sessions/%s/Message", session, body)
 }
+
+// Ping reads the public information as a probe: holds and the breaker do not
+// stop it. Its outcome tells a server that is upgrading from one that refuses.
+func (c *Client) Ping(context.Context) error { return errors.New("not implemented") }

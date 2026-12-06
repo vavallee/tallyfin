@@ -119,3 +119,6 @@ func (r *Retention) PurgeFinishedJobs(ctx context.Context, cutoff time.Time) (in
 	return r.change(ctx, []string{`delete from job where id in
 		(select id from job where status in ('done', 'failed', 'dead') and created_at < $1 limit $2)`}, cutoff)
 }
+
+// PurgeConnections implements retention.Store.
+func (r *Retention) PurgeConnections(context.Context, time.Time) (int64, error) { return 0, nil }
