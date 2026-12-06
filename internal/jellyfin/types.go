@@ -107,6 +107,9 @@ type Item struct {
 	AlbumArtist       string            `json:"AlbumArtist"`
 	Artists           []string          `json:"Artists"`
 	ChannelName       string            `json:"ChannelName"`
+	ChannelNumber     string            `json:"ChannelNumber"`
+	StartDate         *time.Time        `json:"StartDate"`
+	EndDate           *time.Time        `json:"EndDate"`
 	CurrentProgram    *Item             `json:"CurrentProgram"`
 	DateCreated       time.Time         `json:"DateCreated"`
 	ProviderIDs       map[string]string `json:"ProviderIds"`

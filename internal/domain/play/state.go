@@ -54,6 +54,18 @@ type Instance struct {
 	// UserID's; they are not credited with it.
 	Participants []string
 
+	RemoteAddress string
+	Network       Network
+	// InitialPlayMethod is the play method of the first segment.
+	InitialPlayMethod string
+	// Segment is the current stream segment (L15). It ends when another opens,
+	// or with the play.
+	Segment Segment
+	// Now is what only the latest snapshot says, for live activity.
+	Now Gauges
+	// Live is set for live TV.
+	Live *LiveChannel
+
 	// What follows is set when the play closes (L9, L10). Percent is nil for
 	// live TV and for an unknown runtime.
 	Watched, Counted bool
@@ -96,6 +108,9 @@ type State struct {
 	Interrupted EndReason
 	// UnreachableSince is the first failure since the last snapshot.
 	UnreachableSince time.Time
+	// SharedAddresses are private addresses that so many users share that they
+	// cannot be classified: most likely a proxy the server does not know.
+	SharedAddresses []string
 }
 
 // EventKind is what happened to a play.
@@ -108,6 +123,8 @@ const (
 	Rejoined EventKind = "rejoined"
 	// Watched is the first check-in of a play to reach the watched threshold.
 	Reached EventKind = "watched"
+	// Restreamed is a new stream segment of a play (L15).
+	Restreamed EventKind = "stream_change"
 )
 
 // Event is a change to one play, for the adapter to store and announce.
@@ -116,4 +133,6 @@ type Event struct {
 	Play Instance
 	// GapFrom is when a rejoined play had stopped.
 	GapFrom time.Time
+	// Change is set on a stream change.
+	Change *StreamChange
 }
