@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -162,7 +163,7 @@ func TestBroker_SlowSubscriberIsEndedNotWaitedFor(t *testing.T) {
 
 	for range slow.Events() { // what it held, then the end
 	}
-	if slow.Err() != live.ErrOverflow {
+	if !errors.Is(slow.Err(), live.ErrOverflow) {
 		t.Errorf("err = %v", slow.Err())
 	}
 }

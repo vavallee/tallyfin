@@ -65,7 +65,7 @@ type remote struct {
 	polls                     []time.Time
 	pings, dials              int
 	pingTimes, dialTimes      []time.Time
-	method_                   string
+	how                       string
 	stops                     []string
 	messages                  []string
 	stopErr                   error
@@ -156,17 +156,17 @@ func (r *remote) snapshot() []jellyfin.Session {
 }
 
 func (r *remote) methodOrDefault() string {
-	if r.method_ == "" {
+	if r.how == "" {
 		return "DirectPlay"
 	}
-	return r.method_
+	return r.how
 }
 
 // method changes how every playing session is streamed.
 func (r *remote) method(m string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.method_ = m
+	r.how = m
 }
 
 func (r *remote) play(items ...string) {

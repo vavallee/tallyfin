@@ -216,20 +216,31 @@ func (d Deps) events(w http.ResponseWriter, r *http.Request) error {
 				return nil
 			}
 		case <-check.C:
-			again, err := d.Authenticate(r)
-			if err != nil || again.Anonymous() || authz.Decide(again, authz.Route{
-				Method: http.MethodGet, Path: "/api/v1/events", Roles: []authz.Role{authz.Viewer, authz.User},
-				Scope: "activity:read", Data: authz.OwnData,
-			}) != authz.Allow {
-				return nil
-			}
-			next, err := d.scope(r.Context(), again)
-			if err != nil {
+			next, stillAllowed := d.revalidated(r)
+			if !stillAllowed {
 				return nil
 			}
 			sub.SetFilter(next)
 		}
 	}
+}
+
+// eventsRoute is the declaration a stream is held to for as long as it is open.
+var eventsRoute = authz.Route{
+	Method: http.MethodGet, Path: "/api/v1/events", Roles: []authz.Role{authz.Viewer, authz.User},
+	Scope: "activity:read", Data: authz.OwnData,
+}
+
+// revalidated asks again who sent the request of an open stream. It returns
+// the filter for what that caller may see now, and false when the caller may
+// no longer have the stream at all.
+func (d Deps) revalidated(r *http.Request) (live.Filter, bool) {
+	again, err := d.Authenticate(r)
+	if err != nil || again.Anonymous() || authz.Decide(again, eventsRoute) != authz.Allow {
+		return nil, false
+	}
+	filter, err := d.scope(r.Context(), again)
+	return filter, err == nil
 }
 
 func cmpDuration(d, fallback time.Duration) time.Duration {

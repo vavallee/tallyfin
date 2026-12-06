@@ -174,11 +174,8 @@ func New(cfg Config) (*Router, error) {
 	return rt, nil
 }
 
-func (rt *Router) register(route Route) error {
-	key := route.Method + " " + route.Path
-	if _, declared := rt.routes[key]; declared {
-		return fmt.Errorf("route %s is declared twice", key)
-	}
+// checkRoute reports what is wrong with a declaration, apart from who may call it.
+func checkRoute(route Route, key string) error {
 	if route.Handle == nil || !strings.HasPrefix(route.Path, "/") {
 		return errors.New("route " + key + " needs a path and a handler")
 	}
@@ -195,6 +192,17 @@ func (rt *Router) register(route Route) error {
 		if limit != (Limit{}) && (limit.Requests < 1 || limit.Per <= 0 || limit.Burst < 0) {
 			return errors.New("route " + key + ": a limit needs requests and a period")
 		}
+	}
+	return nil
+}
+
+func (rt *Router) register(route Route) error {
+	key := route.Method + " " + route.Path
+	if _, declared := rt.routes[key]; declared {
+		return fmt.Errorf("route %s is declared twice", key)
+	}
+	if err := checkRoute(route, key); err != nil {
+		return err
 	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

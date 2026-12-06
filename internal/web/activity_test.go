@@ -465,13 +465,7 @@ func TestStop_AuditedWithActorAndTarget(t *testing.T) {
 
 	got := w.as("admin", http.MethodGet, "/api/v1/audit")
 
-	var log struct {
-		Items []struct {
-			Action, Target, Outcome string
-			AccountID               int64
-		}
-	}
-	log = decode[struct {
+	log := decode[struct {
 		Items []struct {
 			Action, Target, Outcome string
 			AccountID               int64

@@ -152,9 +152,7 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
-	table = append(table, deps.serverRoutes()...)
-	table = append(table, deps.activityRoutes()...)
-	return table
+	return slices.Concat(table, deps.serverRoutes(), deps.activityRoutes())
 }
 
 type status struct {
