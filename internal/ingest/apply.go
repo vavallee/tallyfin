@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -12,14 +13,22 @@ import (
 // transaction. A failure to store leaves the worker's state as it was, and the
 // worker ends: what is stored is the truth.
 func (w *worker) input(ctx context.Context, in play.Input, s *seen) error {
+	_, err := w.inputEvents(ctx, in, s)
+	return err
+}
+
+// inputEvents is input, and says what the input did to the plays.
+func (w *worker) inputEvents(ctx context.Context, in play.Input, s *seen) ([]play.Event, error) {
 	now := time.Now()
 	state, events := play.Apply(w.state, in, now, w.settings())
 	batch := w.batch(state, events, s)
 	if err := w.lease.Save(ctx, batch); err != nil {
-		return err
+		return nil, err
 	}
-	w.state, w.last = state, batch.Saved.Last
-	return nil
+	before := w.described
+	w.state, w.last, w.described = state, batch.Saved.Last, batch.Saved.Described
+	w.announce(ctx, events, now, before)
+	return events, nil
 }
 
 // batch is what the input changed, as stored: without addresses unless they
@@ -36,16 +45,22 @@ func (w *worker) batch(state play.State, events []play.Event, s *seen) Batch {
 	for id, d := range w.last {
 		last[id] = d
 	}
+	described := maps.Clone(w.described)
+	if described == nil {
+		described = map[string]Description{}
+	}
 	for _, e := range events {
 		switch e.Kind {
 		case play.Opened:
 			b.Descriptions[e.Play.ID] = s.descriptions[e.Play.SessionID]
+			described[e.Play.ID] = s.descriptions[e.Play.SessionID]
 			b.add(e.Play.ID, s.documents[e.Play.SessionID])
 		case play.Rejoined, play.Restreamed:
 			b.add(e.Play.ID, s.documents[e.Play.SessionID])
 		case play.Closed:
 			b.add(e.Play.ID, w.last[e.Play.ID])
 			delete(last, e.Play.ID)
+			delete(described, e.Play.ID)
 		}
 	}
 	for _, p := range state.Open {
@@ -53,7 +68,7 @@ func (w *worker) batch(state play.State, events []play.Event, s *seen) Batch {
 			last[p.ID] = d
 		}
 	}
-	b.Saved = Saved{State: w.persistable(state), Last: last}
+	b.Saved = Saved{State: w.persistable(state), Last: last, Described: described}
 	return b
 }
 

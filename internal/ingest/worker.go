@@ -43,8 +43,16 @@ type worker struct {
 	lease  Lease
 	view   func(id int64, v *view)
 
-	state play.State // in memory, with addresses
-	last  map[string]Document
+	state     play.State // in memory, with addresses
+	last      map[string]Document
+	described map[string]Description // of the open plays
+
+	commands chan command
+	finished chan struct{} // closed when run has returned
+	// announced is when each open play was last announced; stopAsked when a
+	// stop was asked of it; stopSaid the plays whose stop was said ignored.
+	announced, stopAsked map[string]time.Time
+	stopSaid             map[string]bool
 
 	reconcile time.Duration
 	status    Status
@@ -73,6 +81,8 @@ func newWorker(cfg Config, server servers.Server, lease Lease, view func(int64, 
 	return &worker{
 		cfg: cfg, id: server.ID, server: server, conn: cfg.Connect(server), lease: lease, view: view,
 		reconcile: max(reconcile, pollFloor), status: Connecting, last: map[string]Document{},
+		described: map[string]Description{}, commands: make(chan command), finished: make(chan struct{}),
+		announced: map[string]time.Time{}, stopAsked: map[string]time.Time{}, stopSaid: map[string]bool{},
 	}
 }
 
@@ -94,6 +104,8 @@ func (w *worker) run(ctx context.Context) error {
 			return nil
 		case m := <-w.inbox:
 			err = w.message(ctx, m)
+		case c := <-w.commands:
+			err = c.run(ctx)
 		case <-timer.C:
 			err = w.due(ctx)
 		}
@@ -115,6 +127,9 @@ func (w *worker) resume(ctx context.Context) error {
 	w.state, w.last = saved.State, saved.Last
 	if w.last == nil {
 		w.last = map[string]Document{}
+	}
+	if w.described = saved.Described; w.described == nil {
+		w.described = map[string]Description{}
 	}
 	w.state, _ = play.Apply(w.state, play.TallyfinStarted{}, time.Now(), w.settings())
 	return nil
@@ -406,5 +421,5 @@ func (w *worker) derive(now time.Time) Status {
 }
 
 func (w *worker) publish() {
-	w.view(w.id, &view{status: w.status, header: play.Summarise(w.state.Open)})
+	w.view(w.id, &view{status: w.status, header: play.Summarise(w.state.Open), open: w.activity()})
 }

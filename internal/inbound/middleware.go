@@ -196,7 +196,10 @@ func carriesBody(r *http.Request) bool {
 	return false
 }
 
-func (rt *Router) deadline(_ Route, next http.Handler) http.Handler {
+func (rt *Router) deadline(route Route, next http.Handler) http.Handler {
+	if route.Stream {
+		return next
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), rt.cfg.Deadline)
 		defer cancel()

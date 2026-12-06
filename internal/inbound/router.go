@@ -185,6 +185,9 @@ func (rt *Router) register(route Route) error {
 	if err := authz.Validate(route.Access()); err != nil {
 		return err
 	}
+	if route.Stream && route.Method != http.MethodGet {
+		return errors.New("route " + key + ": only a GET may stream")
+	}
 	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
 		return errors.New("route " + key + ": a limit needs an account to count against")
 	}

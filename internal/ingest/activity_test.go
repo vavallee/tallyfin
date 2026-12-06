@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -95,7 +96,7 @@ func TestEvents_OpeningUpdatingAndClosingAreAnnounced(t *testing.T) {
 		got := announced(events)
 
 		if count(got, "play.opened ") != 1 || count(got, "play.updated ") < 1 || count(got, "play.closed ") != 1 ||
-			!slices.IsSorted([]string{got[0][:11], "play.opened"}) || got[0][:11] != "play.opened" {
+			!strings.HasPrefix(got[0], "play.opened ") || !strings.HasPrefix(got[len(got)-1], "play.closed ") {
 			t.Errorf("%v", got)
 		}
 	})

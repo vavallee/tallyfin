@@ -1,11 +1,14 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,14 +48,16 @@ type Config struct {
 type view struct {
 	status Status
 	header play.Header
+	open   []Activity
 }
 
 // Service runs one worker for each server this process holds the lease of.
 type Service struct {
 	cfg Config
 
-	mu    sync.Mutex
-	views map[int64]*view
+	mu      sync.Mutex
+	views   map[int64]*view
+	workers map[int64]*worker
 }
 
 // New returns a service.
@@ -63,7 +68,7 @@ func New(cfg Config) *Service {
 	if cfg.NewID == nil {
 		cfg.NewID = newID
 	}
-	return &Service{cfg: cfg, views: map[int64]*view{}}
+	return &Service{cfg: cfg, views: map[int64]*view{}, workers: map[int64]*worker{}}
 }
 
 // newID is a random version 4 UUID.
@@ -164,19 +169,26 @@ func (s *Service) start(ctx context.Context, wg *sync.WaitGroup, mu *sync.Mutex,
 		return
 	}
 	work, stop := context.WithCancel(ctx)
+	w := newWorker(s.cfg, server, lease, s.show)
 	mu.Lock()
 	workers[server.ID] = running{stop}
 	mu.Unlock()
+	s.mu.Lock()
+	s.workers[server.ID] = w
+	s.mu.Unlock()
 	wg.Go(func() {
 		defer func() {
 			stop()
+			close(w.finished)
+			s.mu.Lock()
+			delete(s.workers, server.ID)
+			s.mu.Unlock()
 			s.show(server.ID, nil)
 			lease.Release()
 			mu.Lock()
 			delete(workers, server.ID)
 			mu.Unlock()
 		}()
-		w := newWorker(s.cfg, server, lease, s.show)
 		if err := w.run(work); err != nil && work.Err() == nil && ctx.Err() == nil {
 			s.cfg.Logger.Error("ingest of a server stopped", "server", server.ID, "error", err)
 		}
@@ -200,14 +212,52 @@ var (
 )
 
 // Activity lists the open plays of the servers this process reads, oldest first.
-func (s *Service) Activity() []Activity { return nil }
+func (s *Service) Activity() []Activity {
+	s.mu.Lock()
+	var all []Activity
+	for _, v := range s.views {
+		all = append(all, v.open...)
+	}
+	s.mu.Unlock()
+	slices.SortFunc(all, func(a, b Activity) int {
+		return cmp.Or(a.Play.StartedAt.Compare(b.Play.StartedAt), strings.Compare(a.Play.ID, b.Play.ID))
+	})
+	return all
+}
 
 // Stop asks the client of an open play to stop, after showing it message when
 // there is one. Whether it did is seen in the next snapshots: the play closes
 // or an event says it did not.
-func (s *Service) Stop(ctx context.Context, playID, message string) error { return nil }
+func (s *Service) Stop(ctx context.Context, playID, message string) error {
+	s.mu.Lock()
+	var holder *worker
+	for id, v := range s.views {
+		if slices.ContainsFunc(v.open, func(a Activity) bool { return a.Play.ID == playID }) {
+			holder = s.workers[id]
+		}
+	}
+	s.mu.Unlock()
+	if holder == nil {
+		return ErrNoPlay
+	}
+	return holder.command(ctx, func(ctx context.Context) (error, error) { return holder.stop(ctx, playID, message), nil })
+}
 
 // CloseOpen closes the open plays of a server as an administrator's action and
 // reports how many. A client that is still playing opens a play again when it
 // next checks in.
-func (s *Service) CloseOpen(ctx context.Context, serverID int64) (int, error) { return 0, nil }
+func (s *Service) CloseOpen(ctx context.Context, serverID int64) (int, error) {
+	s.mu.Lock()
+	holder := s.workers[serverID]
+	s.mu.Unlock()
+	if holder == nil {
+		return 0, ErrNotHeld
+	}
+	var closed int
+	err := holder.command(ctx, func(ctx context.Context) (error, error) {
+		events, err := holder.inputEvents(ctx, play.AdminClose{}, nil)
+		closed = len(events)
+		return nil, err
+	})
+	return closed, err
+}
