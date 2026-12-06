@@ -27,6 +27,9 @@ func Observe(sessions []jellyfin.Session) []play.Session {
 			Position: duration(s.PlayState.PositionTicks), Paused: s.PlayState.IsPaused,
 			CheckIn: s.LastPlaybackCheckIn,
 		}
+		for _, other := range s.AdditionalUsers {
+			out[i].AdditionalUserIDs = append(out[i].AdditionalUserIDs, other.UserID)
+		}
 		if item := s.NowPlayingItem; item != nil {
 			out[i].Item = &play.Item{
 				ID: item.ID, Type: item.Type, ExtraType: item.ExtraType,
