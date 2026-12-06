@@ -18,6 +18,10 @@ type Connection interface {
 	Ping(ctx context.Context) error
 	Sessions(ctx context.Context) ([]jellyfin.Session, error)
 	Subscribe(ctx context.Context, interval time.Duration) (Stream, error)
+	// Stop asks the client of a session to stop; it may ignore the request.
+	Stop(ctx context.Context, session string) error
+	// Message shows text on the screen of a session.
+	Message(ctx context.Context, session, header, text string, shown time.Duration) error
 }
 
 // Stream is an open websocket.
@@ -60,6 +64,8 @@ type Saved struct {
 	State play.State `json:"state"`
 	// Last is the last document seen of each open play, by play id.
 	Last map[string]Document `json:"last,omitempty"`
+	// Described is what was stored once about each open play, by play id.
+	Described map[string]Description `json:"described,omitempty"`
 }
 
 // Document is a session as Jellyfin sent it, cleaned for storage

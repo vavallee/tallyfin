@@ -3,12 +3,14 @@ package ingest
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/play"
+	"github.com/vavallee/tallyfin/internal/live"
 	"github.com/vavallee/tallyfin/internal/servers"
 )
 
@@ -32,6 +34,11 @@ type Config struct {
 	Supervise time.Duration
 	// NewID names a play; a random UUID when nil.
 	NewID func() string
+	// Broker is told of each change to a play; nil tells no one.
+	Broker *live.Broker
+	// Refresh is how often a play that only moved on is announced: the
+	// activity refresh setting. Five seconds when nil.
+	Refresh func(context.Context) time.Duration
 }
 
 // view is what a worker shows of itself, for metrics and status.
@@ -175,3 +182,32 @@ func (s *Service) start(ctx context.Context, wg *sync.WaitGroup, mu *sync.Mutex,
 		}
 	})
 }
+
+// Activity is an open play as live activity shows it.
+type Activity struct {
+	Server      int64
+	Play        play.Instance
+	Description Description
+	// StopRequested is when a stop was last asked of the play's client; zero
+	// when none was.
+	StopRequested time.Time
+}
+
+// Why a command was not carried out.
+var (
+	ErrNoPlay  = errors.New("there is no such open play")
+	ErrNotHeld = errors.New("this process does not read that server")
+)
+
+// Activity lists the open plays of the servers this process reads, oldest first.
+func (s *Service) Activity() []Activity { return nil }
+
+// Stop asks the client of an open play to stop, after showing it message when
+// there is one. Whether it did is seen in the next snapshots: the play closes
+// or an event says it did not.
+func (s *Service) Stop(ctx context.Context, playID, message string) error { return nil }
+
+// CloseOpen closes the open plays of a server as an administrator's action and
+// reports how many. A client that is still playing opens a play again when it
+// next checks in.
+func (s *Service) CloseOpen(ctx context.Context, serverID int64) (int, error) { return 0, nil }

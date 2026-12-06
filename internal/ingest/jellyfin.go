@@ -25,3 +25,11 @@ func (c jellyfinConnection) Subscribe(ctx context.Context, interval time.Duratio
 	}
 	return subscription, nil
 }
+
+func (c jellyfinConnection) Stop(ctx context.Context, session string) error {
+	return c.client.Stop(ctx, session)
+}
+
+func (c jellyfinConnection) Message(ctx context.Context, session, header, text string, shown time.Duration) error {
+	return c.client.Message(ctx, session, header, text, shown)
+}

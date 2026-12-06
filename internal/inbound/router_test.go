@@ -481,3 +481,33 @@ func TestProblem_NotAppendedToAStartedResponse(t *testing.T) {
 		t.Errorf("got %d %q", w.Code, w.Body)
 	}
 }
+
+func TestStream_HasNoHandlerDeadlineAndFlushes(t *testing.T) {
+	var bounded bool
+	var flushErr error
+	r := router(t, inbound.Config{Deadline: time.Millisecond, Routes: []inbound.Route{
+		{Method: http.MethodGet, Path: "/events", Data: authz.NoData, Stream: true, Handle: func(w http.ResponseWriter, req *http.Request) error {
+			_, bounded = req.Context().Deadline()
+			time.Sleep(10 * time.Millisecond)
+			flushErr = http.NewResponseController(w).Flush()
+			_, err := w.Write([]byte("data: x\n\n"))
+			return err
+		}},
+	}})
+
+	w := serve(r, call{target: "/events"})
+
+	if bounded || w.Code != http.StatusOK || flushErr != nil || w.Body.String() != "data: x\n\n" {
+		t.Errorf("bounded %v, flush %v, %d %q", bounded, flushErr, w.Code, w.Body)
+	}
+}
+
+func TestStream_OnlyAGetMayStream(t *testing.T) {
+	_, err := inbound.New(inbound.Config{Routes: []inbound.Route{
+		{Method: http.MethodPost, Path: "/events", Data: authz.NoData, Stream: true, Handle: ok},
+	}})
+
+	if err == nil {
+		t.Error("a streaming POST was accepted")
+	}
+}

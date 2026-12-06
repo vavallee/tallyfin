@@ -51,6 +51,10 @@ type Route struct {
 	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
+	// Stream says the response goes on until the client leaves: no deadline
+	// ends it, and the handler extends the write deadline as it writes. Only a
+	// GET may stream.
+	Stream bool
 	// Networks may call the route without a credential.
 	Networks []netip.Prefix
 }
