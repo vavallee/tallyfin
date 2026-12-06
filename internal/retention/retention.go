@@ -36,6 +36,8 @@ type Store interface {
 	PurgeRawPayloads(ctx context.Context, cutoff time.Time) (int64, error)
 	PurgeAudit(ctx context.Context, cutoff time.Time) (int64, error)
 	PurgePlays(ctx context.Context, cutoff time.Time) (int64, error)
+	// PurgeConnections removes the history of servers' connections.
+	PurgeConnections(ctx context.Context, cutoff time.Time) (int64, error)
 	PurgeFinishedJobs(ctx context.Context, cutoff time.Time) (int64, error)
 }
 
@@ -72,6 +74,7 @@ func steps(store Store, p Policy) []step {
 		addresses,
 		{"raw_payloads_purged", store.PurgeRawPayloads, days(p.RawPayloadDays)},
 		{"audit_events_purged", store.PurgeAudit, days(p.AuditDays)},
+		{"connections_purged", store.PurgeConnections, days(p.AuditDays)},
 		{"jobs_purged", store.PurgeFinishedJobs, finishedJobs},
 	}
 	if p.HistoryDays > 0 {

@@ -1043,18 +1043,18 @@ and C20 tests green; frontend CI live.
 - **Also:** with `TALLYFIN_STORE_ADDRESSES=false`, store no address on a play
   and strip it from raw payloads (from M0.13).
 - **Acceptance tests:**
-  - [ ] `TestIngest_RequestCountsBounded`: over a scripted hour the fake sees one
+  - [x] `TestIngest_RequestCountsBounded`: over a scripted hour the fake sees one
     websocket, at most 61 reconcile polls and no other session call (C19).
-  - [ ] `TestIngest_PollFloorNeverBelow30sInAnyState`.
-  - [ ] `TestIngest_DroppedWebsocketKeepsPlaysOpen` and
+  - [x] `TestIngest_PollFloorNeverBelow30sInAnyState`.
+  - [x] `TestIngest_DroppedWebsocketKeepsPlaysOpen` and
     `…ServerDownClosesAfterServerDownCloseAfter` (C20).
-  - [ ] `TestIngest_CrashMidPlayResumes` (kill the process between snapshots,
+  - [x] `TestIngest_CrashMidPlayResumes` (kill the process between snapshots,
     restart, play continues, `tallyfin_restart` only if the session vanished).
-  - [ ] `TestIngest_TwoReplicasOneWriterPerServer`.
-  - [ ] `TestExclusion_ExcludedUserNotStoredAnywhere` (no play, no raw payload,
+  - [x] `TestIngest_TwoReplicasOneWriterPerServer`.
+  - [x] `TestExclusion_ExcludedUserNotStoredAnywhere` (no play, no raw payload,
     no address after a scripted play; from M1.4).
-  - [ ] `TestRawPayload_NoSecretAndNoDeviceProfile`, `…ExcludedUserNeverStored`.
-  - [ ] Integration (M0.18): a simulated play on each image produces one closed,
+  - [x] `TestRawPayload_NoSecretAndNoDeviceProfile`, `…ExcludedUserNeverStored`.
+  - [x] Integration (M0.18): a simulated play on each image produces one closed,
     counted play with the expected `play_ms` within the receive-latency bound.
 - **Depends on:** M1.4, M1.5, M1.6, M1.7, M0.13.
 - **Legacy:** carries the single write path and per-server loop with changes.
@@ -1064,6 +1064,30 @@ and C20 tests green; frontend CI live.
 - **From M1.1:** a starting server answers calls other than
   `/System/Info/Public` with `rate_limited` or `unavailable`, and may accept the
   websocket: ask the public information before concluding either.
+- **Done with:** the state machine is derived from facts the worker holds
+  (ARCHITECTURE 5.2), not set by transitions. The lease is a connection outside
+  the pool that also makes the writes. `ingest_state` holds the whole state of
+  the play rules as JSON beside the play rows; `play_stream.decision` may be
+  null, which is a decision Jellyfin did not report. The raw payload also drops
+  `NowPlayingQueue`, `NowPlayingQueueFullItems` and `NowViewingItem`, which name
+  other items than the one played, and a string that looks like a link or a
+  header is redacted; `RemoteEndPoint` leaves raw payloads with the address
+  truncation of M0.13. `ingest_connection` is purged with the audit log. The
+  intervals (`sessions_interval` 5 s, `reconcile_interval` 60 s, restart wait 30 s)
+  are constants until the settings of SCOPE 5.2 exist; notification events are
+  not enqueued until M4. The integration test uses the track and 25 s of play, so
+  that the play counts under `min_play_track`; it keeps the plays in memory,
+  because that job has no PostgreSQL.
+- **Not settled:** whether a real client keeps checking in while paused. The
+  simulated player reports what the test says, so it cannot show it; the V9
+  recording has no check-in during a 12 s pause. A client that does not leaves a
+  paused play to end at `last_checkin + checkin_grace` (L8), which would end a
+  long pause as a stop. It needs a recording of the web client paused for
+  longer than `checkin_grace`.
+- **For M1.9:** `Service.Statuses` and `play.Summarise` of each worker's open
+  plays are what live activity and the header need; the worker keeps them
+  private today (`view` in `internal/ingest/service.go`), published to
+  `/metrics` only.
 
 ### M1.9 Live activity API, Server-Sent Events and stream control (M)
 

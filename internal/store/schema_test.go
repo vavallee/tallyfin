@@ -20,6 +20,7 @@ var entities = []string{
 	"jellyfin_user", "person", "account", "account_jellyfin_user", "identity", "session", "api_token", "audit_event",
 	"library", "jellyfin_user_library", "media_item", "media_source", "media_stream",
 	"play", "play_stream", "stream_change", "play_participant", "raw_payload",
+	"ingest_state", "ingest_connection",
 	"notification_agent", "notification_rule", "notification_event", "notification_delivery", "recently_added_pending",
 	"newsletter", "newsletter_issue", "export", "import_run", "setting", "setting_secret", "job", "schedule", "installation",
 }

@@ -21,6 +21,7 @@ func TestRetention_EveryStatementRunsAsTheApplication(t *testing.T) {
 		"raw payloads": func() (int64, error) { return r.PurgeRawPayloads(ctx, old) },
 		"audit":        func() (int64, error) { return r.PurgeAudit(ctx, old) },
 		"plays":        func() (int64, error) { return r.PurgePlays(ctx, old) },
+		"connections":  func() (int64, error) { return r.PurgeConnections(ctx, old) },
 		"jobs":         func() (int64, error) { return r.PurgeFinishedJobs(ctx, old) },
 	} {
 		if changed, err := step(); err != nil || changed != 0 {

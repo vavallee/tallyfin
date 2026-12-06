@@ -307,3 +307,17 @@ func TestClient_AncestorsAreAskedForAUser(t *testing.T) {
 		t.Errorf("%v %v %+v", err, bad, asked)
 	}
 }
+
+func TestPing_ReadsPublicInformationPastAHold(t *testing.T) {
+	c, f, _ := setup(t, fake.Options{State: full()}, "")
+	f.Inject(fake.Fault{Kind: fake.Unavailable, Times: 1})
+	expect(t, "sessions", second(c.Sessions(within(t))), upstream.Unavailable)
+
+	if err := c.Ping(within(t)); err != nil {
+		t.Errorf("Ping: %v", err)
+	}
+	f.Inject(fake.Fault{Kind: fake.StartupPage, Route: "GET /System/Info/Public"})
+	expect(t, "ping", c.Ping(within(t)), upstream.ServerUpgrading)
+}
+
+func second[T any](_ T, err error) error { return err }

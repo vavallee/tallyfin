@@ -232,9 +232,19 @@ to `TALLYFIN_LOG_LEVEL`.
 ## Metrics
 
 `GET /metrics` is in the Prometheus format: requests and their duration by
-route, the Go runtime and the process. Calls to Jellyfin are added once a server
-can be configured. It needs a session
-or a token with `metrics:read` of an `admin` or `viewer`, unless the caller's
+route, the Go runtime and the process, and what the ingest of each server this
+process holds shows (`server` is the server's id):
+
+| Series | Meaning |
+|---|---|
+| `tallyfin_ingest_connection{server,status}` | 1 for the state of the connection (`subscribed`, `degraded`, `down`, `backoff`, `upgrading`, `restarting`, `credential_rejected`, `connecting`) |
+| `tallyfin_streams{server,play_method}` | open plays, by `DirectPlay`, `DirectStream` or `Transcode` |
+| `tallyfin_stream_bandwidth_bits_per_second{server,network}` | estimated bandwidth of open plays on `lan`, `wan` and `unknown` networks; nothing measures it, and plays that report no bitrate are left out |
+| `tallyfin_streams_without_bitrate{server}` | the plays left out of the bandwidth |
+
+Calls to each upstream are counted in `tallyfin_upstream_requests_total`,
+`tallyfin_upstream_request_duration_seconds` and
+`tallyfin_upstream_retries_total`. `/metrics` needs a session or a token with `metrics:read` of an `admin` or `viewer`, unless the caller's
 address is in `TALLYFIN_METRICS_ALLOWED_NETWORKS`. It answers once the owner
 account exists.
 

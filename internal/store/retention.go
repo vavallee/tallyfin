@@ -70,6 +70,10 @@ func (r *Retention) TruncateAddresses(ctx context.Context, cutoff time.Time) (in
 		`update play set remote_address = host(network(set_masklen(remote_address, case family(remote_address) when 4 then 24 else 48 end)))::inet,
 			address_truncated_at = now() where id in (select id from play
 			where remote_address is not null and address_truncated_at is null and started_at < $1 limit $2)`,
+		// A raw payload keeps the address as Jellyfin sent it, so it goes with the
+		// play's: the document is not parsed for a mask.
+		`update raw_payload set document = document - 'RemoteEndPoint' where id in (select id from raw_payload
+			where document ? 'RemoteEndPoint' and received_at < $1 limit $2)`,
 		// No column marks a truncated token, so one already cut is passed over.
 		`update api_token set last_used_address = host(network(set_masklen(last_used_address, case family(last_used_address) when 4 then 24 else 48 end)))::inet
 			where id in (select id from api_token where last_used_at < $1 and last_used_address <>
@@ -87,6 +91,8 @@ func (r *Retention) ForgetAddresses(ctx context.Context, auditCutoff time.Time) 
 	n, err := r.change(ctx, []string{
 		`update session set address = null where id in (select id from session where address is not null limit $1)`,
 		`update play set remote_address = null where id in (select id from play where remote_address is not null limit $1)`,
+		`update raw_payload set document = document - 'RemoteEndPoint'
+			where id in (select id from raw_payload where document ? 'RemoteEndPoint' limit $1)`,
 		`update api_token set last_used_address = null
 			where id in (select id from api_token where last_used_address is not null limit $1)`,
 	})
@@ -118,4 +124,11 @@ func (r *Retention) PurgePlays(ctx context.Context, cutoff time.Time) (int64, er
 func (r *Retention) PurgeFinishedJobs(ctx context.Context, cutoff time.Time) (int64, error) {
 	return r.change(ctx, []string{`delete from job where id in
 		(select id from job where status in ('done', 'failed', 'dead') and created_at < $1 limit $2)`}, cutoff)
+}
+
+// PurgeConnections implements retention.Store.
+func (r *Retention) PurgeConnections(ctx context.Context, cutoff time.Time) (int64, error) {
+	return r.change(ctx, []string{
+		`delete from ingest_connection where id in (select id from ingest_connection where occurred_at < $1 limit $2)`,
+	}, cutoff)
 }

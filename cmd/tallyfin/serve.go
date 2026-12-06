@@ -22,6 +22,8 @@ import (
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
 	"github.com/vavallee/tallyfin/internal/inbound"
+	"github.com/vavallee/tallyfin/internal/ingest"
+	"github.com/vavallee/tallyfin/internal/jellyfin"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/servers"
@@ -88,10 +90,14 @@ type service struct {
 	jobs    *jobs.Runner
 	level   *slog.LevelVar
 
-	settings *settings.Service
-	servers  *servers.Service
-	sync     *serversync.Service
-	metrics  *prometheus.Registry
+	settings  *settings.Service
+	manager   *outbound.Manager
+	install   string
+	ingest    *ingest.Service
+	endIngest func()
+	servers   *servers.Service
+	sync      *serversync.Service
+	metrics   *prometheus.Registry
 }
 
 func serve(ctx context.Context, env config.LookupFunc, std streams) error {
@@ -108,19 +114,13 @@ func serve(ctx context.Context, env config.LookupFunc, std streams) error {
 	err = lifecycle(ctx, parts{
 		database: component{"database", s.openDatabase, s.closeDatabase},
 		jobs:     component{"jobs", s.startJobs, s.stopJobs},
-		ingest:   idle("ingest"),
+		ingest:   component{"ingest", s.startIngest, s.stopIngest},
 		http:     component{"http", s.listen, s.drain},
 	}, s.failed)
 	if err == nil {
 		s.log.Info("stopped")
 	}
 	return err
-}
-
-// idle holds the place of a part that does not exist yet.
-func idle(name string) component {
-	nothing := func(context.Context) error { return nil }
-	return component{name, nothing, nothing}
 }
 
 func (s *service) openDatabase(ctx context.Context) error {
@@ -173,6 +173,7 @@ func (s *service) newServers(ctx context.Context, keys *mac.Ring) (*servers.Serv
 	if err != nil {
 		return nil, err
 	}
+	s.manager, s.install = manager, install
 	configured := servers.New(store.NewServers(s.pool), upstreams, manager, secrets)
 	// s.jobs is started after this and before anything can ask for a sync.
 	s.sync = serversync.New(store.NewDirectory(s.pool), configured, manager,
@@ -344,4 +345,45 @@ func healthcheck(ctx context.Context, env config.LookupFunc) error {
 		return fmt.Errorf("not ready: status %d", response.Status)
 	}
 	return nil
+}
+
+// startIngest starts the workers that read the servers. They run until stopIngest.
+func (s *service) startIngest(ctx context.Context) error {
+	s.ingest = ingest.New(ingest.Config{
+		Servers: s.servers, Store: store.NewIngest(s.pool), Excluder: s.sync, InstallID: s.install,
+		KeepAddresses: s.cfg.StoreAddresses, Logger: s.log,
+		Connect: func(server servers.Server) ingest.Connection {
+			return ingest.Jellyfin(jellyfin.New(s.manager, server.UpstreamID))
+		},
+	})
+	if err := s.metrics.Register(s.ingest); err != nil {
+		return err
+	}
+	running, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.ingest.Run(running)
+	}()
+	s.endIngest = func() {
+		cancel()
+		<-done
+	}
+	return nil
+}
+
+// stopIngest ends the workers, which leave open plays open: the next start
+// takes them up (docs/ARCHITECTURE.md 5.2).
+func (s *service) stopIngest(ctx context.Context) error {
+	stopped := make(chan struct{})
+	go func() {
+		s.endIngest()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
