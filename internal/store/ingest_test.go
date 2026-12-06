@@ -213,3 +213,32 @@ func TestIngestLease_SegmentsAreCutWhereTheyEnd(t *testing.T) {
 		t.Errorf("%v\n got %s\nwant %s\nparticipants %s", err, rows, want, participants)
 	}
 }
+
+func TestLinks_AnAccountsLinkedUsersByServer(t *testing.T) {
+	schema := testdb.NewSchema(t)
+	schema.Migrate(t)
+	pool, app := schema.Pool(t, testdb.RoleOwner), schema.Pool(t, testdb.RoleApp)
+	ctx := t.Context()
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`insert into upstream (id, kind, base_url) overriding system value values (1, 'jellyfin', 'http://jellyfin.invalid'), (2, 'jellyfin', 'http://other.invalid')`)
+	exec(`insert into server (id, upstream_id, name, jellyfin_system_id) overriding system value values (1, 1, 's', 'sys'), (2, 2, 't', 'sys2')`)
+	exec(`insert into jellyfin_user (id, server_id, jellyfin_user_id, name) overriding system value
+		values (1, 1, 'a', 'a'), (2, 1, 'b', 'b'), (3, 2, 'c', 'c')`)
+	exec(`insert into account (id, role, display_name) overriding system value values (1, 'user', 'one'), (2, 'user', 'two')`)
+	exec(`insert into account_jellyfin_user (account_id, user_id) values (1, 1), (1, 3), (2, 2)`)
+
+	got, err := store.NewLinks(app).Linked(ctx, 1)
+	none, noneErr := store.NewLinks(app).Linked(ctx, 99)
+
+	if err != nil || len(got) != 2 || !got[1]["a"] || got[1]["b"] || !got[2]["c"] {
+		t.Errorf("account 1: %v, %v", got, err)
+	}
+	if noneErr != nil || len(none) != 0 {
+		t.Errorf("an account with no links: %v, %v", none, noneErr)
+	}
+}

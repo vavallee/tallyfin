@@ -183,6 +183,8 @@ var probed = map[string]bool{
 	"POST /api/v1/servers": true, "PATCH /api/v1/servers/{id}": true,
 	"DELETE /api/v1/servers/{id}": true, "POST /api/v1/servers/{id}/test": true,
 	"POST /api/v1/servers/{id}/sync": true,
+	// In activity_test.go, which has an activity port to ask.
+	"POST /api/v1/activity/{id}/stop": true, "POST /api/v1/maintenance/close-open-plays": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {

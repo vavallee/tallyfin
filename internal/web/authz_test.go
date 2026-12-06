@@ -136,6 +136,11 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"DELETE /api/v1/servers/{id}":     " servers:write none",
 		"POST /api/v1/servers/{id}/test":  " servers:write none",
 		"POST /api/v1/servers/{id}/sync":  " servers:write none",
+
+		"GET /api/v1/activity":                      "viewer,user activity:read own",
+		"GET /api/v1/events":                        "viewer,user activity:read own",
+		"POST /api/v1/activity/{id}/stop":           " sessions:control all",
+		"POST /api/v1/maintenance/close-open-plays": " sessions:control none",
 	}
 
 	got := map[string]string{}

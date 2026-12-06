@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/live"
 	"github.com/vavallee/tallyfin/internal/testdb"
 	"github.com/vavallee/tallyfin/internal/web"
 )
@@ -12,6 +13,7 @@ import (
 // C13: no GET changes anything but when the session it used was last seen.
 func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 	d := deps()
+	d.Activity, d.Broker = &activityPort{}, live.New(1, 1)
 	d.Ready = map[string]web.Check{"cache": web.WritableDir(t.TempDir())}
 	w := newWorld(t, d)
 	if _, err := w.owner.Exec(t.Context(), `insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes)
@@ -37,7 +39,9 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 	before := testdb.Snapshot(t, w.owner)
 
 	for _, route := range web.Routes(d) {
-		if route.Method != http.MethodGet {
+		// A stream does not end, so a recorder would wait for it for ever; what
+		// it reads is what /api/v1/activity reads.
+		if route.Method != http.MethodGet || route.Stream {
 			continue
 		}
 		if got := w.request(request{method: route.Method, path: route.Path, cookies: cookies}); got.Code != http.StatusOK {

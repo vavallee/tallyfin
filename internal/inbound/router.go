@@ -51,6 +51,10 @@ type Route struct {
 	AddressLimit Limit        // calls a client address may make
 	AnyHost      bool         // answer whatever Host names, for health probes
 	Audit        string       // audit action recorded for each call
+	// Stream says the response goes on until the client leaves: no deadline
+	// ends it, and the handler extends the write deadline as it writes. Only a
+	// GET may stream.
+	Stream bool
 	// Networks may call the route without a credential.
 	Networks []netip.Prefix
 }
@@ -170,16 +174,16 @@ func New(cfg Config) (*Router, error) {
 	return rt, nil
 }
 
-func (rt *Router) register(route Route) error {
-	key := route.Method + " " + route.Path
-	if _, declared := rt.routes[key]; declared {
-		return fmt.Errorf("route %s is declared twice", key)
-	}
+// checkRoute reports what is wrong with a declaration, apart from who may call it.
+func checkRoute(route Route, key string) error {
 	if route.Handle == nil || !strings.HasPrefix(route.Path, "/") {
 		return errors.New("route " + key + " needs a path and a handler")
 	}
 	if err := authz.Validate(route.Access()); err != nil {
 		return err
+	}
+	if route.Stream && route.Method != http.MethodGet {
+		return errors.New("route " + key + ": only a GET may stream")
 	}
 	if route.Limit != (Limit{}) && authz.Public(route.Method, route.Path) {
 		return errors.New("route " + key + ": a limit needs an account to count against")
@@ -188,6 +192,17 @@ func (rt *Router) register(route Route) error {
 		if limit != (Limit{}) && (limit.Requests < 1 || limit.Per <= 0 || limit.Burst < 0) {
 			return errors.New("route " + key + ": a limit needs requests and a period")
 		}
+	}
+	return nil
+}
+
+func (rt *Router) register(route Route) error {
+	key := route.Method + " " + route.Path
+	if _, declared := rt.routes[key]; declared {
+		return fmt.Errorf("route %s is declared twice", key)
+	}
+	if err := checkRoute(route, key); err != nil {
+		return err
 	}
 	rt.routes[key] = route
 	var handler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

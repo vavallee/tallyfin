@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -64,6 +65,31 @@ type remote struct {
 	polls                     []time.Time
 	pings, dials              int
 	pingTimes, dialTimes      []time.Time
+	how                       string
+	stops                     []string
+	messages                  []string
+	stopErr                   error
+	honourStop                bool // a stop request ends the play
+}
+
+func (r *remote) Stop(_ context.Context, session string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.stopErr != nil {
+		return r.stopErr
+	}
+	r.stops = append(r.stops, session)
+	if r.honourStop {
+		r.playing = nil
+	}
+	return nil
+}
+
+func (r *remote) Message(_ context.Context, session, header, text string, _ time.Duration) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.messages = append(r.messages, session+"|"+header+"|"+text)
+	return nil
 }
 
 func newRemote(t *testing.T) *remote { return &remote{t: t, began: time.Now()} }
@@ -111,7 +137,7 @@ func (r *remote) snapshot() []jellyfin.Session {
 			"RemoteEndPoint":      "192.0.2.9",
 			"LastPlaybackCheckIn": time.Now().UTC().Format(time.RFC3339Nano),
 			"PlayState": map[string]any{
-				"PlayMethod": "DirectPlay", "PositionTicks": time.Since(r.began).Nanoseconds() / 100,
+				"PlayMethod": r.methodOrDefault(), "PositionTicks": time.Since(r.began).Nanoseconds() / 100,
 			},
 			"NowPlayingItem": map[string]any{
 				"Id": item, "Name": "Item " + item, "Type": "Movie", "RunTimeTicks": (3 * time.Hour).Nanoseconds() / 100,
@@ -127,6 +153,20 @@ func (r *remote) snapshot() []jellyfin.Session {
 		panic(err)
 	}
 	return sessions
+}
+
+func (r *remote) methodOrDefault() string {
+	if r.how == "" {
+		return "DirectPlay"
+	}
+	return r.how
+}
+
+// method changes how every playing session is streamed.
+func (r *remote) method(m string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.how = m
 }
 
 func (r *remote) play(items ...string) {
@@ -331,6 +371,7 @@ type rig struct {
 	servers  *list
 	excluder *excluder
 	service  *ingest.Service
+	ids      atomic.Int64
 	// connected are the upstream ids connections were made to.
 	mu        sync.Mutex
 	connected []int64
@@ -346,11 +387,17 @@ func (r *rig) upstreams() []int64 {
 func start(t *testing.T, tune func(*ingest.Config)) *rig {
 	t.Helper()
 	r := &rig{remote: newRemote(t), store: &memory{}, servers: oneServer(), excluder: &excluder{}}
-	n := 0
+	r.run(t, tune)
+	return r
+}
+
+// run starts a service on the rig, which may already have had one.
+func (r *rig) run(t *testing.T, tune func(*ingest.Config)) {
+	t.Helper()
 	cfg := ingest.Config{
 		Servers: r.servers, Store: r.store, Excluder: r.excluder, InstallID: "tallyfin",
 		Logger: slog.New(slog.DiscardHandler), KeepAddresses: true,
-		NewID: func() string { n++; return strconv.Itoa(n) },
+		NewID: func() string { return strconv.FormatInt(r.ids.Add(1), 10) },
 		Connect: func(s servers.Server) ingest.Connection {
 			r.mu.Lock()
 			defer r.mu.Unlock()
@@ -372,5 +419,4 @@ func start(t *testing.T, tune func(*ingest.Config)) *rig {
 		cancel()
 		<-done
 	})
-	return r
 }
