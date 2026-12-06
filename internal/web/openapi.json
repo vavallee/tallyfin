@@ -1856,6 +1856,274 @@
           }
         }
       }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "operationId": "listActivity",
+        "summary": "The open plays of every server this process reads, oldest first. An account of the user role gets those of its linked users.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "activity:read",
+        "responses": {
+          "200": {
+            "description": "The open plays.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Activity"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "operationId": "streamEvents",
+        "summary": "Server-Sent Events: play.opened, play.updated, play.closed, play.stop_requested, play.stop_ignored, and resync. Each event has an id; send the last one back as Last-Event-ID to receive what was missed. A resync event says to read /api/v1/activity again. The stream ends when the session or token stops being valid.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "activity:read",
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An event stream. The data of each event is {type, play}.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/activity/{id}/stop": {
+      "post": {
+        "operationId": "stopPlay",
+        "summary": "Ask the client of an open play to stop, after showing it the message if one is given. Jellyfin answers the same whether or not the client obeys, so the answer is that a stop was requested; the play closes, or play.stop_ignored is sent, within seconds.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "sessions:control",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A stop was requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "stop_requested"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "502": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/close-open-plays": {
+      "post": {
+        "operationId": "closeOpenPlays",
+        "summary": "Close the open plays of one server. A client that is still playing opens a play again when it next checks in.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "sessions:control",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "serverId"
+                ],
+                "properties": {
+                  "serverId": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many plays were closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "closed"
+                  ],
+                  "properties": {
+                    "closed": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2180,6 +2448,118 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "required": [
+          "id",
+          "serverId",
+          "userId",
+          "itemId",
+          "state",
+          "startedAt",
+          "positionSeconds",
+          "stream"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serverId": {
+            "type": "integer"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": "object",
+            "description": "How the item was named when it started."
+          },
+          "client": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "lan",
+              "wan",
+              "unknown"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "playing",
+              "paused"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "positionSeconds": {
+            "type": "integer"
+          },
+          "runtimeSeconds": {
+            "type": "integer"
+          },
+          "stream": {
+            "type": "object",
+            "description": "The current stream segment.",
+            "properties": {
+              "playMethod": {
+                "type": "string"
+              },
+              "container": {
+                "type": "string"
+              },
+              "deliveredContainer": {
+                "type": "string"
+              },
+              "video": {
+                "type": "string"
+              },
+              "audio": {
+                "type": "string"
+              },
+              "subtitle": {
+                "type": "string"
+              },
+              "transcodeReasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "bitsPerSecond": {
+                "type": "integer"
+              },
+              "bitrateIsEstimate": {
+                "type": "boolean"
+              }
+            }
+          },
+          "stopRequestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a stop was last asked of the client. The client may ignore it."
           }
         }
       }

@@ -449,7 +449,28 @@ name that was typed or a setting's value. `GET /api/v1/audit` (`admin`,
 
 Server-Sent Events at `/api/v1/events`, authenticated like any route, with
 authorisation re-checked per event against the subscriber's data scope and a
-periodic re-validation of the session. CORS: explicit allowlist of origins,
+periodic re-validation of the session.
+
+`internal/live` holds the broker. Each event gets a position (a start-up epoch
+and a sequence number), which is the SSE `id`; the broker keeps the last 1024
+events and a subscriber holds up to 256 unread. A publisher never waits: a
+subscriber whose buffer is full is ended, and its client reconnects with
+`Last-Event-ID`. A position from another epoch, from the future or older than
+what is kept gets a `resync` event instead. Each subscription has a filter
+(for the `user` role, the plays of the account's linked Jellyfin users, read
+from `account_jellyfin_user`) applied to every event, to the replay as well, and
+replaced on each re-validation, which authenticates the original request again,
+so a revoked session or token, a demotion and a change of links apply to a
+stream already open. A route declared `Stream` has no handler deadline and
+extends the write deadline for each write.
+
+The workers of `internal/ingest` publish: `play.opened`, `play.closed`, a
+`play.updated` for a rejoin, a stream change or a watched threshold at once and
+for other movement at most once per `activity.refresh_seconds`, and
+`play.stop_requested` / `play.stop_ignored` around a stop. The activity list
+reads the open plays each worker publishes in its `view`; a stop and a close run
+as commands on the worker's own goroutine, so they never race with an input.
+Both therefore see only the servers this process holds the lease of (6.3). CORS: explicit allowlist of origins,
 empty by default (B43). `/metrics` requires a token with `metrics:read` or a
 configured network allowlist (B51). The allowlist grants nothing to a relayed
 request whose client is unknown, or under a `Host` that is neither an address

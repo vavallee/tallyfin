@@ -272,9 +272,43 @@ scrape_configs:
 
 `GET /api/v1/settings` (`admin`, `viewer`, scope `settings:read`) lists the
 settings kept in the database, and `PATCH` (`admin`, scope `settings:write`)
-changes those the body names, all or none. There are none yet: each arrives with
-the feature that reads it. Everything on this page above is set by environment
-variables.
+changes those the body names, all or none. Each arrives with the feature that
+reads it; so far:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `activity.refresh_seconds` | 5 (1 to 300) | How often a play that only moved on is announced on `/api/v1/events`. A change of stream, a close, a stop request and an ignored stop are announced at once. |
+
+Everything on this page above is set by environment variables.
+
+## Live activity
+
+`GET /api/v1/activity` lists the open plays of every server this process reads
+(scope `activity:read`; an account of the `user` role gets those of its linked
+Jellyfin users only). No address of a viewer is in the answer, only whether it
+is on the local network. `GET /api/v1/events` streams the same as Server-Sent
+Events (`text/event-stream`): `play.opened`, `play.updated`, `play.closed`,
+`play.stop_requested`, `play.stop_ignored` and `resync`. Each event has an `id`;
+a client that reconnects sends it back as `Last-Event-ID` and receives what it
+missed (the last 1024 events, only those it may see), or `resync` when that is
+no longer possible, which means reading `/api/v1/activity` again. The stream
+asks again who it is for every 30 seconds and ends when the session or token is
+no longer valid. The history is kept in memory: after a restart every client
+gets `resync`. A reverse proxy must not buffer the stream; the response sets
+`X-Accel-Buffering: no`.
+
+`POST /api/v1/activity/{id}/stop` (`admin`, or scope `sessions:control`) asks
+the client of a play to stop, after showing it `{"message": "..."}` if one is
+given (up to 500 characters). Jellyfin answers 204 whether or not the client
+obeys, so the answer is `202 {"status": "stop_requested"}`. Within 15 seconds
+either the play closes, or `play.stop_ignored` is sent. The call is audited as
+`play.stop_requested` with the play as target; the message is not recorded.
+
+`POST /api/v1/maintenance/close-open-plays` with `{"serverId": 1}` (`admin`, or
+scope `sessions:control`) closes the open plays of that server with the end
+reason `admin` and answers how many. A client that is still playing opens a new
+play when it next checks in. It answers 409 for a server this process does not
+read.
 
 A secret setting is never returned, only `configured`. Sending `""` keeps the
 stored value and `null` removes it; for any other setting `null` restores the

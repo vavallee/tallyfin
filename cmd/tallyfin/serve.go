@@ -25,6 +25,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/ingest"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
 	"github.com/vavallee/tallyfin/internal/jobs"
+	"github.com/vavallee/tallyfin/internal/live"
 	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/servers"
 	"github.com/vavallee/tallyfin/internal/serversync"
@@ -95,6 +96,7 @@ type service struct {
 	install   string
 	ingest    *ingest.Service
 	endIngest func()
+	broker    *live.Broker
 	servers   *servers.Service
 	sync      *serversync.Service
 	metrics   *prometheus.Registry
@@ -248,6 +250,9 @@ func (s *service) router() (*inbound.Router, error) {
 		Sync:             s.sync,
 		Metrics:          s.metrics,
 		MetricsNetworks:  s.cfg.MetricsNetworks,
+		Activity:         s.ingest,
+		Broker:           s.broker,
+		Links:            store.NewLinks(s.pool),
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
@@ -347,11 +352,29 @@ func healthcheck(ctx context.Context, env config.LookupFunc) error {
 	return nil
 }
 
+const (
+	// brokerHistory is how many events a client that lost its connection can
+	// still be told of; brokerBuffer how many it may hold unread.
+	brokerHistory = 1024
+	brokerBuffer  = 256
+)
+
+// activityRefresh is the setting of that name; the default when it cannot be read.
+func (s *service) activityRefresh(ctx context.Context) time.Duration {
+	value, err := s.settings.Value(ctx, settings.ActivityRefreshSeconds)
+	seconds, ok := value.(int64)
+	if err != nil || !ok {
+		return 0
+	}
+	return time.Duration(seconds) * time.Second
+}
+
 // startIngest starts the workers that read the servers. They run until stopIngest.
 func (s *service) startIngest(ctx context.Context) error {
+	s.broker = live.New(brokerHistory, brokerBuffer)
 	s.ingest = ingest.New(ingest.Config{
 		Servers: s.servers, Store: store.NewIngest(s.pool), Excluder: s.sync, InstallID: s.install,
-		KeepAddresses: s.cfg.StoreAddresses, Logger: s.log,
+		KeepAddresses: s.cfg.StoreAddresses, Logger: s.log, Broker: s.broker, Refresh: s.activityRefresh,
 		Connect: func(server servers.Server) ingest.Connection {
 			return ingest.Jellyfin(jellyfin.New(s.manager, server.UpstreamID))
 		},

@@ -19,6 +19,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
+	"github.com/vavallee/tallyfin/internal/live"
 	"github.com/vavallee/tallyfin/internal/servers"
 	"github.com/vavallee/tallyfin/internal/serversync"
 	"github.com/vavallee/tallyfin/internal/settings"
@@ -57,6 +58,16 @@ type Deps struct {
 	Settings *settings.Service
 	Servers  *servers.Service
 	Sync     *serversync.Service
+
+	// Activity is the ingest service, Broker what it announces to, and Links
+	// says which Jellyfin users an account may see. Without Activity and
+	// Broker the live routes answer 503.
+	Activity Activity
+	Broker   *live.Broker
+	Links    Links
+	// Revalidate is how often an open event stream asks again who it is for;
+	// thirty seconds when zero.
+	Revalidate time.Duration
 
 	signInByName *inbound.Limiter // set by Routes
 }
@@ -142,6 +153,7 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
 	table = append(table, deps.serverRoutes()...)
+	table = append(table, deps.activityRoutes()...)
 	return table
 }
 

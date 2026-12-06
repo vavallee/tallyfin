@@ -1103,16 +1103,32 @@ and C20 tests green; frontend CI live.
   S §3.12 `get_activity`, `terminate_session`, `delete_temp_sessions`; S §3.13
   activity refresh interval; S §6 rank 2.
 - **Acceptance tests:**
-  - [ ] `TestSSE_EventFilteredByScope` (a principal without access receives
+  - [x] `TestSSE_EventFilteredByScope` (a principal without access receives
     nothing for that play).
-  - [ ] `TestSSE_ResumeFromLastEventID`.
-  - [ ] `TestSSE_RevokedSessionDisconnected`.
-  - [ ] `TestStop_204FromJellyfinReportedAsRequestedNotStopped`.
-  - [ ] `TestStop_AuditedWithActorAndTarget`.
-  - [ ] No data race under `-race` with 100 subscribers.
+  - [x] `TestSSE_ResumeFromLastEventID`.
+  - [x] `TestSSE_RevokedSessionDisconnected`.
+  - [x] `TestStop_204FromJellyfinReportedAsRequestedNotStopped`.
+  - [x] `TestStop_AuditedWithActorAndTarget`.
+  - [x] No data race under `-race` with 100 subscribers.
 - **Depends on:** M1.8, M0.8.
 - **Legacy:** carries SSE with changes (`Last-Event-ID`, per-event
   authorisation). Defect fixed: a data race in the broker.
+- **Done with:** `internal/live` (broker, `TestBroker_NoRaceWithManySubscribers`
+  is the 100-subscriber test), `ingest.Service.Activity/Stop/CloseOpen`, the
+  routes in `internal/web/activity.go`, `inbound.Route.Stream`, the setting
+  `activity.refresh_seconds`, and `store.Links`. The events and the activity list
+  are in memory of the process that holds the lease (ARCHITECTURE 3.7, 6.3), not
+  read from `ingest_state`; with one active replica that is the same set. The
+  description of an open play (title, client, device) is kept in `ingest_state`
+  so that it survives a restart.
+- **Not settled:** whether a real client obeys `Stop` and shows `Message`: the
+  integration job has no simulated client that reacts to either, so `Stop` was
+  tested against a stand-in connection only. Events carry only the play's own
+  user, not its `Participants` (L17), so an account linked to a participant is
+  not told of the play. The `user` role is filtered by linked users only; the
+  library rule of M3.5 is not applied yet.
+- **For M1.12:** the activity page reads `/api/v1/activity` once, then applies
+  events, and reads again on `resync`.
 
 ### M1.10 Image proxy and cache (M)
 

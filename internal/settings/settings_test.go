@@ -212,3 +212,23 @@ func TestNew_RefusesBadDefinitions(t *testing.T) {
 		t.Errorf("this build's definitions: %v", err)
 	}
 }
+
+// S §3.13: the activity refresh interval is how often a play that only moved on
+// is announced; it is bounded so that it can be neither a flood nor a stall.
+func TestDefinitions_ActivityRefreshIsBounded(t *testing.T) {
+	var found settings.Definition
+	for _, d := range settings.Definitions() {
+		if d.Key == settings.ActivityRefreshSeconds {
+			found = d
+		}
+	}
+
+	if found.Key == "" || found.Kind != settings.Int || found.Default != int64(5) {
+		t.Fatalf("definition = %+v", found)
+	}
+	for value, ok := range map[int64]bool{0: false, 1: true, 300: true, 301: false, -5: false} {
+		if err := found.Check(value); (err == nil) != ok {
+			t.Errorf("%d: %v", value, err)
+		}
+	}
+}

@@ -32,9 +32,23 @@ type Definition struct {
 	Check   func(any) error // of a value of the kind; nil accepts any
 }
 
+// ActivityRefreshSeconds is how often a play that only moved on is announced to
+// the clients watching live activity (docs/SCOPE.md 3.13).
+const ActivityRefreshSeconds = "activity.refresh_seconds"
+
 // Definitions are the settings of this build. Each arrives with the code that
 // reads it, so that no setting can be changed to no effect.
-func Definitions() []Definition { return nil }
+func Definitions() []Definition {
+	return []Definition{{
+		Key: ActivityRefreshSeconds, Kind: Int, Default: int64(5),
+		Check: func(v any) error {
+			if n, _ := v.(int64); n < 1 || n > 300 {
+				return errors.New("must be from 1 to 300 seconds")
+			}
+			return nil
+		},
+	}}
+}
 
 // Item is a setting as shown.
 type Item struct {

@@ -123,7 +123,9 @@ func (w *worker) announce(ctx context.Context, events []play.Event, now time.Tim
 	}
 	refresh := defaultRefresh
 	if w.cfg.Refresh != nil {
-		refresh = w.cfg.Refresh(ctx)
+		if configured := w.cfg.Refresh(ctx); configured > 0 {
+			refresh = configured
+		}
 	}
 	for _, p := range w.state.Open {
 		switch asked := w.stopAsked[p.ID]; {
