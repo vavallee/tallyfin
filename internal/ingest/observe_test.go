@@ -2,6 +2,7 @@ package ingest_test
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -15,19 +16,21 @@ func TestObserve_ReadsWhatTheRulesUse(t *testing.T) {
 
 	got := ingest.Observe([]jellyfin.Session{{
 		ID: "s", UserID: "u", DeviceID: "d", LastPlaybackCheckIn: checkIn,
-		NowPlayingItem: &jellyfin.Item{ID: "i", Type: "Video", ExtraType: "BehindTheScenes", RunTimeTicks: 600_000_000},
-		PlayState:      jellyfin.PlayState{PositionTicks: 10_000_000, IsPaused: true},
+		AdditionalUsers: []jellyfin.SessionUser{{UserID: "u2"}},
+		NowPlayingItem:  &jellyfin.Item{ID: "i", Type: "Video", ExtraType: "BehindTheScenes", RunTimeTicks: 600_000_000},
+		PlayState:       jellyfin.PlayState{PositionTicks: 10_000_000, IsPaused: true},
 	}, {ID: "idle"}})
 
 	want := play.Session{
 		ID: "s", UserID: "u", DeviceID: "d", CheckIn: checkIn, Position: time.Second, Paused: true,
+		AdditionalUserIDs: []string{"u2"},
 	}
 	item := play.Item{ID: "i", Type: "Video", ExtraType: "BehindTheScenes", Runtime: time.Minute}
 	if len(got) != 2 || got[0].Item == nil || *got[0].Item != item || got[1].Item != nil {
 		t.Fatalf("%+v", got)
 	}
 	got[0].Item = nil
-	if got[0] != want {
+	if !reflect.DeepEqual(got[0], want) {
 		t.Errorf("%+v", got[0])
 	}
 }

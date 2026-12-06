@@ -43,11 +43,35 @@ func randomInput(r *rand.Rand, now time.Duration) play.Input {
 	return play.Snapshot{Sessions: sessions, Pushed: r.IntN(2) == 0}
 }
 
+// checkAccount is the invariant of L6.
+func checkAccount(t *testing.T, seed uint64, p play.Instance) {
+	t.Helper()
+	parts := []time.Duration{p.PlayedFor, p.PausedFor, p.UnobservedFor}
+	for _, part := range parts {
+		if part < 0 || part%time.Millisecond != 0 {
+			t.Fatalf("seed %d: %v", seed, parts)
+		}
+	}
+	if length := p.StoppedAt.Sub(p.StartedAt); p.PlayedFor+p.PausedFor+p.UnobservedFor != length {
+		t.Fatalf("seed %d: %v of a play of %v, closed as %s", seed, parts, length, p.EndReason)
+	}
+}
+
 // checkPlays fails if two plays are open for one key or one session, or a play
 // closed that was not open, or ended before it began.
-func checkPlays(t *testing.T, seed uint64, open map[string]bool, state play.State, events []play.Event) {
+func checkPlays(t *testing.T, seed uint64, open, reached map[string]bool, state play.State, events []play.Event) {
 	t.Helper()
 	for _, e := range events {
+		if e.Kind == play.Reached {
+			if !open[e.Play.ID] || reached[e.Play.ID] {
+				t.Fatalf("seed %d: reached twice, or when not open: %+v", seed, e.Play)
+			}
+			reached[e.Play.ID] = true
+			continue
+		}
+		if e.Kind == play.Closed {
+			checkAccount(t, seed, e.Play)
+		}
 		switch {
 		case e.Kind == play.Closed && (!open[e.Play.ID] || e.Play.EndReason == "" || e.Play.StoppedAt.Before(e.Play.StartedAt)):
 			t.Fatalf("seed %d: closed %+v (open %v)", seed, e.Play, open[e.Play.ID])
@@ -80,14 +104,15 @@ func TestApply_NeverTwoOpenPlaysForOneKey(t *testing.T) {
 	for seed := range uint64(3000) {
 		r := rand.New(rand.NewPCG(seed, 0)) // #nosec G404 -- reproducible test input
 		tl := newTimeline(t)
-		open := map[string]bool{}
+		open, reached := map[string]bool{}, map[string]bool{}
 		var now time.Duration
 		for range 60 {
-			now += time.Duration(r.IntN(180)) * time.Second
+			// Mostly forwards, sometimes by a clock set back.
+			now += time.Duration(r.Int64N(int64(3*time.Minute))) - 10*time.Second
 
 			events := tl.at(now, randomInput(r, now))
 
-			checkPlays(t, seed, open, tl.state, events)
+			checkPlays(t, seed, open, reached, tl.state, events)
 		}
 	}
 }

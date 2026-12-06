@@ -19,6 +19,9 @@ type Settings struct {
 	ServerDownCloseAfter time.Duration
 	ResumeTolerance      time.Duration
 	RejoinWindow         time.Duration
+	// MinPlayVideo and MinPlayTrack are the least playing that counts (L10).
+	MinPlayVideo, MinPlayTrack time.Duration
+	ContinuedSessionThreshold  time.Duration
 
 	WatchedMode WatchedMode
 	// Thresholds are the server's, with Tallyfin's percentage for tracks.

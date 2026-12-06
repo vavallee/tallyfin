@@ -5,6 +5,8 @@ import "time"
 // Session is what one snapshot shows of one Jellyfin session.
 type Session struct {
 	ID, UserID, DeviceID string
+	// AdditionalUserIDs are the others watching in this session.
+	AdditionalUserIDs []string
 	// Item is what the session is playing; nil when nothing is.
 	Item     *Item
 	Position time.Duration
