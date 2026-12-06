@@ -968,19 +968,26 @@ and C20 tests green; frontend CI live.
   with the watched rule stored on each play.
 - **Implements:** L6, L7, L9, L10, L11, L14, L17; P1, P3; S §5.2.
 - **Acceptance tests:**
-  - [ ] L6 invariant `play_ms + paused_ms + unobserved_ms = stopped_at −
+  - [x] L6 invariant `play_ms + paused_ms + unobserved_ms = stopped_at −
     started_at` as a property test.
-  - [ ] L6: credit stops at `last_checkin + checkin_grace`.
-  - [ ] L7: a 3 s pause inside a 5 s interval counted once with 3 s ± latency.
-  - [ ] L9: server mode table per version (gated by V3); a track needs
+  - [x] L6: credit stops at `last_checkin + checkin_grace`.
+  - [x] L7: a 3 s pause inside a 5 s interval counted once with 3 s ± latency.
+  - [x] L9: server mode table per version (gated by V3); a track needs
     `watched_percent(track)`, 50 by default, in both modes; fixed mode table;
     zero runtime gives not watched and null percent; Live TV "live".
-  - [ ] L10: track under 30 s always counts; 14 s of a 3-minute track kept with
+  - [x] L10: track under 30 s always counts; 14 s of a 3-minute track kept with
     `counted=false`.
-  - [ ] L14, L17: `AdditionalUsers` stored as participants, not credited.
+  - [x] L14, L17: `AdditionalUsers` stored as participants, not credited.
 - **Depends on:** M1.5; gated by V3 for `server` mode.
 - **Legacy:** carries the accounting logic with changes. Defect fixed: each gap
   was rounded to whole seconds and drifted.
+- **Done with:** L11 needs no code: a play's duration is `PlayedFor`.
+  `Participants` are on the play the rules return; storing them is M1.8.
+- **For M1.8:** also persist `State.Stops` and each open play's accounting
+  fields; remove excluded users from `Session.AdditionalUserIDs`. Check on a
+  real server whether a paused client keeps checking in: in the V9 recording the
+  web client sent none during a 12 s pause, and L8 ends a play that stops
+  without one at `last_checkin + checkin_grace`.
 
 ### M1.7 Play domain: stream projection and derived fields (M)
 

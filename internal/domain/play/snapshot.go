@@ -30,6 +30,7 @@ func (a *application) snapshot(in Snapshot) {
 	a.release(shown)
 	a.follow(shown, in.Sessions, c)
 	a.forgetRejoinable()
+	a.forgetStops()
 	a.openNew(shown)
 
 	a.state.LastSnapshot, a.state.UnreachableSince, a.state.Interrupted = a.now, time.Time{}, ""
@@ -87,7 +88,7 @@ func (a *application) follow(shown, all []Session, c continuity) {
 		s, ok := find(shown, p.SessionID)
 		switch {
 		case ok && p.shows(s):
-			a.proceed(p, s)
+			a.proceed(p, s, c.continuous)
 		case !c.continuous:
 			a.close(p, a.state.LastSnapshot, c.reason)
 		case p.replacedIn(all):
@@ -99,17 +100,22 @@ func (a *application) follow(shown, all []Session, c continuity) {
 }
 
 // proceed continues p with what its session shows now.
-func (a *application) proceed(p Instance, s Session) {
+func (a *application) proceed(p Instance, s Session, observed bool) {
 	checkedIn := !s.CheckIn.Equal(p.CheckIn)
 	if checkedIn && a.restarted(p, s) {
 		a.close(p, a.now, Restart)
 		a.open(s)
 		return
 	}
+	a.credit(&p, a.now, observed)
+	if s.Paused && !p.Paused {
+		p.PauseCount++
+	}
 	p.Paused, p.Runtime = s.Paused, s.Item.Runtime
+	p.join(s.AdditionalUserIDs)
 	if checkedIn {
-		p.CheckIn, p.CheckInAt, p.Position = s.CheckIn, a.now, s.Position
-		p.ReachedWatched = p.ReachedWatched || a.settings.reached(p.Class, s.Position, p.Runtime)
+		p.checkIn(s, a.now)
+		a.reach(&p)
 	}
 	if !p.Paused && a.now.Sub(p.CheckInAt) >= a.settings.StaleCloseAfter {
 		a.state.Held = append(a.state.Held, p)
@@ -160,12 +166,23 @@ func (a *application) open(s Session) {
 		ID:        a.settings.NewID(),
 		SessionID: s.ID, UserID: s.UserID, DeviceID: s.DeviceID, ItemID: s.Item.ID,
 		Class: classes[s.Item.Type], Runtime: s.Item.Runtime,
-		StartedAt: a.now, StartPosition: s.Position, Position: s.Position,
-		CheckIn: s.CheckIn, CheckInAt: a.now, Paused: s.Paused,
+		StartedAt: a.now, CreditedTo: a.now, StartPosition: s.Position, Paused: s.Paused,
 	}
+	p.checkIn(s, a.now)
+	p.join(s.AdditionalUserIDs)
+	p.Initial = a.initial(p)
 	p.ReachedWatched = a.settings.reached(p.Class, p.Position, p.Runtime)
-	a.state.Open = append(a.state.Open, p)
 	a.events = append(a.events, Event{Kind: Opened, Play: p})
+	if p.ReachedWatched {
+		a.events = append(a.events, Event{Kind: Reached, Play: p})
+	}
+	a.state.Open = append(a.state.Open, p)
+}
+
+// checkIn takes the client's position, which makes nothing overdue.
+func (p *Instance) checkIn(s Session, now time.Time) {
+	p.CheckIn, p.CheckInAt, p.Position = s.CheckIn, now, s.Position
+	p.OverduePaused, p.OverdueUnobserved = 0, 0
 }
 
 // rejoin reopens a play the same viewer stopped a moment ago at about the same
@@ -184,10 +201,13 @@ func (a *application) rejoin(s Session) bool {
 	p := a.state.Rejoinable[i]
 	a.state.Rejoinable = slices.Delete(a.state.Rejoinable, i, i+1)
 	gapFrom := p.StoppedAt
-	p.SessionID, p.StoppedAt, p.EndReason = s.ID, time.Time{}, ""
-	p.Position, p.CheckIn, p.CheckInAt, p.Paused = s.Position, s.CheckIn, a.now, s.Paused
-	p.ReachedWatched = p.ReachedWatched || a.settings.reached(p.Class, p.Position, p.Runtime)
-	a.state.Open = append(a.state.Open, p)
+	a.credit(&p, a.now, false)
+	p.SessionID, p.StoppedAt, p.EndReason, p.Paused = s.ID, time.Time{}, "", s.Paused
+	p.Watched, p.Counted, p.Percent, p.Rule = false, false, nil, WatchedRule{}
+	p.checkIn(s, a.now)
+	p.join(s.AdditionalUserIDs)
 	a.events = append(a.events, Event{Kind: Rejoined, Play: p, GapFrom: gapFrom})
+	a.reach(&p)
+	a.state.Open = append(a.state.Open, p)
 	return true
 }

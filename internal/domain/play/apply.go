@@ -16,7 +16,11 @@ func DefaultSettings() Settings {
 		ServerDownCloseAfter: 15 * time.Minute,
 		ResumeTolerance:      time.Minute,
 		RejoinWindow:         30 * time.Second,
-		WatchedMode:          ServerMode,
+		MinPlayVideo:         2 * time.Minute,
+		MinPlayTrack:         15 * time.Second,
+
+		ContinuedSessionThreshold: 15 * time.Second,
+		WatchedMode:               ServerMode,
 		Thresholds: Thresholds{
 			MinResumePct: 5, MaxResumePct: 90, MinResumeDuration: 5 * time.Minute,
 			MinAudiobookResume: 5 * time.Minute, MaxAudiobookResume: 5 * time.Minute,
@@ -28,11 +32,14 @@ func DefaultSettings() Settings {
 }
 
 // Apply is the lifecycle of plays on one server: what the state becomes when in
-// happens at now, and which plays changed. It does not modify state.
+// happens at now, and which plays changed. It does not modify state. now is
+// read to the millisecond.
 func Apply(state State, in Input, now time.Time, settings Settings) (State, []Event) {
 	state.Open = slices.Clone(state.Open)
 	state.Held = slices.Clone(state.Held)
 	state.Rejoinable = slices.Clone(state.Rejoinable)
+	state.Stops = slices.Clone(state.Stops)
+	now = now.Truncate(time.Millisecond)
 	a := &application{state: state, now: now, settings: settings}
 	switch in := in.(type) {
 	case Snapshot:
@@ -62,12 +69,12 @@ type application struct {
 	settings Settings
 }
 
-// close ends p. A play cannot end before it began.
+// close counts p's time to at, judges it and ends it.
 func (a *application) close(p Instance, at time.Time, reason EndReason) {
-	if at.Before(p.StartedAt) {
-		at = p.StartedAt
-	}
-	p.StoppedAt, p.EndReason = at, reason
+	a.credit(&p, at, a.continuity().continuous)
+	p.StoppedAt, p.EndReason = p.endAt(at), reason
+	a.settings.judge(&p)
+	a.state.Stops = append(a.state.Stops, Stop{UserID: p.UserID, DeviceID: p.DeviceID, Class: p.Class, At: p.StoppedAt})
 	a.events = append(a.events, Event{Kind: Closed, Play: p})
 	if reason == Stopped {
 		a.state.Rejoinable = append(a.state.Rejoinable, p)

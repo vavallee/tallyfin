@@ -37,6 +37,45 @@ type Instance struct {
 	// ReachedWatched says a check-in got as far as the watched threshold,
 	// which makes a return to the beginning a new play (L5).
 	ReachedWatched bool
+
+	// PlayedFor, PausedFor and UnobservedFor are whole milliseconds and
+	// together are the time from StartedAt to CreditedTo (L6). PlayedFor is the
+	// play's duration (L11).
+	PlayedFor, PausedFor, UnobservedFor time.Duration
+	CreditedTo                          time.Time
+	// OverduePaused and OverdueUnobserved are the parts of PausedFor and
+	// UnobservedFor counted after checkin_grace ran out. They are taken back if
+	// the play turns out to have ended when it did.
+	OverduePaused, OverdueUnobserved time.Duration
+	PauseCount                       int
+	// Initial says the viewer was not continuing from a play just before (L14).
+	Initial bool
+	// Participants are the session's additional users (L17). The play is
+	// UserID's; they are not credited with it.
+	Participants []string
+
+	// What follows is set when the play closes (L9, L10). Percent is nil for
+	// live TV and for an unknown runtime.
+	Watched, Counted bool
+	Percent          *float64
+	Rule             WatchedRule
+}
+
+// WatchedRule is the rule a play was judged by, stored with it (L9).
+type WatchedRule struct {
+	Mode WatchedMode
+	// Thresholds apply in server mode.
+	Thresholds Thresholds
+	// Percent and EndSnap apply in fixed mode.
+	Percent int
+	EndSnap time.Duration
+}
+
+// Stop is when a viewer last stopped playing a class of media (L14).
+type Stop struct {
+	UserID, DeviceID string
+	Class            Class
+	At               time.Time
 }
 
 // State is what the rules remember about one server between inputs.
@@ -47,6 +86,8 @@ type State struct {
 	// Held are plays closed while their session still showed them. The session
 	// opens no new play until it checks in again.
 	Held []Instance
+	// Stops are the stops recent enough that a play now would continue them.
+	Stops []Stop
 	// LastSnapshot is when the last snapshot was received.
 	LastSnapshot time.Time
 	// SocketUp says the websocket has not closed since the last snapshot it sent.
@@ -65,6 +106,8 @@ const (
 	Opened   EventKind = "opened"
 	Closed   EventKind = "closed"
 	Rejoined EventKind = "rejoined"
+	// Watched is the first check-in of a play to reach the watched threshold.
+	Reached EventKind = "watched"
 )
 
 // Event is a change to one play, for the adapter to store and announce.

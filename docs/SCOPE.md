@@ -834,7 +834,9 @@ expect two instances, the first watched.
 interval between non-continuous snapshots is credited entirely to
 `unobserved_ms`. All arithmetic is in integer milliseconds; nothing is rounded
 per interval (the legacy implementation rounded each gap to whole seconds and
-drifted). Tautulli: `play duration = stopped − started − paused_counter` (TT
+drifted): snapshot times are read to the millisecond. The check-in that limits
+an interval is the one known when it began. Time already credited past the point
+where a play turns out to have ended (L8) is taken back, paused time included. Tautulli: `play duration = stopped − started − paused_counter` (TT
 `activity_processor.py:227`). Invariant tested: `play_ms + paused_ms +
 unobserved_ms = stopped_at − started_at`.
 
@@ -842,7 +844,8 @@ unobserved_ms = stopped_at − started_at`.
 transition. Paused time is credited by L6, not by sampling every 60 s as Tautulli
 does (TT `activity_handler.py:197-207`). Pause and unpause are client check-ins
 and arrive as forced snapshots, so a pause shorter than `sessions_interval` is
-still seen when the client reports it. Test: a 3 s pause inside a 5 s interval is
+still seen when the client reports it. A play that is paused when first seen has
+no such transition. Test: a 3 s pause inside a 5 s interval is
 counted once with 3 s ± receive latency.
 
 **L8 End of a play.** An open instance closes when the first of these happens:
@@ -898,7 +901,7 @@ half the runtime by default; Tautulli's default is 85 %.
 
 **L10 Counted plays.** An instance counts as a play when `play_ms ≥
 min_play(class)`. Tracks use `min_play_track` only when runtime ≥ 30 s; shorter
-tracks always count. Instances below the minimum are kept with
+tracks always count; a track of unknown runtime needs the minimum. Instances below the minimum are kept with
 `counted=false`, excluded from history, statistics and notifications by default,
 and visible with a filter (P3; Tautulli drops them, TT
 `activity_processor.py:219-249`). Note: Tautulli's track rule compares a
@@ -950,7 +953,8 @@ maximum over the range, overall and per decision class (TT
 
 **L17 User attribution.** A play belongs to `UserId`. Users in
 `AdditionalUsers` are stored as participants and are not credited in statistics
-by default. Users are matched by Id, never by name (12.0 made usernames
+by default. Everyone seen in the session during the play is a participant. Users
+are matched by Id, never by name (12.0 made usernames
 case-insensitive).
 
 **L18 Time zones.** Timestamps are stored in UTC. Day, hour, weekday and month
