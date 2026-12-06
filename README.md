@@ -1,4 +1,9 @@
-# Tallyfin
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+    <img src="docs/assets/logo-light.png" alt="Tallyfin" width="500">
+  </picture>
+</h1>
 
 Playback monitoring, history, statistics and notifications for
 [Jellyfin](https://jellyfin.org): what [Tautulli](https://tautulli.com) is for

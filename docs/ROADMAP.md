@@ -1106,7 +1106,9 @@ and C20 tests green; frontend CI live.
   document, the application shell and light theme, externalised strings (English
   only), no inline styles (CSP), `rel="noreferrer noopener"` enforced on outbound
   links by a lint rule, no raw-HTML rendering of upstream data enforced by a lint
-  rule; the built app embedded in the binary. CI: `validate (frontend)` job and
+  rule; the logo (`docs/assets/logo-light.png`, `logo-dark.png`, following the
+  theme) in the shell and on the sign-in page; the built app embedded in the
+  binary. CI: `validate (frontend)` job and
   the `frontend` Codecov upload, npm in Dependabot, `javascript-typescript` in
   CodeQL, frontend dependency audit added to `Security Summary`, npm licences in
   the M0.20 gate.
