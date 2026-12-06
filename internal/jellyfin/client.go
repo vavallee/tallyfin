@@ -342,4 +342,7 @@ func (c *Client) Message(ctx context.Context, session, header, text string, show
 
 // Ping reads the public information as a probe: holds and the breaker do not
 // stop it. Its outcome tells a server that is upgrading from one that refuses.
-func (c *Client) Ping(context.Context) error { return errors.New("not implemented") }
+func (c *Client) Ping(ctx context.Context) error {
+	_, err := fetch(ctx, c, c.api.Probe, publicRequest(), publicInfo)
+	return err
+}

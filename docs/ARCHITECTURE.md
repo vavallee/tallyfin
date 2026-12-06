@@ -498,10 +498,16 @@ readable after an item is removed. Re-link (SCOPE.md 3.6) sets
 | `stream_change` | play_id, at, position, changed fields (before, after), cause (`play_method`, `audio_track`, `subtitle_track`, `media_source`, `transcode`, `rejoin`) | |
 | `play_participant` | play_id, jellyfin_user_id | `AdditionalUsers` (L17) |
 | `raw_payload` | id, server_id, received_at, source (`ws`, `poll`, `import`), message type, session id, play_id, Jellyfin's JSON document (`jsonb`), payload hash | many-to-one `play` |
+| `ingest_state` | server_id, the state of the play rules as JSON (`internal/ingest.Saved`: open, held and rejoinable plays, recent stops, the last document of each open play), updated_at | one per server; written in the transaction that writes the plays |
+| `ingest_connection` | server_id, occurred_at, status (the states of 5.1 except `connecting`), outcome of the failure that led there | many per server; purged with the audit log |
 
 Raw payload retention: the per-session JSON document exactly as Jellyfin sent it,
-minus `Capabilities.DeviceProfile` (bulky, no analytic value) and any field on
-the secret list, stored when the session's projection changes plus the first and
+minus `Capabilities.DeviceProfile` (bulky, no analytic value), any field on
+the secret list, any string that looks like a link or a header with a secret in
+it, `NowPlayingQueue`, `NowPlayingQueueFullItems` and `NowViewingItem` (they name
+items other than the one played, which may be in an excluded library), the
+excluded users among `AdditionalUsers`, and `RemoteEndPoint` when addresses are
+not stored; stored when the session's projection changes plus the first and
 last snapshot of each play; deduplicated by hash; default retention 30 days.
 Purpose: re-derive new columns for recent plays after a schema change and debug
 accounting (the legacy design stored a normalised copy, which could not be
@@ -564,12 +570,28 @@ fallback (decision 3).
 ### 5.2 Single writer per server
 
 Each server has one ingest goroutine holding a PostgreSQL advisory lock keyed by
-the server id (not one lock for all servers, as in the legacy design). Snapshots
+the server id (not one lock for all servers, as in the legacy design). The lock
+belongs to a connection of its own, outside the pool, and that connection also
+makes the goroutine's writes: a process that lost the connection has lost the
+lock and can no longer write. Each process lists the servers every 10 s and
+takes the ones no other holds. Snapshots
 are applied in order: `domain/play.Apply` produces the new state and events; the
 adapter writes play rows, stream segments, stream changes and raw payloads in one
-transaction, then enqueues notification events. Open plays are ordinary rows
-(`state='open'`), so a crash loses nothing (legacy defect: an unlogged table was
-emptied by a crash).
+transaction (notification events are enqueued from M4). Open plays are ordinary
+rows (`state='open'`), and the whole state of the rules is written beside them
+in `ingest_state`, so a crash loses nothing (legacy defect: an unlogged table
+was emptied by a crash). A process that starts reads the state and applies
+`TallyfinStarted`: a play whose session is still shown goes on, with the time
+between counted as unobserved; one whose session is gone ends as
+`tallyfin_restart`.
+
+Each connection state of 5.1 is derived from the facts the worker holds (a
+stream is open, the last poll worked, a server answered once, a restart was
+announced, an upgrade was seen, the credential was refused), not set by
+transitions, so that no combination of faults leaves it in a state the table
+does not name. After a failed call to a server that is up, `Ping` reads
+`/System/Info/Public` past holds and the breaker: only it tells an upgrading
+server from one that refuses.
 
 ### 5.3 Tests
 

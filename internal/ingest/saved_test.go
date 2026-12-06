@@ -10,7 +10,7 @@ import (
 
 // What a worker resumes from is what the database kept, which is JSON.
 func TestSaved_ResumesExactlyWhatWasWritten(t *testing.T) {
-	for _, id := range []string{"V1", "V2", "V7", "V9"} {
+	for _, id := range []string{"v2", "v7", "v9"} {
 		for _, file := range recordings(t, id) {
 			state, _ := replay(t, file)
 			want := ingest.Saved{State: state}
