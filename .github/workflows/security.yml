@@ -169,6 +169,7 @@ jobs:
           # A host that is not listed fails the job; allowlist it on purpose.
           egress-policy: block
           allowed-endpoints: >
+            registry.npmjs.org:443
             github.com:443
             api.github.com:443
             objects.githubusercontent.com:443
@@ -216,6 +217,36 @@ jobs:
       - name: Image vulnerabilities (Grype)
         run: grype docker:tallyfin:local --only-fixed --fail-on high
 
+  frontend-audit:
+    name: Frontend Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner (block non-allowlisted egress)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          # A host that is not listed fails the job; allowlist it on purpose.
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            registry.npmjs.org:443
+            nodejs.org:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      # Development dependencies too: they run in CI and in the image build.
+      - name: npm advisories (high and critical)
+        working-directory: web
+        run: npm audit --audit-level=high
+
   licences:
     name: Licence Check
     runs-on: ubuntu-latest
@@ -252,7 +283,6 @@ jobs:
         run: make licences
 
   # Add here when the files exist:
-  #   - web/: npm audit, ESLint security rules and Semgrep ("SAST - Frontend").
   #   - a running server: ZAP baseline ("DAST - ZAP Baseline").
   # Add each new job to `needs` in both jobs below.
 
@@ -268,6 +298,7 @@ jobs:
       - dockerfile-lint
       - container-scan
       - licences
+      - frontend-audit
     if: always()
     steps:
       - name: Harden the runner (block non-allowlisted egress)
@@ -285,6 +316,7 @@ jobs:
           DOCKERFILE_LINT: ${{ needs.dockerfile-lint.result }}
           CONTAINER_SCAN: ${{ needs.container-scan.result }}
           LICENCES: ${{ needs.licences.result }}
+          FRONTEND_AUDIT: ${{ needs.frontend-audit.result }}
         run: |
           {
             echo "## Security Scan Summary"
@@ -295,9 +327,10 @@ jobs:
             echo "| Secrets Scan (Gitleaks, full history) | ${SECRETS_SCAN} |"
             echo "| Dockerfile Lint (Hadolint) | ${DOCKERFILE_LINT} |"
             echo "| Container Scan (Grype) | ${CONTAINER_SCAN} |"
-            echo "| Licence Check (go-licenses) | ${LICENCES} |"
+            echo "| Licence Check (go-licenses, npm lock file) | ${LICENCES} |"
+            echo "| Frontend Audit (npm audit) | ${FRONTEND_AUDIT} |"
           } >> "$GITHUB_STEP_SUMMARY"
-          for result in "$GOVULNCHECK" "$SECRETS_SCAN" "$DOCKERFILE_LINT" "$CONTAINER_SCAN" "$LICENCES"; do
+          for result in "$GOVULNCHECK" "$SECRETS_SCAN" "$DOCKERFILE_LINT" "$CONTAINER_SCAN" "$LICENCES" "$FRONTEND_AUDIT"; do
             if [ "$result" != "success" ]; then
               echo "::error::A security scan did not succeed; see the summary table."
               exit 1
@@ -316,6 +349,7 @@ jobs:
       - dockerfile-lint
       - container-scan
       - licences
+      - frontend-audit
     if: failure() && github.event_name == 'schedule'
     permissions:
       issues: write

@@ -78,10 +78,21 @@ updates:
         update-types:
           - "version-update:semver-major"
 
-  # Add when the files exist:
-  #   - npm, directory "/web", grouped like gomod.
-  #   - docker, directory "/", ignoring minor and major bumps of `golang`: the
-  #     builder image follows go.mod's toolchain (`make go-version-check`).
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
 
   # The Dockerfile's base images.
   - package-ecosystem: docker
@@ -100,6 +111,10 @@ updates:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
+      # The web build stays on the Node line CI uses.
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
 
   # The images compose.example.yaml names.
   - package-ecosystem: docker-compose

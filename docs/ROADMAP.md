@@ -1176,17 +1176,30 @@ and C20 tests green; frontend CI live.
   S §6 translations framework; S §3.13 anonymous redirect for outbound links;
   CI.md "Not here yet" frontend row.
 - **Acceptance tests:**
-  - [ ] Lint fixture: `dangerouslySetInnerHTML` and a target-blank link without
+  - [x] Lint fixture: `dangerouslySetInnerHTML` and a target-blank link without
     `noreferrer` each fail lint.
-  - [ ] `TestEmbed_ServesIndexWithCSPNonceFreeStyles` (no inline style
+  - [x] `TestEmbed_ServesIndexWithCSPNonceFreeStyles` (no inline style
     attributes in the built HTML).
-  - [ ] Contract test: generated client types compile against the current
+  - [x] Contract test: generated client types compile against the current
     OpenAPI document; a drift fails CI.
   - [ ] `validate (frontend)` and the `frontend` flag appear on a pull request;
     then added to the required checks.
 - **Depends on:** M0.8.
 - **Legacy:** carries web tooling, API client, shell, components and stylesheet;
   pages rebuilt.
+- **Done with:** `web/` (Vite, React, TypeScript, Vitest), `internal/webui`
+  (embedded, served for every GET no route matches outside `/api`),
+  `openapi-fetch` and `openapi-msw` typed by the generated `schema.gen.ts`
+  (the mocks are written by hand and type-checked against the document, not
+  generated). Rebuilt rather than carried: the legacy pages, API client and
+  stylesheet were for another API. The logos in `web/src/assets` are 640 px, transparent-background
+  copies of `docs/assets`, which are 1 MB each. The licence gate reads the
+  licence each package declares in the lock file.
+- **Open:** `validate (frontend)` runs and is a required check. Codecov
+  rejects the `frontend` upload, as it does the backend one, until the
+  `CODECOV_TOKEN` secret is set.
+- **For M1.12:** the sign-in page shows the logo and no form, and the activity
+  page is a placeholder.
 
 ### M1.12 Setup wizard, sign-in page and live activity page (L)
 

@@ -511,3 +511,31 @@ func TestStream_OnlyAGetMayStream(t *testing.T) {
 		t.Error("a streaming POST was accepted")
 	}
 }
+
+func appPage() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("the app")) })
+}
+
+func TestFallback_AnswersAGetNoRouteMatches(t *testing.T) {
+	r := router(t, inbound.Config{Fallback: appPage()})
+
+	for _, c := range []call{{target: "/"}, {target: "/activity"}, {target: "/assets/a.js"}, {method: http.MethodHead, target: "/"}} {
+		w := serve(r, c)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") == "" {
+			t.Errorf("%s %s: %d %v", c.method, c.target, w.Code, w.Header())
+		}
+	}
+}
+
+// An unknown API path is not the app's page, and nothing but reading reaches it.
+func TestFallback_NeverAnswersTheAPIOrAChange(t *testing.T) {
+	r := router(t, inbound.Config{Fallback: appPage()})
+
+	for _, c := range []call{{target: "/api"}, {target: "/api/"}, {target: "/api/v1/nothing"}, {method: http.MethodPost, target: "/activity"},
+		{method: http.MethodDelete, target: "/"}} {
+		expectProblem(t, serve(r, c), http.StatusNotFound, "not_found")
+	}
+	if w := serve(r, call{target: "/", host: "evil.example"}); w.Code == http.StatusOK {
+		t.Errorf("a host that is not allowed was answered: %d", w.Code)
+	}
+}

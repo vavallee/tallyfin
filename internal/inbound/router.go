@@ -85,6 +85,9 @@ type Subject struct {
 // Config is what a Router is built from.
 type Config struct {
 	Routes []Route
+	// Fallback answers a GET or HEAD that no route matches, outside /api: the
+	// web app. Nil means such a request is not found.
+	Fallback http.Handler
 	// SetupComplete reports whether the owner account exists. Until it does,
 	// only routes marked DuringSetup answer. Nil means no setup gate.
 	SetupComplete func(context.Context) (bool, error)
@@ -153,7 +156,7 @@ func New(cfg Config) (*Router, error) {
 	for _, host := range cfg.AllowedHosts {
 		rt.hosts[hostName(host)] = true
 	}
-	rt.mux.NotFound(rt.refuse(http.StatusNotFound, "not_found"))
+	rt.mux.NotFound(rt.notFound())
 	rt.mux.MethodNotAllowed(rt.refuse(http.StatusMethodNotAllowed, "method_not_allowed"))
 	rt.routeStages = []routeStage{
 		{"setup", rt.setup},
@@ -263,6 +266,21 @@ func (rt *Router) Registered() []string {
 
 // ServeHTTP implements http.Handler.
 func (rt *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) { rt.handler.ServeHTTP(w, r) }
+
+// notFound answers a request no route matches: with the fallback when it only
+// reads and is not for the API, and otherwise with a problem.
+func (rt *Router) notFound() http.HandlerFunc {
+	refuse := rt.refuse(http.StatusNotFound, "not_found")
+	return func(w http.ResponseWriter, r *http.Request) {
+		reading := r.Method == http.MethodGet || r.Method == http.MethodHead
+		api := r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/")
+		if rt.cfg.Fallback == nil || !reading || api {
+			refuse(w, r)
+			return
+		}
+		rt.cfg.Fallback.ServeHTTP(w, r)
+	}
+}
 
 // match returns the declared route a request is for, or the zero Route.
 func (rt *Router) match(r *http.Request) Route {

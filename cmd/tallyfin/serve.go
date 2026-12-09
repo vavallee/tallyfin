@@ -35,6 +35,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/store"
 	"github.com/vavallee/tallyfin/internal/version"
 	"github.com/vavallee/tallyfin/internal/web"
+	"github.com/vavallee/tallyfin/internal/webui"
 )
 
 // shutdownTimeout is longer than a handler may run, so requests in flight can
@@ -264,6 +265,7 @@ func (s *service) router() (*inbound.Router, error) {
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
+		Fallback:       webui.Handler(webui.Files()),
 		Logger:         s.log,
 		TrustedProxies: s.cfg.TrustedProxies,
 		AllowedHosts:   s.cfg.Hosts(),

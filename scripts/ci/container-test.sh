@@ -72,6 +72,10 @@ check_filesystem() {
   done
 }
 
+check_web_app() {
+  curl -s "http://127.0.0.1:$port/" | grep -q '<div id="root">' || fail "/ is not the web app"
+}
+
 check_healthcheck() {
   compose exec -T tallyfin /tallyfin healthcheck || fail "healthcheck fails on a working service"
   compose stop postgres >/dev/null 2>&1
@@ -97,5 +101,6 @@ for as in 65532 12345; do
   check_filesystem
   echo "ok: UID $as"
 done
+check_web_app
 check_healthcheck
 echo "ok: container"

@@ -4,3 +4,9 @@
 !go.sum
 !cmd
 !internal
+!web
+web/node_modules
+web/coverage
+# Built in the image from web/.
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep

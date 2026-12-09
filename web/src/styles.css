@@ -1,0 +1,111 @@
+/* Logical properties throughout, so a right-to-left language needs no second
+   stylesheet. The colours follow the theme the browser asks for; light is the
+   default. */
+:root {
+  color-scheme: light dark;
+  --plane: #f6f7f9;
+  --surface: #fff;
+  --border: #d9dde3;
+  --ink: #15181d;
+  --ink-muted: #525c6b;
+  --accent: #1660b8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plane: #111316;
+    --surface: #181c22;
+    --border: #2a3038;
+    --ink: #f4f7fb;
+    --ink-muted: #99a4b5;
+    --accent: #5a9ff0;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-inline-size: 320px;
+  background: var(--plane);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  padding-block: 0.4rem;
+  padding-inline: 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.centred {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 100vh;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+}
+
+.sign-in-logo {
+  inline-size: min(320px, 80vw);
+  block-size: auto;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding-block: 0.5rem;
+  padding-inline: 1rem;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.bar-logo {
+  display: block;
+  inline-size: 120px;
+  block-size: auto;
+}
+
+nav a {
+  text-decoration: none;
+}
+
+nav a[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.content {
+  padding: 1rem;
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: -10rem;
+  inset-inline-start: 0.5rem;
+}
+
+.skip:focus {
+  inset-block-start: 0.5rem;
+}

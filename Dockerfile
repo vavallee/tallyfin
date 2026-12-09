@@ -1,11 +1,20 @@
-# Both bases are pinned by digest; Dependabot moves the tag and digest together.
+# Every base is pinned by digest; Dependabot moves the tag and digest together.
 # `make go-version-check` ties the golang tag to go.mod's toolchain.
+# The web app, which the Go build embeds.
+FROM --platform=$BUILDPLATFORM node:22-trixie-slim@sha256:6f138b2427f117f27aa0fedc7bc6bec5b8f028607358adb015545218ba75e15e AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM --platform=$BUILDPLATFORM golang:1.26.11-trixie@sha256:9d04cecbc3a5e9781700b86e19d52cb120f13a4bd201f5efb35de29e4c25ba1d AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd cmd
 COPY internal internal
+COPY --from=web /src/internal/webui/dist internal/webui/dist
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 ARG COMMIT=unknown
