@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,8 +57,21 @@ func (a *activityPort) CloseOpen(_ context.Context, server int64) (int, error) {
 
 // linked says which Jellyfin users each account may see.
 type linked struct {
-	mu sync.Mutex
-	by map[int64]map[int64]map[string]bool
+	mu     sync.Mutex
+	by     map[int64]map[int64]map[string]bool
+	played map[string]bool // by "account/server/item"
+}
+
+func (l *linked) Played(_ context.Context, account, server int64, item string) (bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.played[fmt.Sprintf("%d/%d/%s", account, server, item)], nil
+}
+
+func (l *linked) allow(account, server int64, item string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.played[fmt.Sprintf("%d/%d/%s", account, server, item)] = true
 }
 
 func (l *linked) Linked(_ context.Context, account int64) (map[int64]map[string]bool, error) {

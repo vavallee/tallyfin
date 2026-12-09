@@ -242,3 +242,36 @@ func TestLinks_AnAccountsLinkedUsersByServer(t *testing.T) {
 		t.Errorf("an account with no links: %v, %v", none, noneErr)
 	}
 }
+
+// M1.10: until the catalogue and library rules of M3.5, a user may see the art
+// of an item one of their linked users has played.
+func TestLinks_WhetherAnAccountsUsersPlayedAnItem(t *testing.T) {
+	schema := testdb.NewSchema(t)
+	schema.Migrate(t)
+	pool, app := schema.Pool(t, testdb.RoleOwner), schema.Pool(t, testdb.RoleApp)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`insert into upstream (id, kind, base_url) overriding system value values (1, 'jellyfin', 'http://jellyfin.invalid'), (2, 'jellyfin', 'http://other.invalid')`)
+	exec(`insert into server (id, upstream_id, name, jellyfin_system_id) overriding system value values (1, 1, 's', 'sys'), (2, 2, 't', 'sys2')`)
+	exec(`insert into jellyfin_user (id, server_id, jellyfin_user_id, name) overriding system value values (1, 1, 'a', 'a'), (2, 1, 'b', 'b')`)
+	exec(`insert into account (id, role, display_name) overriding system value values (1, 'user', 'one')`)
+	exec(`insert into account_jellyfin_user (account_id, user_id) values (1, 1)`)
+	exec(`insert into play (server_id, user_id, title, jellyfin_item_id, started_at, last_observed_at, source)
+		values (1, 1, 'mine', 'mine', now(), now(), 'live'), (1, 2, 'theirs', 'theirs', now(), now(), 'live')`)
+	links := store.NewLinks(app)
+
+	for _, c := range []struct {
+		account, server int64
+		item            string
+		want            bool
+	}{{1, 1, "mine", true}, {1, 1, "theirs", false}, {1, 2, "mine", false}, {1, 1, "none", false}, {2, 1, "mine", false}} {
+		got, err := links.Played(t.Context(), c.account, c.server, c.item)
+		if err != nil || got != c.want {
+			t.Errorf("%+v: %v %v", c, got, err)
+		}
+	}
+}
