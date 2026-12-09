@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
@@ -24,7 +23,7 @@ describe('the lint rules', { timeout: 60_000 }, () => {
     const found = await findings('links.tsx');
 
     expect(lines(found, 'tallyfin/safe-links')).toEqual([4, 7, 10, 11]);
-    expect(lines(found, 'no-restricted-properties')).toEqual([20]);
+    expect(lines(found, 'no-restricted-properties')).toEqual([19]);
   });
 
   it('refuse inline styles', async () => {

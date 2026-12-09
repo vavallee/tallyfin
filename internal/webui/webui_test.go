@@ -1,6 +1,7 @@
 package webui_test
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -26,7 +27,7 @@ func built() fstest.MapFS {
 
 func get(h http.Handler, method, path string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), method, path, nil))
 	return w
 }
 

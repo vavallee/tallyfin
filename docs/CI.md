@@ -7,7 +7,13 @@ job, pins each action to a commit SHA, and starts each job with
 that is not on that job's allow-list.
 
 Run `make check` before opening a pull request. It runs the same commands as
-the gating jobs, except the container ones: `make image container-test`.
+the gating jobs, except the container ones (`make image container-test`) and
+`npm audit`. The web app needs Node 22.12 or later.
+
+CodeQL analyses Go and JavaScript/TypeScript. In `web/`, `npm run dev` serves
+the app with its API calls forwarded to a server on port 8080, and `npm run
+openapi` regenerates the API types after `openapi.json` changes. `web/go.mod`
+keeps the Go tool out of `web/node_modules`.
 
 The database tests are **skipped** unless `TALLYFIN_TEST_DATABASE_URL` holds a
 superuser URL of a throwaway PostgreSQL (in CI a missing URL fails them):
@@ -28,6 +34,7 @@ export TALLYFIN_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:55432/tall
 | `validate (Go)` | pull requests | `make cover`: Go tests with coverage, uploaded to Codecov with the `backend` flag. |
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
 | `validate (PostgreSQL 16)` | pull requests, `main` | `make test` against PostgreSQL 16, the oldest supported. The other test jobs use PostgreSQL 18. |
+| `validate (frontend)` | pull requests, `main` | `make web-check`: the web app's lint (type-aware, with the rules of `web/eslint-rules`), a check that `web/src/api/schema.gen.ts` matches `openapi.json`, the type check, tests with coverage uploaded with the `frontend` flag, the build, and the Go test that reads the built page for inline styles and scripts. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
 | `race` | `main` | Same as `validate (Go race)`. |
 | `container tests` | pull requests, `main` | `make image container-test`: builds the image, boots `compose.example.yaml` and checks the running container: `/readyz` answers 200, every UID is the configured one (65532 and another), all capability sets are empty, the process cannot gain privileges, only the data volume is writable, and `tallyfin healthcheck` fails with the database stopped. |
@@ -47,7 +54,8 @@ Runs on pull requests, on `main`, weekly, and on manual dispatch.
 | `Secrets Scan` | Gitleaks over the whole git history, on every event. |
 | `Dockerfile Lint` | Hadolint over every Dockerfile; fails on a warning or worse. |
 | `Container Scan` | Builds the image, uploads its SBOM (software bill of materials, SPDX from Syft) as the artifact `sbom`, and fails on a high or critical Grype finding that has a fixed version. |
-| `Licence Check` | `make licences`: fails when a Go package that is built or tested with has no licence, or one not on the allow-list of GPL-3.0-compatible licences in `scripts/ci/licence-check.sh`. npm packages are added with the web interface (roadmap M1.11). |
+| `Licence Check` | `make licences`: fails when a Go package that is built or tested with has no licence, or one not on the allow-list of GPL-3.0-compatible licences in `scripts/ci/licence-check.sh`. The same for every package of `web/package-lock.json`, by `scripts/ci/npm-licence-check.mjs`. |
+| `Frontend Audit` | `npm audit` on the web app's lock file; fails on a high or critical advisory. |
 | `Security Summary` | Fails when any scan failed or was cancelled. |
 | `Report Scheduled Failure` | Only when the weekly run fails: opens an issue titled "Scheduled security scan failed", or comments on the open one. |
 
@@ -123,5 +131,5 @@ the secret, a failed upload fails the job.
 
 | Addition | Add when |
 |----------|----------|
-| `validate (frontend)` job and the `frontend` Codecov upload; npm in Dependabot; frontend SAST; `javascript-typescript` in CodeQL | `web/` exists |
+| A running-server scan (ZAP baseline) | there is a web interface worth crawling (roadmap M1.12) |
 | Image publishing, release build, tag-triggered `test` | the first release |

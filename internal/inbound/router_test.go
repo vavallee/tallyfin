@@ -512,12 +512,12 @@ func TestStream_OnlyAGetMayStream(t *testing.T) {
 	}
 }
 
-func page() http.Handler {
+func appPage() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("the app")) })
 }
 
 func TestFallback_AnswersAGetNoRouteMatches(t *testing.T) {
-	r := router(t, inbound.Config{Fallback: page()})
+	r := router(t, inbound.Config{Fallback: appPage()})
 
 	for _, c := range []call{{target: "/"}, {target: "/activity"}, {target: "/assets/a.js"}, {method: http.MethodHead, target: "/"}} {
 		w := serve(r, c)
@@ -529,7 +529,7 @@ func TestFallback_AnswersAGetNoRouteMatches(t *testing.T) {
 
 // An unknown API path is not the app's page, and nothing but reading reaches it.
 func TestFallback_NeverAnswersTheAPIOrAChange(t *testing.T) {
-	r := router(t, inbound.Config{Fallback: page()})
+	r := router(t, inbound.Config{Fallback: appPage()})
 
 	for _, c := range []call{{target: "/api"}, {target: "/api/"}, {target: "/api/v1/nothing"}, {method: http.MethodPost, target: "/activity"},
 		{method: http.MethodDelete, target: "/"}} {

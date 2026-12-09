@@ -24,8 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Add "javascript-typescript" when web/ exists.
-        language: ["go"]
+        language: ["go", "javascript-typescript"]
 
     steps:
       - name: Harden the runner (block non-allowlisted egress)

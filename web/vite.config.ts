@@ -14,15 +14,23 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    fs: { allow: ['..'] }, // the logos live in ../docs/assets
     proxy: { '/api': 'http://localhost:8080' },
   },
   test: {
-    environment: 'jsdom',
-    environmentOptions: { jsdom: { url: 'http://tallyfin.test/' } },
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'eslint-rules/**/*.test.ts'],
-    restoreMocks: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'app',
+          environment: 'jsdom',
+          environmentOptions: { jsdom: { url: 'http://tallyfin.test/' } },
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['src/**/*.test.{ts,tsx}'],
+          restoreMocks: true,
+        },
+      },
+      { extends: true, test: { name: 'rules', environment: 'node', include: ['eslint-rules/**/*.test.ts'] } },
+    ],
     coverage: {
       provider: 'v8',
       // Paths from the repository root, which is what Codecov matches.

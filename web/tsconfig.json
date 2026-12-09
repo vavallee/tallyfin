@@ -12,5 +12,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "lint-fixtures", "vite.config.ts"]
+  "include": ["src", "lint-fixtures", "eslint-rules", "vite.config.ts"]
 }
