@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/images"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/ingest"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
@@ -97,6 +99,7 @@ type service struct {
 	ingest    *ingest.Service
 	endIngest func()
 	broker    *live.Broker
+	images    *images.Service
 	servers   *servers.Service
 	sync      *serversync.Service
 	metrics   *prometheus.Registry
@@ -153,6 +156,10 @@ func (s *service) openDatabase(ctx context.Context) error {
 		return err
 	}
 	s.auth = newAuth(accounts, keys, s.cfg.APIEnabled, s.audit)
+	s.images = images.New(images.Config{
+		Dir: filepath.Join(s.cfg.CacheDir, "images"), Logger: s.log,
+		Source: images.Jellyfin(s.servers, s.manager), Enabled: s.cacheImages,
+	})
 	return nil
 }
 
@@ -253,6 +260,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Activity:         s.ingest,
 		Broker:           s.broker,
 		Links:            store.NewLinks(s.pool),
+		Images:           s.images,
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
@@ -358,6 +366,13 @@ const (
 	brokerHistory = 1024
 	brokerBuffer  = 256
 )
+
+// cacheImages is the setting of that name; on when it cannot be read.
+func (s *service) cacheImages(ctx context.Context) bool {
+	value, err := s.settings.Value(ctx, settings.ImagesCache)
+	keep, ok := value.(bool)
+	return err != nil || !ok || keep
+}
 
 // activityRefresh is the setting of that name; the default when it cannot be read.
 func (s *service) activityRefresh(ctx context.Context) time.Duration {

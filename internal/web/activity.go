@@ -40,6 +40,8 @@ type Activity interface {
 // by server.
 type Links interface {
 	Linked(ctx context.Context, accountID int64) (map[int64]map[string]bool, error)
+	// Played reports whether one of them has played the item.
+	Played(ctx context.Context, accountID, serverID int64, item string) (bool, error)
 }
 
 func (d Deps) activityRoutes() []inbound.Route {

@@ -321,3 +321,10 @@ func TestPing_ReadsPublicInformationPastAHold(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+func TestIdentifiersAndImageKindsAreAClosedForm(t *testing.T) {
+	if !jellyfin.IsIdentifier("0123456789abcdef0123456789abcdef") || jellyfin.IsIdentifier("../x") ||
+		!jellyfin.IsImageKind("Logo") || jellyfin.IsImageKind("Chapter") {
+		t.Error("what may go into a path is not as declared")
+	}
+}

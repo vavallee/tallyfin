@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/config"
+	"github.com/vavallee/tallyfin/internal/images"
 	"github.com/vavallee/tallyfin/internal/jobs"
 	"github.com/vavallee/tallyfin/internal/retention"
 	"github.com/vavallee/tallyfin/internal/serversync"
@@ -28,6 +29,19 @@ func retentionKind(cfg config.Config, target retention.Store, report func(map[st
 	}
 }
 
+// purgeKind trims the picture cache once a day.
+func purgeKind(cache *images.Service, report func(removed int)) jobs.Kind {
+	return jobs.Kind{
+		Name: "image.purge", Every: 24 * time.Hour, Timeout: 10 * time.Minute,
+		MaxAttempts: 3, Backoff: 5 * time.Minute, Concurrency: 1,
+		Run: func(ctx context.Context, _ []byte) error {
+			removed, err := cache.Purge(ctx)
+			report(removed)
+			return err
+		},
+	}
+}
+
 // syncKind reads users and libraries again on a schedule and on request.
 func syncKind(cfg config.Config, service *serversync.Service) jobs.Kind {
 	return jobs.Kind{
@@ -42,7 +56,9 @@ func (s *service) startJobs(ctx context.Context) error {
 		Store: store.NewJobs(s.pool), Logger: s.log,
 		Kinds: []jobs.Kind{retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
 			s.log.Info("retention applied", "changed", changed)
-		}), syncKind(s.cfg, s.sync)},
+		}), syncKind(s.cfg, s.sync), purgeKind(s.images, func(removed int) {
+			s.log.Info("picture cache purged", "removed", removed)
+		})},
 	})
 	if err != nil {
 		return err

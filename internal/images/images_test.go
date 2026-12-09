@@ -269,7 +269,7 @@ func TestPurge_RemovesWhatIsUnused(t *testing.T) {
 }
 
 func TestPurge_TrimsToTheSizeLeastRecentlyUsedFirst(t *testing.T) {
-	r := newRig(t, func(c *images.Config) { c.MaxSize = 400 })
+	r := newRig(t, func(c *images.Config) { c.MaxSize = 500 })
 	r.source.set(png+strings.Repeat("x", 100), nil)
 	for _, item := range []string{"one", "two", "three"} {
 		r.get(t, ref(item))

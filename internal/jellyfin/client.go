@@ -346,3 +346,10 @@ func (c *Client) Ping(ctx context.Context) error {
 	_, err := fetch(ctx, c, c.api.Probe, publicRequest(), publicInfo)
 	return err
 }
+
+// IsIdentifier reports whether text has the form of a Jellyfin id, so that it
+// can be part of a path.
+func IsIdentifier(text string) bool { return identifier.MatchString(text) }
+
+// IsImageKind reports whether Image serves pictures of this kind.
+func IsImageKind(kind string) bool { return slices.Contains(imageKinds, kind) }
