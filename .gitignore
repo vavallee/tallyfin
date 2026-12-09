@@ -25,3 +25,7 @@ coverage.html
 
 # Created by scripts/compose-secrets.sh
 /secrets/
+
+# The built web app, embedded in the binary. Only the placeholder is tracked.
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep

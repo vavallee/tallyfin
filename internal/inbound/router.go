@@ -85,6 +85,9 @@ type Subject struct {
 // Config is what a Router is built from.
 type Config struct {
 	Routes []Route
+	// Fallback answers a GET or HEAD that no route matches, outside /api: the
+	// web app. Nil means such a request is not found.
+	Fallback http.Handler
 	// SetupComplete reports whether the owner account exists. Until it does,
 	// only routes marked DuringSetup answer. Nil means no setup gate.
 	SetupComplete func(context.Context) (bool, error)
