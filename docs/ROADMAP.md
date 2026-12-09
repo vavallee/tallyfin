@@ -1192,7 +1192,7 @@ and C20 tests green; frontend CI live.
   `openapi-fetch` and `openapi-msw` typed by the generated `schema.gen.ts`
   (the mocks are written by hand and type-checked against the document, not
   generated). Rebuilt rather than carried: the legacy pages, API client and
-  stylesheet were for another API. The logos in `web/src/assets` are 640 px
+  stylesheet were for another API. The logos in `web/src/assets` are 640 px, transparent-background
   copies of `docs/assets`, which are 1 MB each. The licence gate reads the
   licence each package declares in the lock file.
 - **For M1.12:** the sign-in page shows the logo and no form, and the activity

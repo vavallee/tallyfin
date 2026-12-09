@@ -9,6 +9,8 @@ export const en = {
   'activity.pending': 'Live activity is not shown here yet.',
   'signIn.title': 'Sign in',
   'signIn.pending': 'Signing in from this page is not available yet. Use the API.',
+  'setup.title': 'Set up Tallyfin',
+  'setup.pending': 'Setting up from this page is not available yet. Create the owner account with the API.',
   'notFound.title': 'Page not found',
   'error.title': 'The server did not answer as expected.',
   'error.reference': 'Reference: {id}',
