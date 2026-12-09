@@ -1182,7 +1182,7 @@ and C20 tests green; frontend CI live.
     attributes in the built HTML).
   - [x] Contract test: generated client types compile against the current
     OpenAPI document; a drift fails CI.
-  - [x] `validate (frontend)` and the `frontend` flag appear on a pull request;
+  - [ ] `validate (frontend)` and the `frontend` flag appear on a pull request;
     then added to the required checks.
 - **Depends on:** M0.8.
 - **Legacy:** carries web tooling, API client, shell, components and stylesheet;
@@ -1195,6 +1195,9 @@ and C20 tests green; frontend CI live.
   stylesheet were for another API. The logos in `web/src/assets` are 640 px, transparent-background
   copies of `docs/assets`, which are 1 MB each. The licence gate reads the
   licence each package declares in the lock file.
+- **Open:** `validate (frontend)` runs and is a required check. Codecov
+  rejects the `frontend` upload, as it does the backend one, until the
+  `CODECOV_TOKEN` secret is set.
 - **For M1.12:** the sign-in page shows the logo and no form, and the activity
   page is a placeholder.
 
