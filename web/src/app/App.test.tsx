@@ -43,6 +43,19 @@ describe('the application', () => {
     expectLogo();
   });
 
+  // A new install has no account: the server refuses even /api/v1/me.
+  it('shows the setup page with the logo before the owner account exists', async () => {
+    server.use(
+      raw.get('http://tallyfin.test/api/v1/me', () => HttpResponse.json({ code: 'setup_required', requestId: 'r3' }, { status: 409 })),
+    );
+
+    at('/');
+
+    expect(await screen.findByRole('heading', { name: 'Set up Tallyfin' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expectLogo();
+  });
+
   it('says that an address leads nowhere', async () => {
     server.use(signedIn());
 
