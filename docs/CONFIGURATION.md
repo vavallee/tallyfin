@@ -277,6 +277,7 @@ reads it; so far:
 
 | Key | Default | Meaning |
 |---|---|---|
+| `images.cache` | true | Whether pictures fetched from a server are kept in `TALLYFIN_CACHE_DIR/images`. |
 | `activity.refresh_seconds` | 5 (1 to 300) | How often a play that only moved on is announced on `/api/v1/events`. A change of stream, a close, a stop request and an ignored stop are announced at once. |
 
 Everything on this page above is set by environment variables.
@@ -314,6 +315,24 @@ A secret setting is never returned, only `configured`. Sending `""` keeps the
 stored value and `null` removes it; for any other setting `null` restores the
 default. Secrets are encrypted under the keyring, and `tallyfin rekey` covers
 them. The audit log records which keys changed, not their values.
+
+## Pictures
+
+`GET /api/v1/images/{server}/{item}/{type}?tag=&maxWidth=` (scope
+`catalogue:read`) gives an item's picture; `type` is `Primary`, `Backdrop`,
+`Thumb`, `Logo`, `Banner` or `Art`. Tallyfin builds the Jellyfin address from
+those parts; no address is accepted. The width asked of the server is the next
+of 100, 200, 300, 400, 600, 800, 1200 and 1920 at or above `maxWidth` (600
+without one). Only PNG, JPEG, GIF and WebP are served. An account of the `user`
+role gets the pictures of items its linked Jellyfin users have played, and 404
+for others.
+
+A picture named with a `tag` is served from the cache for a day before the
+server is asked whether it changed, and one without for five minutes. When the
+server cannot be asked, the cached one is served. A daily job removes pictures
+unused for 30 days and then the least recently used until the cache holds 512
+MiB or less. `POST /api/v1/maintenance/clear-cache?kind=images` (`admin`, scope
+`settings:write`) removes all of them.
 
 ## Commands that need less
 

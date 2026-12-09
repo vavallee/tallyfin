@@ -68,6 +68,8 @@ type Deps struct {
 	// Revalidate is how often an open event stream asks again who it is for;
 	// thirty seconds when zero.
 	Revalidate time.Duration
+	// Images is the artwork cache; without it its routes answer 503.
+	Images Images
 
 	signInByName *inbound.Limiter // set by Routes
 }
@@ -152,7 +154,7 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
-	return slices.Concat(table, deps.serverRoutes(), deps.activityRoutes())
+	return slices.Concat(table, deps.serverRoutes(), deps.activityRoutes(), deps.imageRoutes())
 }
 
 type status struct {

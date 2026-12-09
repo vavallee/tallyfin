@@ -1141,12 +1141,22 @@ and C20 tests green; frontend CI live.
   S §3.2 artwork; S §3.12 `pms_image_proxy`, `delete_image_cache`; S §3.13 cache
   images, image proxy.
 - **Acceptance tests:**
-  - [ ] `TestImages_RejectsAnythingButIDsAndKnownTypes`.
-  - [ ] `TestImages_ConditionalRequestReusesCache`.
-  - [ ] `TestImages_UserCannotFetchItemOutsideScope` (data scope hook; rows
+  - [x] `TestImages_RejectsAnythingButIDsAndKnownTypes`.
+  - [x] `TestImages_ConditionalRequestReusesCache`.
+  - [x] `TestImages_UserCannotFetchItemOutsideScope` (data scope hook; rows
     filled in M3.5).
 - **Depends on:** M1.3.
 - **Legacy:** none (legacy proxy not carried).
+- **Done with:** `internal/images` (cache), `internal/web/images.go`, the job
+  `image.purge`, the setting `images.cache`. Jellyfin sends no `ETag` for
+  images, so the server is asked with `If-Modified-Since`; `If-None-Match` is
+  what a browser sends Tallyfin. The size (512 MiB) and age (30 days) of the
+  cache are constants.
+- **For M3.5:** the `user` scope is "an item one of the linked users has
+  played" (`store.Links.Played`). It does not cover a series or season picture
+  of a played episode; the library rule replaces it.
+- **Not settled:** the pictures of a deleted server stay in the cache, and can
+  be served while fresh, until the purge or a clear removes them.
 
 ### M1.11 Web app foundation and frontend CI (L)
 

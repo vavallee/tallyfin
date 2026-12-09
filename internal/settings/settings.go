@@ -36,10 +36,14 @@ type Definition struct {
 // the clients watching live activity (docs/SCOPE.md 3.13).
 const ActivityRefreshSeconds = "activity.refresh_seconds"
 
+// ImagesCache says whether pictures fetched from a server are kept on disk
+// (docs/SCOPE.md 3.13).
+const ImagesCache = "images.cache"
+
 // Definitions are the settings of this build. Each arrives with the code that
 // reads it, so that no setting can be changed to no effect.
 func Definitions() []Definition {
-	return []Definition{{
+	return []Definition{{Key: ImagesCache, Kind: Bool, Default: true}, {
 		Key: ActivityRefreshSeconds, Kind: Int, Default: int64(5),
 		Check: func(v any) error {
 			if n, _ := v.(int64); n < 1 || n > 300 {

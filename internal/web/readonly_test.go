@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 	d := deps()
 	d.Activity, d.Broker = &activityPort{}, live.New(1, 1)
+	d.Images = &pictures{}
 	d.Ready = map[string]web.Check{"cache": web.WritableDir(t.TempDir())}
 	w := newWorld(t, d)
 	if _, err := w.owner.Exec(t.Context(), `insert into api_token (public_id, secret_hmac, key_id, account_id, name, scopes)
@@ -44,7 +46,9 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 		if route.Method != http.MethodGet || route.Stream {
 			continue
 		}
-		if got := w.request(request{method: route.Method, path: route.Path, cookies: cookies}); got.Code != http.StatusOK {
+		// A picture is named by more than a number.
+		path := strings.Replace(route.Path, "{server}/{item}/{type}", "999999/"+itemA+"/Primary", 1)
+		if got := w.request(request{method: route.Method, path: path, cookies: cookies}); got.Code != http.StatusOK {
 			t.Errorf("GET %s = %d %s; a route that does not run proves nothing", route.Path, got.Code, got.Body)
 		}
 	}

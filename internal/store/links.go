@@ -36,3 +36,15 @@ func (l *Links) Linked(ctx context.Context, accountID int64) (map[int64]map[stri
 	}
 	return linked, rows.Err()
 }
+
+// Played reports whether a Jellyfin user linked to the account has played the
+// item.
+func (l *Links) Played(ctx context.Context, accountID, serverID int64, item string) (bool, error) {
+	var played bool
+	err := l.pool.QueryRow(ctx, `select exists (
+		select 1 from play p
+		join account_jellyfin_user a on a.user_id = p.user_id
+		where a.account_id = $1 and p.server_id = $2 and p.jellyfin_item_id = $3)`,
+		accountID, serverID, item).Scan(&played)
+	return played, err
+}
