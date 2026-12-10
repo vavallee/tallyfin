@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -65,6 +66,20 @@ func (p *params) number(name string, fallback, least, most int64) int64 {
 		return fallback
 	}
 	n, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || n < least || n > most {
+		p.refuse(name)
+		return fallback
+	}
+	return n
+}
+
+// count is a number that sizes a page.
+func (p *params) count(name string, fallback, least, most int) int {
+	text := p.values.Get(name)
+	if text == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(text)
 	if err != nil || n < least || n > most {
 		p.refuse(name)
 		return fallback
@@ -149,8 +164,8 @@ func playsQuery(values url.Values) (history.Query, error) {
 
 		Sort:       history.ByDate,
 		Descending: true,
-		Offset:     int(p.number("offset", 0, 0, 1<<31-1)),
-		Limit:      int(p.number("limit", defaultPlays, 1, maxPlays)),
+		Offset:     p.count("offset", 0, 0, math.MaxInt32),
+		Limit:      p.count("limit", defaultPlays, 1, maxPlays),
 	}
 	q.From, q.Until = p.dates()
 	if classes := values.Get("mediaType"); classes != "" {
