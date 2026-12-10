@@ -138,6 +138,8 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"POST /api/v1/servers/{id}/sync":          " servers:write none",
 		"POST /api/v1/libraries/{id}/resync":      " servers:write none",
 		"POST /api/v1/maintenance/regroup":        " history:write none",
+		"GET /api/v1/plays":                       "viewer,user history:read own",
+		"GET /api/v1/plays/{id}":                  "viewer,user history:read own",
 		"GET /api/v1/catalogue/ambiguous-matches": " catalogue:read none",
 
 		"GET /api/v1/activity":                      "viewer,user activity:read own",
