@@ -134,3 +134,11 @@ func regroup(ctx context.Context, tx pgx.Tx, g play.Grouping, server, user int64
 	}
 	return batch.Len(), tx.SendBatch(ctx, batch).Close()
 }
+
+// Delete removes plays that have ended, with their streams, changes,
+// participants and stored documents, and reports how many there were. A play
+// still going is left: its worker is writing it.
+func (h *History) Delete(ctx context.Context, ids []string) (int, error) {
+	gone, err := h.pool.Exec(ctx, `delete from play where id = any($1::uuid[]) and state = 'closed'`, ids)
+	return int(gone.RowsAffected()), err
+}

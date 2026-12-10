@@ -396,7 +396,8 @@ export interface paths {
         get: operations["listPlays"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete ended plays and all that was recorded of them. */
+        delete: operations["deletePlays"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1859,6 +1860,37 @@ export interface operations {
                         filtered: number;
                         durationMs: number;
                         filteredDurationMs: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    deletePlays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many were deleted. A play still going is not. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: number;
                     };
                 };
             };
