@@ -271,3 +271,32 @@ func TestPlay_DetailHasStreamsAndChanges(t *testing.T) {
 		t.Errorf("%s %d %d %d", own, others, missing, junk)
 	}
 }
+
+func TestPlays_DeleteIsAuditedAndForAdministrators(t *testing.T) {
+	h := newHistory(t)
+	remove := func(role, body string) (int, string) {
+		t.Helper()
+		got := h.request(request{method: http.MethodDelete, path: playsPath, body: body, cookies: h.signedIn(role)})
+		if got.Code != http.StatusForbidden {
+			conforms(t, spec(t), http.MethodDelete, playsPath, got)
+		}
+		return got.Code, got.Body.String()
+	}
+	ids := `{"ids":["` + playID(1) + `","` + playID(2) + `","` + playID(5) + `"]}`
+
+	refused, _ := remove("viewer", ids)
+	empty, _ := remove("admin", `{"ids":[]}`)
+	junk, _ := remove("admin", `{"ids":["1"]}`)
+	many, _ := remove("admin", `{"ids":[`+strings.Repeat(`"`+playID(1)+`",`, 1000)+`"`+playID(2)+`"]}`)
+	code, text := remove("admin", ids)
+
+	if refused != http.StatusForbidden || empty != http.StatusBadRequest || junk != http.StatusBadRequest ||
+		many != http.StatusBadRequest || code != http.StatusOK || !strings.Contains(text, `"deleted":2`) {
+		t.Errorf("%d %d %d %d %d %s", refused, empty, junk, many, code, text)
+	}
+	var audited int
+	if err := h.owner.QueryRow(t.Context(), `select count(*) from audit_event where action = 'history.deleted'
+		and target = '2 plays'`).Scan(&audited); err != nil || audited != 1 {
+		t.Errorf("%d audit events, %v", audited, err)
+	}
+}

@@ -190,6 +190,8 @@ var probed = map[string]bool{
 	// In servers_test.go.
 	"POST /api/v1/libraries/{id}/resync": true,
 	"POST /api/v1/maintenance/regroup":   true,
+	// In plays_test.go.
+	"DELETE /api/v1/plays": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {
