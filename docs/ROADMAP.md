@@ -1215,14 +1215,29 @@ and C20 tests green; frontend CI live.
 - **Implements:** S §3.1 `/welcome`, sign-in; S §3.2 all baseline rows (UI);
   S §8; S §6 "stream count in the browser tab title"; C15.
 - **Acceptance tests:**
-  - [ ] Component test per field group with fixture data from M1.1, including
+  - [x] Component test per field group with fixture data from M1.1, including
     a hostile device name and title rendered as text.
-  - [ ] `NotReported` rendered for every field absent in the fixture; never `0`.
-  - [ ] End-to-end (Playwright, against the binary and fake Jellyfin): setup,
+  - [x] `NotReported` rendered for every field absent in the fixture; never `0`.
+  - [x] End-to-end (Playwright, against the binary and fake Jellyfin): setup,
     add server, a scripted play appears within one SSE event, stop dialog shows
     "stop requested".
 - **Depends on:** M1.9, M1.10, M1.11.
 - **Legacy:** components carried (M1.11); pages rebuilt.
+- **Done with:** `web/src/pages` (`/welcome`, sign-in, activity),
+  `web/src/components`, `web/src/api/activity.ts` (events), `test/e2e` and
+  `web/e2e`, the `end-to-end` CI job. `GET /api/v1/activity` gained per-track
+  video, audio and subtitle detail, speed and progress of a transcode, the live
+  TV channel, the client version, the viewer's address (not for the `user`
+  role), and the friendly name and archived mark. New:
+  `GET /api/v1/activity/{id}/stream-info`, for administrators. The component
+  fixtures are what that route answers for the M1.1 recordings
+  (`web/src/test/fixtures/activity.json`, checked by a Go test); they hold no
+  episode or music play and no named streams, so those field groups are tested
+  with hand-written fixtures typed by the document.
+- **Open:** no user avatar (S §3.2): it needs a Jellyfin endpoint for user
+  pictures, which Tallyfin does not call yet. Nothing sets a friendly name or
+  archives a user until M3. The platform icon is one of four drawn kinds,
+  chosen from the client's name.
 
 ## 6. M2 History and statistics
 

@@ -35,6 +35,7 @@ export TALLYFIN_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:55432/tall
 | `validate (Go race)` | pull requests | `make test-race`: Go tests under the race detector. |
 | `validate (PostgreSQL 16)` | pull requests, `main` | `make test` against PostgreSQL 16, the oldest supported. The other test jobs use PostgreSQL 18. |
 | `validate (frontend)` | pull requests, `main` | `make web-check`: the web app's lint (type-aware, with the rules of `web/eslint-rules`), a check that `web/src/api/schema.gen.ts` matches `openapi.json`, the type check, tests with coverage uploaded with the `frontend` flag, the build, and the Go test that reads the built page for inline styles and scripts. |
+| `end-to-end` | pull requests, `main` | `make e2e`: the built binary and the fake Jellyfin (`test/e2e/fakejellyfin`), driven by Playwright (`web/e2e`) in the runner's Chrome: setup, adding a server, a play appearing, a stop requested. |
 | `test` | `main` | Same as `validate (Go)`. Its upload is the base that pull requests are compared against. |
 | `race` | `main` | Same as `validate (Go race)`. |
 | `container tests` | pull requests, `main` | `make image container-test`: builds the image, boots `compose.example.yaml` and checks the running container: `/readyz` answers 200, every UID is the configured one (65532 and another), all capability sets are empty, the process cannot gain privileges, only the data volume is writable, and `tallyfin healthcheck` fails with the database stopped. |

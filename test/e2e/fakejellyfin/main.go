@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"time"
 
-	jellyfinfake "github.com/vavallee/tallyfin/internal/testfake/jellyfin"
 	"github.com/vavallee/tallyfin/internal/testfake/fixture"
+	jellyfinfake "github.com/vavallee/tallyfin/internal/testfake/jellyfin"
 )
 
 func main() {
@@ -25,20 +25,22 @@ func main() {
 	})
 	defer fake.Close()
 
-	mux := http.NewServeMux()
-	// The server to add in the setup wizard.
-	mux.HandleFunc("GET /server", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = fmt.Fprintf(w, `{"url":%q,"apiKey":%q}`, fake.URL(), jellyfinfake.APIKey)
-	})
-	mux.HandleFunc("POST /play", func(w http.ResponseWriter, r *http.Request) {
-		err := fake.Set(r.Context(), jellyfinfake.State{Sessions: []jellyfinfake.Session{{
-			UserID: user.ID, User: user.Name, Client: "Jellyfin Web", Device: "Firefox", DeviceID: "e2e-device",
-			Address: "192.0.2.10", Item: &item, Position: time.Minute,
-		}}})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+	handle := func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /server": // the server to add in the setup wizard
+			_, _ = fmt.Fprintf(w, `{"url":%q,"apiKey":%q}`, fake.URL(), jellyfinfake.APIKey)
+		case "POST /play":
+			err := fake.Set(r.Context(), jellyfinfake.State{Sessions: []jellyfinfake.Session{{
+				UserID: user.ID, User: user.Name, Client: "Jellyfin Web", Device: "Firefox", DeviceID: "e2e-device",
+				Address: "192.0.2.10", Item: &item, Position: time.Minute,
+			}}})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+			}
+		default:
+			http.NotFound(w, r)
 		}
-	})
-	server := &http.Server{Addr: *control, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	}
+	server := &http.Server{Addr: *control, Handler: http.HandlerFunc(handle), ReadHeaderTimeout: 5 * time.Second}
 	log.Print(server.ListenAndServe())
 }
