@@ -175,7 +175,7 @@ func TestPlays_ArchivedAreLeftOutUnlessNamed(t *testing.T) {
 func TestPlays_SortFieldOutsideClosedSetRefused(t *testing.T) {
 	h := newHistory(t)
 	for _, query := range []string{
-		"sort=remote_address;drop+table+play", "sort=id", "order=sideways", "limit=0", "limit=201", "offset=-1",
+		"sort=remote_address%3Bdrop+table+play", "sort=id", "order=sideways", "limit=0", "limit=201", "offset=-1",
 		"startDate=yesterday", "timeZone=Nowhere/City", "mediaType=film", "decision=maybe", "counted=maybe",
 		"grouping=2", "userId=alice", "groupId=1", "providerId=Tmdb", "search=" + strings.Repeat("a", 201),
 	} {

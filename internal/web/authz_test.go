@@ -231,3 +231,16 @@ func TestMe_SessionHasAnEmptyScopeList(t *testing.T) {
 		t.Errorf("me = %s", w.Body)
 	}
 }
+
+// /me answers from the whole route table, not the part declared beside it.
+func TestMe_ListsRoutesOfEveryGroup(t *testing.T) {
+	_, call := serveAs(t, deps())
+
+	body := call("admin", http.MethodGet, "/api/v1/me").Body.String()
+
+	for _, path := range []string{"/api/v1/servers", "/api/v1/activity", "/api/v1/images/", "/api/v1/plays"} {
+		if !strings.Contains(body, path) {
+			t.Errorf("no %s in %s", path, body)
+		}
+	}
+}

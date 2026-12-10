@@ -13,6 +13,8 @@
 package main
 
 import (
+	_ "time/tzdata" // the image has no zone files to rely on
+
 	"context"
 	"errors"
 	"fmt"

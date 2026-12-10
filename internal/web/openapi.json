@@ -1857,6 +1857,331 @@
         }
       }
     },
+    "/api/v1/plays": {
+      "get": {
+        "operationId": "listPlays",
+        "summary": "Recorded plays, grouped or not, with totals.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "history:read",
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grandparentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct_play",
+                "copy",
+                "transcode"
+              ]
+            }
+          },
+          {
+            "name": "counted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeActivity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "date",
+                "started",
+                "stopped",
+                "duration",
+                "paused",
+                "user",
+                "ip",
+                "platform",
+                "product",
+                "player",
+                "title"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded plays, grouped or not, with totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items",
+                    "total",
+                    "filtered",
+                    "durationMs",
+                    "filteredDurationMs"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Play"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "filtered": {
+                      "type": "integer"
+                    },
+                    "durationMs": {
+                      "type": "integer"
+                    },
+                    "filteredDurationMs": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/plays/{id}": {
+      "get": {
+        "operationId": "getPlay",
+        "summary": "One play with its streams and their changes.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "history:read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One play with its streams and their changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{id}/resync": {
       "post": {
         "operationId": "resyncLibrary",
@@ -2547,6 +2872,407 @@
       }
     },
     "schemas": {
+      "Play": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "groupCount",
+          "playIds",
+          "serverId",
+          "userId",
+          "user",
+          "userArchived",
+          "itemId",
+          "title",
+          "item",
+          "mediaType",
+          "startedAt",
+          "stoppedAt",
+          "playMs",
+          "pausedMs",
+          "percent",
+          "watched",
+          "counted",
+          "open",
+          "decision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "groupCount": {
+            "type": "integer"
+          },
+          "playIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serverId": {
+            "type": "integer"
+          },
+          "userId": {
+            "type": "integer"
+          },
+          "user": {
+            "type": "string"
+          },
+          "friendlyName": {
+            "type": "string"
+          },
+          "userArchived": {
+            "type": "boolean"
+          },
+          "libraryId": {
+            "type": "integer"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "item": {
+            "type": "object"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "clientVersion": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stoppedAt": {
+            "type": [
+          "string",
+          "null"
+        ],
+            "format": "date-time"
+          },
+          "playMs": {
+            "type": "integer"
+          },
+          "pausedMs": {
+            "type": "integer"
+          },
+          "percent": {
+            "type": [
+          "number",
+          "null"
+        ]
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "counted": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "liveChannel": {
+            "type": "string"
+          },
+          "liveProgram": {
+            "type": "string"
+          }
+        }
+      },
+      "PlayDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "groupCount",
+          "playIds",
+          "serverId",
+          "userId",
+          "user",
+          "userArchived",
+          "itemId",
+          "title",
+          "item",
+          "mediaType",
+          "startedAt",
+          "stoppedAt",
+          "playMs",
+          "pausedMs",
+          "percent",
+          "watched",
+          "counted",
+          "open",
+          "decision",
+          "unobservedMs",
+          "pauseCount",
+          "startPositionTicks",
+          "finalPositionTicks",
+          "runtimeTicks",
+          "streams",
+          "changes",
+          "participants"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "groupCount": {
+            "type": "integer"
+          },
+          "playIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "serverId": {
+            "type": "integer"
+          },
+          "userId": {
+            "type": "integer"
+          },
+          "user": {
+            "type": "string"
+          },
+          "friendlyName": {
+            "type": "string"
+          },
+          "userArchived": {
+            "type": "boolean"
+          },
+          "libraryId": {
+            "type": "integer"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "item": {
+            "type": "object"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "client": {
+            "type": "string"
+          },
+          "clientVersion": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stoppedAt": {
+            "type": [
+          "string",
+          "null"
+        ],
+            "format": "date-time"
+          },
+          "playMs": {
+            "type": "integer"
+          },
+          "pausedMs": {
+            "type": "integer"
+          },
+          "percent": {
+            "type": [
+          "number",
+          "null"
+        ]
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "counted": {
+            "type": "boolean"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "liveChannel": {
+            "type": "string"
+          },
+          "liveProgram": {
+            "type": "string"
+          },
+          "unobservedMs": {
+            "type": "integer"
+          },
+          "pauseCount": {
+            "type": "integer"
+          },
+          "startPositionTicks": {
+            "type": [
+          "integer",
+          "null"
+        ]
+          },
+          "finalPositionTicks": {
+            "type": [
+          "integer",
+          "null"
+        ]
+          },
+          "runtimeTicks": {
+            "type": [
+          "integer",
+          "null"
+        ]
+          },
+          "mediaSourceId": {
+            "type": "string"
+          },
+          "endReason": {
+            "type": "string"
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayStream"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayChange"
+            }
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PlayStream": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "segment",
+          "from",
+          "to",
+          "source",
+          "delivered",
+          "transcodeReasons"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "segment": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": [
+          "string",
+          "null"
+        ],
+            "format": "date-time"
+          },
+          "source": {
+            "type": "object"
+          },
+          "delivered": {
+            "type": "object"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "transcodeReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hardware": {
+            "type": "string"
+          }
+        }
+      },
+      "PlayChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "positionTicks",
+          "changes",
+          "cause"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "positionTicks": {
+            "type": [
+          "integer",
+          "null"
+        ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "cause": {
+            "type": "string"
+          }
+        }
+      },
       "Match": {
         "type": "object",
         "additionalProperties": false,
