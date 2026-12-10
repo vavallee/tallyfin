@@ -41,6 +41,8 @@ func (h *harnessCatalogue) Completed(context.Context, int64, time.Time, bool) er
 
 func (h *harnessCatalogue) Link(context.Context, int64) error { return nil }
 
+func (h *harnessCatalogue) Relink(context.Context, int64) error { return nil }
+
 type harnessServer struct{ catalogue.Servers }
 
 func (harnessServer) List(context.Context) ([]servers.Server, error) {

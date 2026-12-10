@@ -76,6 +76,9 @@ type Store interface {
 	// Link joins items to their parents and plays to their items, and marks
 	// removed the items of libraries no longer listed.
 	Link(ctx context.Context, serverID int64) error
+	// Relink moves the history of removed items to the one item that matches.
+	Relink(ctx context.Context, serverID int64) error
+	Ambiguous(ctx context.Context) ([]Ambiguity, error)
 }
 
 // Servers is what is asked of servers.Service.
@@ -130,19 +133,24 @@ func (s *Service) enqueue(ctx context.Context, dedupeKey string, p Payload) (boo
 // Run is the job that reads what is due: what changed since the last pass, and
 // weekly everything.
 func (s *Service) Run(ctx context.Context, payload []byte) error {
-	return s.each(ctx, payload, s.pass)
+	// Re-linking waits until a server's libraries have all been read: a second
+	// candidate may be in one not yet read.
+	return s.each(ctx, payload, s.pass, s.store.Relink)
 }
 
 // RunRecent is the job that looks for what was lately added.
 func (s *Service) RunRecent(ctx context.Context, payload []byte) error {
-	return s.each(ctx, payload, s.recent)
+	return s.each(ctx, payload, s.recent, func(context.Context, int64) error { return nil })
 }
 
 type read func(ctx context.Context, client *jellyfin.Client, serverID int64, library Library, forced bool) error
 
+// finish follows a server whose libraries were all read.
+type finish func(ctx context.Context, serverID int64) error
+
 // each reads the libraries the payload names. A server's first failure ends its
 // turn: the rest of its libraries would fail alike.
-func (s *Service) each(ctx context.Context, payload []byte, how read) error {
+func (s *Service) each(ctx context.Context, payload []byte, how read, after finish) error {
 	var p Payload
 	if len(payload) > 0 {
 		if err := json.Unmarshal(payload, &p); err != nil {
@@ -150,7 +158,7 @@ func (s *Service) each(ctx context.Context, payload []byte, how read) error {
 		}
 	}
 	one := func(ctx context.Context, server servers.Server) error {
-		if err := s.server(ctx, server, p.Library, how); err != nil {
+		if err := s.server(ctx, server, p.Library, how, after); err != nil {
 			return fmt.Errorf("server %d: %w", server.ID, err)
 		}
 		return nil
@@ -172,7 +180,7 @@ func (s *Service) each(ctx context.Context, payload []byte, how read) error {
 	return one(ctx, server)
 }
 
-func (s *Service) server(ctx context.Context, server servers.Server, only int64, how read) error {
+func (s *Service) server(ctx context.Context, server servers.Server, only int64, how read, after finish) error {
 	libraries, err := s.store.Libraries(ctx, server.ID)
 	if err != nil {
 		return err
@@ -186,7 +194,10 @@ func (s *Service) server(ctx context.Context, server servers.Server, only int64,
 			break
 		}
 	}
-	return errors.Join(err, s.store.Link(ctx, server.ID))
+	if linkErr := s.store.Link(ctx, server.ID); err != nil || linkErr != nil {
+		return errors.Join(err, linkErr)
+	}
+	return after(ctx, server.ID)
 }
 
 func (s *Service) pass(ctx context.Context, client *jellyfin.Client, serverID int64, library Library, forced bool) error {

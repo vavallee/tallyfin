@@ -451,3 +451,30 @@ func TestLibraries_ResyncIsQueued(t *testing.T) {
 		t.Errorf("%d %s / %d / %d", again.status, again.text, none.status, text.status)
 	}
 }
+
+func TestCatalogue_AmbiguousMatchesAreListedForAdministrators(t *testing.T) {
+	api, jellyfin := newServerAPI(t), newStub(t)
+	added := api.add(jellyfin.URL)
+	if _, err := api.w.owner.Exec(t.Context(), `with item as (
+			insert into media_item (server_id, jellyfin_item_id, kind, name, path, provider_ids, removed_at)
+			select $1, v.id, 'Movie', 'film', v.path, '{"Tmdb":"5"}', v.removed
+			from (values ('a', '/m/old.mkv', now()), ('b', '/m/b.mkv', null), ('c', '/m/c.mkv', null)) v(id, path, removed)
+			returning id, jellyfin_item_id
+		), viewer as (
+			insert into jellyfin_user (server_id, jellyfin_user_id, name) values ($1, 'u', 'u') returning id
+		)
+		insert into play (server_id, user_id, media_item_id, jellyfin_item_id, title, started_at, last_observed_at, source)
+		select $1, viewer.id, item.id, 'a', 'film', now(), now(), 'live' from item, viewer where item.jellyfin_item_id = 'a'`,
+		added.ID); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	const path = "/api/v1/catalogue/ambiguous-matches"
+
+	got := api.w.request(request{path: path, cookies: api.cookies})
+
+	conforms(t, spec(t), http.MethodGet, path, got)
+	if text := got.Body.String(); got.Code != http.StatusOK || !strings.Contains(text, `"/m/old.mkv"`) ||
+		!strings.Contains(text, `"/m/c.mkv"`) || !strings.Contains(text, `"plays":1`) {
+		t.Errorf("%d %s", got.Code, got.Body)
+	}
+}

@@ -510,6 +510,14 @@ Plays reference `media_item` and also store a title snapshot, so history stays
 readable after an item is removed. Re-link (SCOPE.md 3.6) sets
 `superseded_by` and repoints plays in one transaction.
 
+A removed item with history matches a present one of the same kind, series and
+episode numbers when they share a provider id naming the item itself and
+conflict in none; without provider ids, when file name, title and series name
+are the same. Among several, those with the same file name are preferred. One
+match is applied, after a run that read all of the server's libraries; several
+are listed by `GET /api/v1/catalogue/ambiguous-matches`. An open play is moved
+once closed.
+
 ### 4.3 Plays
 
 | Entity | Key fields | Relationships |
