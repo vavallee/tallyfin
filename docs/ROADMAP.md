@@ -1262,7 +1262,7 @@ tests.
 - **Acceptance tests:**
   - [x] `TestCatalogue_IncrementalRequestsOnlyChangedItems` (request count).
   - [x] `TestCatalogue_FailedPageNeverMarksRemoved`.
-  - [ ] `TestRelink_RenamedFileRepointsPlaysInOneTransaction`,
+  - [x] `TestRelink_RenamedFileRepointsPlaysInOneTransaction`,
     `…AmbiguousMatchListedNotApplied`.
   - [x] Integration: full sync of the harness library on each image.
 - **Depends on:** M1.4, M0.13.
@@ -1274,8 +1274,11 @@ tests.
   `ExtraType` are dropped (L2). Only a completed full pass of a library marks
   its items removed. Library item counts are a query over `media_item`, written
   with the pages that show them (M2.8).
-- **Open:** automatic re-link and its list of ambiguous matches (second pull
-  request).
+- **Done with (re-link):** the rule is in ARCHITECTURE.md 4.2.
+- **Open:** an item is known to be removed only after a full pass, so history
+  follows a rename up to a week later (at once after a library resync), and
+  plays of the new item are separate until then. No re-link has been tried
+  against a rename on a real Jellyfin.
 
 ### M2.2 Plays query API, grouping and history maintenance (L)
 

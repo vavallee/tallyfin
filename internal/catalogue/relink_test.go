@@ -66,7 +66,7 @@ func TestRelink_AmbiguousMatchListedNotApplied(t *testing.T) {
 
 	listed, err := w.sync.Ambiguous(t.Context())
 	if got := w.rows(plays); got != "(t,/m/old.mkv)" || err != nil || len(listed) != 1 ||
-		listed[0].Item.Path != "/m/old.mkv" || listed[0].Item.Plays != 1 || len(listed[0].Candidates) != 2 {
+		listed[0].Item.Path != "/m/old.mkv" || listed[0].Plays != 1 || len(listed[0].Candidates) != 2 {
 		t.Errorf("%s %v %+v", got, err, listed)
 	}
 }

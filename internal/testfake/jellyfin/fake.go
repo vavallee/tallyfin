@@ -37,6 +37,8 @@ type Item struct {
 	Series, Season, Album string
 	Index, ParentIndex    int
 	ExtraType             string
+	Path                  string
+	ProviderIDs           map[string]string
 	Created, Saved        time.Time
 	Sources               []Source
 }

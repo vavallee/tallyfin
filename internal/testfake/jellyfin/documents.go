@@ -125,7 +125,7 @@ func item(i Item) object {
 		"Id": i.ID, "Name": i.Name, "Type": i.Type, "MediaType": "Video", "RunTimeTicks": ticks(i.Runtime),
 		"ServerId": serverID,
 	}
-	for name, id := range map[string]string{"SeriesId": i.Series, "SeasonId": i.Season, "AlbumId": i.Album, "ExtraType": i.ExtraType} {
+	for name, id := range map[string]string{"SeriesId": i.Series, "SeasonId": i.Season, "AlbumId": i.Album, "ExtraType": i.ExtraType, "Path": i.Path} {
 		if id != "" {
 			doc[name] = id
 		}
@@ -134,6 +134,9 @@ func item(i Item) object {
 		if n != 0 {
 			doc[name] = n
 		}
+	}
+	if len(i.ProviderIDs) > 0 {
+		doc["ProviderIds"] = i.ProviderIDs
 	}
 	if !i.Created.IsZero() {
 		doc["DateCreated"] = i.Created.UTC().Format(time.RFC3339Nano)

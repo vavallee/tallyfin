@@ -1780,6 +1780,46 @@
         }
       }
     },
+    "/api/v1/catalogue/ambiguous-matches": {
+      "get": {
+        "operationId": "listAmbiguousMatches",
+        "summary": "Removed items whose history was not re-linked because more than one item matches.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "catalogue:read",
+        "responses": {
+          "200": {
+            "description": "At most 100 items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Ambiguity"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{id}/resync": {
       "post": {
         "operationId": "resyncLibrary",
@@ -2470,6 +2510,28 @@
       }
     },
     "schemas": {
+      "Match": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId", "name", "path"],
+        "properties": {
+          "itemId": {"type": "string"},
+          "name": {"type": "string"},
+          "path": {"type": "string"}
+        }
+      },
+      "Ambiguity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["serverId", "kind", "item", "plays", "candidates"],
+        "properties": {
+          "serverId": {"type": "integer"},
+          "kind": {"type": "string"},
+          "item": {"$ref": "#/components/schemas/Match"},
+          "plays": {"type": "integer"},
+          "candidates": {"type": "array", "items": {"$ref": "#/components/schemas/Match"}}
+        }
+      },
       "Problem": {
         "type": "object",
         "additionalProperties": false,

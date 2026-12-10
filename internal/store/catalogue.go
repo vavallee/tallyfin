@@ -87,6 +87,7 @@ func saveItem(ctx context.Context, tx pgx.Tx, page catalogue.Page, item jellyfin
 			parent_index = excluded.parent_index, runtime_ticks = excluded.runtime_ticks,
 			production_year = excluded.production_year, provider_ids = excluded.provider_ids, path = excluded.path,
 			date_created = excluded.date_created, last_seen_at = excluded.last_seen_at, removed_at = null,
+			superseded_by = null,
 			series_item_id = excluded.series_item_id, season_item_id = excluded.season_item_id,
 			album_item_id = excluded.album_item_id, artist_item_id = excluded.artist_item_id
 		returning id`,
