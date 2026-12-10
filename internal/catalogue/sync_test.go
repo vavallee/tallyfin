@@ -157,7 +157,9 @@ func (w *world) set(items ...fake.Item) {
 }
 
 // due makes the next run a full one, as a week passing would.
-func (w *world) due() { w.exec(`update library set full_synced_at = full_synced_at - interval '7 days'`) }
+func (w *world) due() {
+	w.exec(`update library set full_synced_at = full_synced_at - interval '7 days'`)
+}
 
 const held = `select name, removed_at is not null from media_item`
 
@@ -326,8 +328,8 @@ func TestCatalogue_UnchangedFilesAreNotRewritten(t *testing.T) {
 func TestCatalogue_PlaysStoredBeforeTheItemAreLinked(t *testing.T) {
 	w := newWorld(t, film(1, "film"))
 	w.exec(`insert into jellyfin_user (server_id, jellyfin_user_id, name) values ($1, $2, 'one')`, w.server, fixture.ID(1))
-	w.exec(`insert into play (server_id, user_id, jellyfin_item_id, title, started_at, last_observed_at, state)
-		select server_id, id, $1, 'film', now(), now(), 'open' from jellyfin_user`, film(1, "film").ID)
+	w.exec(`insert into play (server_id, user_id, jellyfin_item_id, title, started_at, last_observed_at, state, source)
+		select server_id, id, $1, 'film', now(), now(), 'open', 'live' from jellyfin_user`, film(1, "film").ID)
 
 	w.mustRun()
 

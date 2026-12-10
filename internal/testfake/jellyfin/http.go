@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -145,10 +146,11 @@ func image(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, "\x89PNG\r\n\x1a\n")
 }
 
-func queryNumber(r *http.Request, name string, fallback int) int {
-	n, err := strconv.Atoi(r.URL.Query().Get(name))
+// queryNumber is zero for a parameter that is absent or no count.
+func queryNumber(query url.Values, name string) int {
+	n, err := strconv.Atoi(query.Get(name))
 	if err != nil || n < 0 {
-		return fallback
+		return 0
 	}
 	return n
 }

@@ -12,8 +12,8 @@ import (
 
 	"github.com/vavallee/tallyfin/internal/domain/upstream"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
-	"github.com/vavallee/tallyfin/internal/testfake/fixture"
 	"github.com/vavallee/tallyfin/internal/outbound"
+	"github.com/vavallee/tallyfin/internal/testfake/fixture"
 	fake "github.com/vavallee/tallyfin/internal/testfake/jellyfin"
 )
 

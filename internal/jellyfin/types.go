@@ -105,6 +105,7 @@ type Item struct {
 	AlbumID           string            `json:"AlbumId"`
 	Album             string            `json:"Album"`
 	AlbumArtist       string            `json:"AlbumArtist"`
+	AlbumArtists      []Reference       `json:"AlbumArtists"`
 	Artists           []string          `json:"Artists"`
 	ChannelName       string            `json:"ChannelName"`
 	ChannelNumber     string            `json:"ChannelNumber"`
@@ -116,6 +117,12 @@ type Item struct {
 	ImageTags         map[string]string `json:"ImageTags"`
 	MediaSources      []MediaSource     `json:"MediaSources"`
 	MediaStreams      []MediaStream     `json:"MediaStreams"`
+}
+
+// Reference names another item.
+type Reference struct {
+	ID   string `json:"Id"`
+	Name string `json:"Name"`
 }
 
 // MediaSource is one version of an item's file.
