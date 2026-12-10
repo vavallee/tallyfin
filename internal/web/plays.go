@@ -23,12 +23,15 @@ import (
 type History interface {
 	Plays(ctx context.Context, q history.Query) (history.Page, error)
 	Play(ctx context.Context, account int64, id string) (history.Detail, error)
+	Delete(ctx context.Context, ids []string) (int, error)
 }
 
 const (
 	defaultPlays = 25
 	maxPlays     = 200
 	maxSearch    = 200
+	// maxDeleted bounds one deletion.
+	maxDeleted = 1000
 )
 
 var (
@@ -210,6 +213,8 @@ func (d Deps) playRoutes() []inbound.Route {
 	return []inbound.Route{
 		reading("/api/v1/plays", d.listPlays),
 		reading("/api/v1/plays/{id}", d.getPlay),
+		{Method: http.MethodDelete, Path: "/api/v1/plays", Handle: d.deletePlays, BodyCap: 64 << 10,
+			Scope: "history:write", Data: authz.NoData, Audit: "history.deleted"},
 	}
 }
 
@@ -374,4 +379,25 @@ func (d Deps) getPlay(w http.ResponseWriter, r *http.Request) error {
 		out.Participants = append(out.Participants, found.Participants...)
 	}
 	return inbound.WriteJSON(w, http.StatusOK, out)
+}
+
+func (d Deps) deletePlays(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if err := inbound.DecodeJSON(r, &in); err != nil {
+		return err
+	}
+	notUUID := func(id string) bool { return !uuidForm.MatchString(id) }
+	if len(in.IDs) == 0 || len(in.IDs) > maxDeleted || slices.ContainsFunc(in.IDs, notUUID) {
+		return invalidField("ids", errors.New("from 1 to 1000 play ids"))
+	}
+	deleted, err := d.History.Delete(r.Context(), in.IDs)
+	if err != nil {
+		return err
+	}
+	inbound.Annotate(r.Context(), inbound.Subject{Target: strconv.Itoa(deleted) + " plays"})
+	return inbound.WriteJSON(w, http.StatusOK, struct {
+		Deleted int `json:"deleted"`
+	}{deleted})
 }

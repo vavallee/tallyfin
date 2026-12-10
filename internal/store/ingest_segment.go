@@ -89,7 +89,9 @@ func (w *writer) segment(playID string, s play.Segment) error {
 		}
 		_, err = w.tx.Exec(w.ctx, `insert into play_stream (play_id, kind, segment, valid_from, source, decision, delivered,
 				transcode_reasons, hardware, derived)
-			values ($1, $2, $3, $4, $5, nullif($6, ''), $7, $8, nullif($9, ''), $10)`,
+			select id, $2::text, $3::int, $4::timestamptz, $5::jsonb, nullif($6, ''), $7::jsonb, $8::text[], nullif($9, ''),
+				$10::jsonb
+			from play where id = $1`,
 			playID, kind, s.Ordinal, s.From, string(src), string(selected.Decision), string(out), reasons,
 			s.ServerHWSetting, string(derived))
 		if err != nil {

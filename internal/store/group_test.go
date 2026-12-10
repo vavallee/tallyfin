@@ -112,3 +112,45 @@ func TestGrouping_LiveTVByChannelAndProgramme(t *testing.T) {
 		t.Errorf("%v %s", err, got)
 	}
 }
+
+func TestHistory_DeleteRemovesEndedPlaysWithWhatHangsFromThem(t *testing.T) {
+	lease, pool, server := leased(t)
+	save(t, lease, grouping, viewing{n: 1, item: "a", start: 0, stop: 40}, viewing{n: 2, item: "a", start: 40, stop: 60})
+	first, second := viewing{n: 1}.instance().ID, viewing{n: 2}.instance().ID
+	exec(t, pool, `update play set state = 'open', stopped_at = null where id = '`+second+`'`)
+	exec(t, pool, fmt.Sprintf(`insert into raw_payload (server_id, source, message_type, play_id, document, payload_hash)
+		values (%d, 'ws', 'Sessions', '%s', '{}', 'x')`, server, first))
+
+	deleted, err := store.NewHistory(pool).Delete(t.Context(), []string{first, second, playID})
+
+	if err != nil || deleted != 1 || count(t, pool, "play") != 1 || count(t, pool, "raw_payload") != 0 {
+		t.Errorf("%d %v: %d plays, %d payloads", deleted, err, count(t, pool, "play"), count(t, pool, "raw_payload"))
+	}
+}
+
+// A deleted play may still be known to a worker, which could rejoin it. What it
+// writes about the play must not stop ingest.
+func TestIngestLease_AWriteAboutADeletedPlayDoesNotFail(t *testing.T) {
+	lease, pool, _ := leased(t)
+	v := viewing{n: 1, item: "a", start: 0, stop: 40}
+	save(t, lease, grouping, v)
+	if _, err := store.NewHistory(pool).Delete(t.Context(), []string{v.instance().ID}); err != nil {
+		t.Fatal(err)
+	}
+	p := v.instance()
+	p.StoppedAt, p.Participants = time.Time{}, []string{"other"}
+	p.Segment = play.Segment{Ordinal: 2, From: p.StartedAt, Projection: play.Projection{
+		PlayMethod: "DirectPlay", Video: &play.Selected{Decision: "direct_play"},
+	}}
+	change := &play.StreamChange{At: p.StartedAt, Cause: "rejoin", Previous: v.instance().Segment}
+
+	err := lease.Save(t.Context(), ingest.Batch{
+		Saved:    ingest.Saved{State: play.State{Open: []play.Instance{p}}},
+		Events:   []play.Event{{Kind: play.Rejoined, Play: p}, {Kind: play.Restreamed, Play: p, Change: change}},
+		Payloads: []ingest.Payload{{PlayID: p.ID, Document: ingest.Document{Source: "ws", Body: []byte(`{}`), Received: p.StartedAt}}},
+	})
+
+	if err != nil || count(t, pool, "play") != 0 || count(t, pool, "play_stream") != 0 {
+		t.Errorf("%v: %d plays", err, count(t, pool, "play"))
+	}
+}

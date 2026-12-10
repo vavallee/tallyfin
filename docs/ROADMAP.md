@@ -1303,6 +1303,12 @@ tests.
   - [x] `TestRegroup_RecomputesWithCurrentSettings`.
 - **Depends on:** M1.8.
 - **Legacy:** none carried (legacy query code targeted the old schema).
+- **Done with:** `internal/history` and `store.History`; the API is described in
+  `openapi.json`. A deletion refuses nothing but leaves open plays. The
+  data-scope hook is filled already: a `user` sees only linked users' plays.
+- **Open:** filtering and sorting on a large history has not been measured; M2.3
+  carries the query-plan test. Plays recorded before grouping have no group
+  until `POST /api/v1/maintenance/regroup` is run.
 
 ### M2.3 Statistics query layer (L)
 

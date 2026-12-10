@@ -223,8 +223,8 @@ func (w *writer) participants(p play.Instance) error {
 		if err != nil {
 			return err
 		}
-		if _, err := w.tx.Exec(w.ctx, `insert into play_participant (play_id, user_id) values ($1, $2)
-			on conflict do nothing`, p.ID, user); err != nil {
+		if _, err := w.tx.Exec(w.ctx, `insert into play_participant (play_id, user_id)
+			select id, $2 from play where id = $1 on conflict do nothing`, p.ID, user); err != nil {
 			return err
 		}
 	}
@@ -266,7 +266,7 @@ func (w *writer) restream(e play.Event) error {
 		return err
 	}
 	if _, err := w.tx.Exec(w.ctx, `insert into stream_change (play_id, changed_at, position_ticks, changes, cause)
-		values ($1, $2, $3, $4, $5)`, e.Play.ID, c.At, ticks(c.Position), string(changes), string(c.Cause)); err != nil {
+		select id, $2, $3, $4, $5 from play where id = $1`, e.Play.ID, c.At, ticks(c.Position), string(changes), string(c.Cause)); err != nil {
 		return err
 	}
 	return w.segment(e.Play.ID, e.Play.Segment)
