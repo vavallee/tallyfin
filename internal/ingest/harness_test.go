@@ -233,6 +233,7 @@ type memory struct {
 	history  []ingest.Change
 	saveErr  error
 	leases   int
+	grouping play.Grouping
 }
 
 func (m *memory) Lease(context.Context, int64) (ingest.Lease, bool, error) {
@@ -265,6 +266,7 @@ func (m *memory) Save(_ context.Context, batch ingest.Batch) error {
 		return err
 	}
 	m.events = append(m.events, batch.Events...)
+	m.grouping = batch.Grouping
 	m.payloads = append(m.payloads, batch.Payloads...)
 	return nil
 }

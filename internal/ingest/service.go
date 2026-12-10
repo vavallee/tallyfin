@@ -42,6 +42,9 @@ type Config struct {
 	// Refresh is how often a play that only moved on is announced: the
 	// activity refresh setting. Five seconds when nil.
 	Refresh func(context.Context) time.Duration
+	// Grouping is how resumed plays are joined: the history settings. The
+	// default when nil.
+	Grouping func(context.Context) play.Grouping
 }
 
 // view is what a worker shows of itself, for metrics and status.

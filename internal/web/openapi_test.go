@@ -189,6 +189,7 @@ var probed = map[string]bool{
 	"POST /api/v1/maintenance/clear-cache": true,
 	// In servers_test.go.
 	"POST /api/v1/libraries/{id}/resync": true,
+	"POST /api/v1/maintenance/regroup":   true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {

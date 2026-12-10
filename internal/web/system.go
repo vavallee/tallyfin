@@ -61,6 +61,8 @@ type Deps struct {
 	Sync     *serversync.Service
 	// Catalogue reads the items of the libraries.
 	Catalogue *catalogue.Service
+	// Regroup queues a regrouping of the history; false when one already waits.
+	Regroup func(context.Context) (bool, error)
 
 	// Activity is the ingest service, Broker what it announces to, and Links
 	// says which Jellyfin users an account may see. Without Activity and
@@ -158,7 +160,7 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
-	return slices.Concat(table, deps.serverRoutes(), deps.catalogueRoutes(), deps.activityRoutes(), deps.imageRoutes())
+	return slices.Concat(table, deps.serverRoutes(), deps.catalogueRoutes(), deps.historyRoutes(), deps.activityRoutes(), deps.imageRoutes())
 }
 
 type status struct {

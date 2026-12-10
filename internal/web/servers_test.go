@@ -478,3 +478,19 @@ func TestCatalogue_AmbiguousMatchesAreListedForAdministrators(t *testing.T) {
 		t.Errorf("%d %s", got.Code, got.Body)
 	}
 }
+
+func TestHistory_RegroupIsQueuedAsAJob(t *testing.T) {
+	api := newServerAPI(t)
+	const path = "/api/v1/maintenance/regroup"
+	got := api.w.request(request{method: http.MethodPost, path: path, cookies: api.cookies})
+	conforms(t, spec(t), http.MethodPost, path, got)
+
+	again := api.call(http.MethodPost, path, nil)
+
+	var kinds string
+	err := api.w.owner.QueryRow(t.Context(), `select coalesce(string_agg(kind, ' '), '') from job`).Scan(&kinds)
+	if err != nil || kinds != "history.regroup" || got.Code != http.StatusAccepted ||
+		!strings.Contains(got.Body.String(), `"queued":true`) || !strings.Contains(again.text, `"queued":false`) {
+		t.Errorf("%v %q %d %s %s", err, kinds, got.Code, got.Body, again.text)
+	}
+}

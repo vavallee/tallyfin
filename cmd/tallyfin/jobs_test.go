@@ -96,3 +96,24 @@ func TestServe_RunsRetentionAndShowsIt(t *testing.T) {
 		t.Errorf("jobs = %s\n%s", body, s.log.String())
 	}
 }
+
+func TestServe_RegroupsWhenAsked(t *testing.T) {
+	s := startServe(t, serveEnv(t, schemaURL(t)))
+	c := &client{t: t, base: "http://" + s.addr}
+	c.call(http.MethodPost, "/api/v1/setup",
+		map[string]string{"setupToken": setupToken(t, s.console.String()), "username": "owner", "password": ownerPassword})
+	c.call(http.MethodPost, "/api/v1/auth/sign-in", map[string]string{"username": "owner", "password": ownerPassword})
+
+	status, body := c.call(http.MethodPost, "/api/v1/maintenance/regroup", nil)
+
+	deadline := time.Now().Add(20 * time.Second)
+	for !strings.Contains(s.log.String(), "history regrouped") && time.Now().Before(deadline) {
+		<-time.After(100 * time.Millisecond)
+	}
+	if err := s.stop(); err != nil {
+		t.Fatal(err)
+	}
+	if status != http.StatusAccepted || !strings.Contains(s.log.String(), "history regrouped") {
+		t.Errorf("%d %s\n%s", status, body, s.log.String())
+	}
+}
