@@ -138,6 +138,8 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"POST /api/v1/servers/{id}/sync":          " servers:write none",
 		"POST /api/v1/libraries/{id}/resync":      " servers:write none",
 		"POST /api/v1/maintenance/regroup":        " history:write none",
+		"GET /api/v1/plays":                       "viewer,user history:read own",
+		"GET /api/v1/plays/{id}":                  "viewer,user history:read own",
 		"GET /api/v1/catalogue/ambiguous-matches": " catalogue:read none",
 
 		"GET /api/v1/activity":                      "viewer,user activity:read own",
@@ -227,5 +229,18 @@ func TestMe_SessionHasAnEmptyScopeList(t *testing.T) {
 
 	if !strings.Contains(w.Body.String(), `"scopes":[]`) {
 		t.Errorf("me = %s", w.Body)
+	}
+}
+
+// /me answers from the whole route table, not the part declared beside it.
+func TestMe_ListsRoutesOfEveryGroup(t *testing.T) {
+	_, call := serveAs(t, deps())
+
+	body := call("admin", http.MethodGet, "/api/v1/me").Body.String()
+
+	for _, path := range []string{"/api/v1/servers", "/api/v1/activity", "/api/v1/images/", "/api/v1/plays"} {
+		if !strings.Contains(body, path) {
+			t.Errorf("no %s in %s", path, body)
+		}
 	}
 }

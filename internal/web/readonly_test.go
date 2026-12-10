@@ -32,6 +32,13 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 		select 999999, id, 'n', 'system' from u`); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
+	// A play is named by a UUID.
+	if _, err := w.owner.Exec(t.Context(), `with u as (
+			insert into jellyfin_user (server_id, jellyfin_user_id, name) values (999999, 'u', 'u') returning id)
+		insert into play (id, server_id, user_id, jellyfin_item_id, title, started_at, last_observed_at, source)
+		select $1, 999999, id, 'i', 't', now(), now(), 'live' from u`, playID(999999)); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
 	cookies := w.signedIn("admin")
 	var seen time.Time
 	age := `update session set last_seen_at = $1`
@@ -51,6 +58,7 @@ func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 		}
 		// A picture is named by more than a number.
 		path := strings.Replace(route.Path, "{server}/{item}/{type}", "999999/"+itemA+"/Primary", 1)
+		path = strings.Replace(path, "/plays/{id}", "/plays/"+playID(999999), 1)
 		if got := w.request(request{method: route.Method, path: path, cookies: cookies}); got.Code != http.StatusOK {
 			t.Errorf("GET %s = %d %s; a route that does not run proves nothing", route.Path, got.Code, got.Body)
 		}

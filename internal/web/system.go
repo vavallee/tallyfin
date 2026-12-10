@@ -63,6 +63,8 @@ type Deps struct {
 	Catalogue *catalogue.Service
 	// Regroup queues a regrouping of the history; false when one already waits.
 	Regroup func(context.Context) (bool, error)
+	// History reads the recorded plays.
+	History History
 
 	// Activity is the ingest service, Broker what it announces to, and Links
 	// says which Jellyfin users an account may see. Without Activity and
@@ -95,6 +97,12 @@ func Permitted(p authz.Principal, table []inbound.Route) []Endpoint {
 		}
 	}
 	return permitted
+}
+
+// withGroups adds the routes declared with their handlers to the table.
+func (d Deps) withGroups(table []inbound.Route) []inbound.Route {
+	return slices.Concat(table, d.serverRoutes(), d.catalogueRoutes(), d.historyRoutes(), d.playRoutes(),
+		d.activityRoutes(), d.imageRoutes())
 }
 
 // Routes returns the health and system endpoints.
@@ -160,7 +168,9 @@ func Routes(deps Deps) []inbound.Route {
 		signedIn("/api/v1/me", func(w http.ResponseWriter, r *http.Request) error { return deps.me(w, r, table) }),
 		signedIn("/api/v1/openapi.json", openAPI),
 	}
-	return slices.Concat(table, deps.serverRoutes(), deps.catalogueRoutes(), deps.historyRoutes(), deps.activityRoutes(), deps.imageRoutes())
+	// /me answers from table, so it holds every group.
+	table = deps.withGroups(table)
+	return table
 }
 
 type status struct {

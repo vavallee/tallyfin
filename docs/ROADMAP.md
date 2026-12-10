@@ -1295,10 +1295,10 @@ tests.
 - **Acceptance tests:**
   - [x] L12: stop at 40 %, resume at 39.5 %, one group; watched previous play
     starts a new group.
-  - [ ] `TestPlays_EveryTautulliFilterHasEquivalent` (table of TT `get_history`
+  - [x] `TestPlays_EveryTautulliFilterHasEquivalent` (table of TT `get_history`
     parameters).
-  - [ ] `TestPlays_SortFieldOutsideClosedSetRefused`.
-  - [ ] `TestPlays_ScopeFilterBeforeLimit` (a `user` principal with 10 own rows
+  - [x] `TestPlays_SortFieldOutsideClosedSetRefused`.
+  - [x] `TestPlays_ScopeFilterBeforeLimit` (a `user` principal with 10 own rows
     among 1000 gets 10, not fewer).
   - [x] `TestRegroup_RecomputesWithCurrentSettings`.
 - **Depends on:** M1.8.

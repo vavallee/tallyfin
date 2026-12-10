@@ -385,6 +385,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded plays, grouped or not, with totals. */
+        get: operations["listPlays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plays/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One play with its streams and their changes. */
+        get: operations["getPlay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/libraries/{id}/resync": {
         parameters: {
             query?: never;
@@ -542,6 +576,106 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Play: {
+            id: string;
+            groupId?: string;
+            groupCount: number;
+            playIds: string[];
+            serverId: number;
+            userId: number;
+            user: string;
+            friendlyName?: string;
+            userArchived: boolean;
+            libraryId?: number;
+            itemId: string;
+            title: string;
+            item: Record<string, never>;
+            mediaType: string;
+            client?: string;
+            clientVersion?: string;
+            deviceName?: string;
+            deviceType?: string;
+            address?: string;
+            network?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            playMs: number;
+            pausedMs: number;
+            percent: number | null;
+            watched: boolean;
+            counted: boolean;
+            open: boolean;
+            decision: string;
+            liveChannel?: string;
+            liveProgram?: string;
+        };
+        PlayDetail: {
+            id: string;
+            groupId?: string;
+            groupCount: number;
+            playIds: string[];
+            serverId: number;
+            userId: number;
+            user: string;
+            friendlyName?: string;
+            userArchived: boolean;
+            libraryId?: number;
+            itemId: string;
+            title: string;
+            item: Record<string, never>;
+            mediaType: string;
+            client?: string;
+            clientVersion?: string;
+            deviceName?: string;
+            deviceType?: string;
+            address?: string;
+            network?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            playMs: number;
+            pausedMs: number;
+            percent: number | null;
+            watched: boolean;
+            counted: boolean;
+            open: boolean;
+            decision: string;
+            liveChannel?: string;
+            liveProgram?: string;
+            unobservedMs: number;
+            pauseCount: number;
+            startPositionTicks: number | null;
+            finalPositionTicks: number | null;
+            runtimeTicks: number | null;
+            mediaSourceId?: string;
+            endReason?: string;
+            streams: components["schemas"]["PlayStream"][];
+            changes: components["schemas"]["PlayChange"][];
+            participants: string[];
+        };
+        PlayStream: {
+            kind: string;
+            segment: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string | null;
+            source: Record<string, never>;
+            delivered: Record<string, never>;
+            decision?: string;
+            transcodeReasons: string[];
+            hardware?: string;
+        };
+        PlayChange: {
+            /** Format: date-time */
+            at: string;
+            positionTicks: number | null;
+            changes: Record<string, never>[];
+            cause: string;
+        };
         Match: {
             itemId: string;
             name: string;
@@ -1677,6 +1811,85 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    listPlays: {
+        parameters: {
+            query?: {
+                serverId?: number;
+                userId?: number;
+                libraryId?: number;
+                offset?: number;
+                limit?: number;
+                user?: string;
+                itemId?: string;
+                parentId?: string;
+                grandparentId?: string;
+                providerId?: string;
+                startDate?: string;
+                before?: string;
+                after?: string;
+                timeZone?: string;
+                mediaType?: string;
+                groupId?: string;
+                search?: string;
+                decision?: "direct_play" | "copy" | "transcode";
+                counted?: "true" | "false" | "all";
+                grouping?: boolean;
+                includeActivity?: boolean;
+                includeArchived?: boolean;
+                sort?: "date" | "started" | "stopped" | "duration" | "paused" | "user" | "ip" | "platform" | "product" | "player" | "title";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded plays, grouped or not, with totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Play"][];
+                        total: number;
+                        filtered: number;
+                        durationMs: number;
+                        filteredDurationMs: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getPlay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One play with its streams and their changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     resyncLibrary: {
