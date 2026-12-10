@@ -488,3 +488,31 @@ func TestFake_ARecordedAnswerIsServedAndPushed(t *testing.T) {
 		t.Errorf("pushed %q, polled %q", pushed, polled)
 	}
 }
+
+// A catalogue sync asks for one library, in order of creation, and for what was
+// saved since. 10.11 ignores the last for an API key.
+func TestFake_ItemsFilterByLibrarySaveDateAndOrder(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	items := []fake.Item{
+		{ID: fixture.ID(100), Name: "late", Type: "Movie", Library: fixture.ID(10), Created: day(3), Saved: day(3)},
+		{ID: fixture.ID(101), Name: "early", Type: "Movie", Library: fixture.ID(10), Created: day(1), Saved: day(1)},
+		{ID: fixture.ID(102), Name: "elsewhere", Type: "Movie", Library: fixture.ID(11), Created: day(2), Saved: day(2)},
+	}
+	library := "/Items?parentId=" + fixture.ID(10)
+	for version, filtered := range map[fake.Version]bool{fake.V1011: false, fake.V12: true} {
+		f := fake.New(fake.Options{Version: version, State: fake.State{Items: items}})
+		t.Cleanup(f.Close)
+
+		oldest := get(t, f, library+"&sortBy=DateCreated").body
+		newest := get(t, f, library+"&sortBy=DateCreated&sortOrder=Descending").body
+		since := get(t, f, library+"&minDateLastSaved=2026-01-02T00:00:00Z").body
+
+		if strings.Contains(oldest, "elsewhere") || strings.Index(oldest, "early") > strings.Index(oldest, "late") ||
+			strings.Index(newest, "late") > strings.Index(newest, "early") {
+			t.Errorf("%s: %s\n%s", version, oldest, newest)
+		}
+		if strings.Contains(since, "early") == filtered || !strings.Contains(since, "late") {
+			t.Errorf("%s since: %s", version, since)
+		}
+	}
+}
