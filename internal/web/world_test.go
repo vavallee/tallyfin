@@ -19,6 +19,7 @@ import (
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
+	"github.com/vavallee/tallyfin/internal/catalogue"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
@@ -122,6 +123,12 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 		func(ctx context.Context, dedupe string, payload []byte) (bool, error) {
 			return store.NewJobs(app).Enqueue(ctx, jobs.NewJob{
 				Kind: serversync.Kind, DedupeKey: dedupe, Payload: payload, MaxAttempts: 1, RunAfter: w.clock.now(),
+			})
+		})
+	deps.Catalogue = catalogue.New(store.NewCatalogue(app), deps.Servers, manager,
+		func(ctx context.Context, kind, dedupe string, payload []byte) (bool, error) {
+			return store.NewJobs(app).Enqueue(ctx, jobs.NewJob{
+				Kind: kind, DedupeKey: dedupe, Payload: payload, MaxAttempts: 1, RunAfter: w.clock.now(),
 			})
 		})
 	w.deps = deps

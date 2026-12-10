@@ -69,6 +69,8 @@ type Service struct {
 	servers Servers
 	gateway Gateway
 	queue   Queue
+	// LibrariesRead is told each time a server's libraries have been stored.
+	LibrariesRead func(ctx context.Context, serverID int64)
 
 	mu      sync.Mutex
 	library map[itemKey]resolved
@@ -76,7 +78,10 @@ type Service struct {
 
 // New returns a Service.
 func New(store Store, servers Servers, gateway Gateway, queue Queue) *Service {
-	return &Service{store: store, servers: servers, gateway: gateway, queue: queue, library: map[itemKey]resolved{}}
+	return &Service{
+		store: store, servers: servers, gateway: gateway, queue: queue, library: map[itemKey]resolved{},
+		LibrariesRead: func(context.Context, int64) {},
+	}
 }
 
 // Request queues a sync of one server.
@@ -153,5 +158,9 @@ func (s *Service) libraries(ctx context.Context, client *jellyfin.Client, server
 	if err != nil {
 		return err
 	}
-	return s.store.SaveLibraries(ctx, serverID, found)
+	if err := s.store.SaveLibraries(ctx, serverID, found); err != nil {
+		return err
+	}
+	s.LibrariesRead(ctx, serverID)
+	return nil
 }

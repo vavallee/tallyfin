@@ -29,10 +29,22 @@ const (
 	V12   Version = "12.4.0"
 )
 
-// Item is a media item.
+// Item is a media item. Library, Series, Season and Album are ids.
 type Item struct {
-	ID, Name, Type string
-	Runtime        time.Duration
+	ID, Name, Type        string
+	Runtime               time.Duration
+	Library               string
+	Series, Season, Album string
+	Index, ParentIndex    int
+	ExtraType             string
+	Created, Saved        time.Time
+	Sources               []Source
+}
+
+// Source is one file of an item, with its video track.
+type Source struct {
+	ID, Container, VideoCodec string
+	Size                      int64
 }
 
 // Session is a client of the server; with an Item, it is playing it.

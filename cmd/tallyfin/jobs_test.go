@@ -89,6 +89,9 @@ func TestServe_RunsRetentionAndShowsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if !strings.Contains(body, `"kind":"catalogue"`) || !strings.Contains(body, `"kind":"catalogue.recent"`) {
+		t.Errorf("the catalogue is not scheduled: %s", body)
+	}
 	if !strings.Contains(body, `"kind":"retention"`) || !strings.Contains(body, `"lastStatus":"done"`) {
 		t.Errorf("jobs = %s\n%s", body, s.log.String())
 	}

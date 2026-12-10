@@ -46,7 +46,7 @@ func (m *memory) SaveState(_ context.Context, _ int64, s upstream.State) error {
 }
 
 func movie(n uint64) fake.Item {
-	return fake.Item{ID: fixture.ID(100 + n), Name: fmt.Sprintf("synthetic movie %d", n), Type: "Movie", Runtime: time.Hour}
+	return fake.Item{ID: fixture.ID(100 + n), Name: fmt.Sprintf("synthetic movie %d", n), Type: "Movie", Runtime: time.Hour, Saved: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)}
 }
 
 func playing() fake.Session {

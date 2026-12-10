@@ -187,6 +187,8 @@ var probed = map[string]bool{
 	"POST /api/v1/activity/{id}/stop": true, "POST /api/v1/maintenance/close-open-plays": true,
 	// In images_test.go.
 	"POST /api/v1/maintenance/clear-cache": true,
+	// In servers_test.go.
+	"POST /api/v1/libraries/{id}/resync": true,
 }
 
 func TestOpenAPI_ResponsesToChangesMatchTheDocument(t *testing.T) {

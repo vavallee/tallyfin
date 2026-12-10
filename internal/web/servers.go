@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/catalogue"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
@@ -63,6 +64,7 @@ func (d Deps) serverRoutes() []inbound.Route {
 		write(http.MethodPost, "/api/v1/servers/{id}/test", "server.tested", d.testServer),
 		read("/api/v1/servers/{id}/status", d.serverStatus),
 		write(http.MethodPost, "/api/v1/servers/{id}/sync", "server.synced", d.syncServer),
+		write(http.MethodPost, "/api/v1/libraries/{id}/resync", "library.resynced", d.resyncLibrary),
 	}
 }
 
@@ -273,6 +275,31 @@ func (d Deps) syncServer(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return serverProblem(err)
 	}
+	return writeQueued(w, queued)
+}
+
+// resyncLibrary queues a full read of one library, files included. It is what
+// deletes the media information cache (SCOPE.md 3.6).
+func (d Deps) resyncLibrary(w http.ResponseWriter, r *http.Request) error {
+	notFound := &inbound.Problem{Status: http.StatusNotFound, Code: "not_found", Detail: "No such library."}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return notFound
+	}
+	inbound.Annotate(r.Context(), inbound.Subject{Target: "library:" + strconv.FormatInt(id, 10)})
+	queued, err := d.Catalogue.Resync(r.Context(), id)
+	if errors.Is(err, catalogue.ErrNotFound) {
+		return notFound
+	}
+	if err != nil {
+		return err
+	}
+	return writeQueued(w, queued)
+}
+
+// writeQueued says a job was accepted. queued is false when one is already
+// waiting or running.
+func writeQueued(w http.ResponseWriter, queued bool) error {
 	return inbound.WriteJSON(w, http.StatusAccepted, struct {
 		Queued bool `json:"queued"`
 	}{queued})

@@ -12,6 +12,7 @@ import (
 
 	"github.com/vavallee/tallyfin/internal/domain/upstream"
 	"github.com/vavallee/tallyfin/internal/jellyfin"
+	"github.com/vavallee/tallyfin/internal/outbound"
 	"github.com/vavallee/tallyfin/internal/testfake/fixture"
 	fake "github.com/vavallee/tallyfin/internal/testfake/jellyfin"
 )
@@ -327,4 +328,37 @@ func TestIdentifiersAndImageKindsAreAClosedForm(t *testing.T) {
 		!jellyfin.IsImageKind("Logo") || jellyfin.IsImageKind("Chapter") {
 		t.Error("what may go into a path is not as declared")
 	}
+}
+
+// The catalogue is read library by library, oldest first so that what is added
+// during a pass lands after what has been read.
+func TestClient_ItemsOfOneLibraryOldestFirst(t *testing.T) {
+	var asked url.Values
+	api := &captured{body: `{"Items":[{"Id":"` + fixture.ID(1) + `","AlbumArtists":[{"Id":"` + fixture.ID(2) + `"}]}]}`, query: &asked}
+	c := jellyfin.New(api, 1)
+
+	items, err := c.Items(t.Context(), jellyfin.ItemsQuery{Parent: fixture.ID(10), OldestCreated: true, Limit: 200})
+	_, refused := c.Items(t.Context(), jellyfin.ItemsQuery{Parent: "../Users"})
+
+	if err != nil || asked.Get("parentId") != fixture.ID(10) || asked.Get("sortBy") != "DateCreated" ||
+		asked.Get("sortOrder") != "Ascending" || len(items) != 1 || items[0].AlbumArtists[0].ID != fixture.ID(2) {
+		t.Errorf("%v %v %+v", err, asked, items)
+	}
+	if refused == nil || api.calls != 1 {
+		t.Errorf("a parent that is no identifier: %v, %d calls", refused, api.calls)
+	}
+}
+
+// captured answers with one document and keeps what was asked.
+type captured struct {
+	jellyfin.API
+	body  string
+	query *url.Values
+	calls int
+}
+
+func (a *captured) Do(_ context.Context, _ int64, req outbound.Request) (*outbound.Response, error) {
+	a.calls++
+	*a.query = req.Query
+	return &outbound.Response{Status: 200}, req.Parse([]byte(a.body))
 }

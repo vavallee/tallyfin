@@ -203,6 +203,10 @@ type ItemsQuery struct {
 	// everything to an API key whatever it says.
 	SavedSince    time.Time
 	NewestCreated bool // newest first, for recently added
+	// OldestCreated puts what is added while a library is read after what has
+	// been.
+	OldestCreated bool
+	Parent        string // a library's id; empty for all
 }
 
 func (q ItemsQuery) values() url.Values {
@@ -217,9 +221,15 @@ func (q ItemsQuery) values() url.Values {
 	if !q.SavedSince.IsZero() {
 		v.Set("minDateLastSaved", q.SavedSince.UTC().Format(time.RFC3339))
 	}
-	if q.NewestCreated {
+	if q.NewestCreated || q.OldestCreated {
 		v.Set("sortBy", "DateCreated")
+		v.Set("sortOrder", "Ascending")
+	}
+	if q.NewestCreated {
 		v.Set("sortOrder", "Descending")
+	}
+	if q.Parent != "" {
+		v.Set("parentId", q.Parent)
 	}
 	return v
 }
@@ -227,6 +237,9 @@ func (q ItemsQuery) values() url.Values {
 // Items is one page of the catalogue. The next page starts Limit further on,
 // however many this one held, and an empty page is the end.
 func (c *Client) Items(ctx context.Context, q ItemsQuery) ([]Item, error) {
+	if q.Parent != "" && !identifier.MatchString(q.Parent) {
+		return nil, errors.New("not a Jellyfin identifier")
+	}
 	req := get("/Items")
 	req.Query = q.values()
 	return fetch(ctx, c, c.api.Do, req, func(body []byte) ([]Item, error) {
