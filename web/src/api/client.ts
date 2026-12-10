@@ -21,6 +21,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly requestId: string,
+    // What the server says about it, in English.
+    readonly detail = '',
   ) {
     super(`${status} ${code}`);
     this.name = 'ApiError';
@@ -57,7 +59,7 @@ function field(problem: unknown, name: string): string | undefined {
 export async function unwrap<T>(call: Promise<Answer<T>>): Promise<T> {
   const { data, error, response } = await call;
   if (!response.ok) {
-    throw new ApiError(response.status, field(error, 'code') ?? 'unknown', field(error, 'requestId') ?? '');
+    throw new ApiError(response.status, field(error, 'code') ?? 'unknown', field(error, 'requestId') ?? '', field(error, 'detail'));
   }
   return data as T;
 }

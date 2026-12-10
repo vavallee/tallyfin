@@ -135,7 +135,7 @@ describe('the activity page', () => {
     expect(events.url).toBe('/api/v1/events');
 
     act(() => events.emit('play.opened', { type: 'play.opened', play: channel }));
-    expect(await screen.findAllByRole('article')).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(2));
 
     act(() => events.emit('play.updated', { type: 'play.updated', play: { ...full, state: 'paused' } }));
     expect(await screen.findByText('Paused')).toBeInTheDocument();

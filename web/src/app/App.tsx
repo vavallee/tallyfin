@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, Navigate, useLocation } from 'react-router';
 
 import { ApiError, currentAccount } from '../api/client';
 import { Failure } from '../components/Failure';
 import { t } from '../i18n';
-import { Setup } from '../pages/Setup';
 import { SignIn } from '../pages/SignIn';
+import { OwnerSetup } from '../pages/Welcome';
 import { Shell } from './Shell';
 
 // Gate shows the application to someone signed in, the setup page while there
@@ -14,11 +14,14 @@ import { Shell } from './Shell';
 // drawn.
 function Gate() {
   const account = useQuery({ queryKey: ['me'], queryFn: currentAccount });
+  const { pathname } = useLocation();
 
   if (account.isPending) return <p className="centred">{t('app.loading')}</p>;
-  if (account.error instanceof ApiError && account.error.code === 'setup_required') return <Setup />;
+  if (account.error instanceof ApiError && account.error.code === 'setup_required') {
+    return pathname === '/welcome' ? <OwnerSetup /> : <Navigate to="/welcome" replace />;
+  }
   if (account.isError) return <Failure error={account.error} retry={() => void account.refetch()} />;
-  return account.data ? <Shell /> : <SignIn />;
+  return account.data ? <Shell account={account.data} /> : <SignIn />;
 }
 
 export function App() {
