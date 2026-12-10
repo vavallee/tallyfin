@@ -279,3 +279,19 @@ func TestCloseOpen_ClosesAsAdminAndSaysHowMany(t *testing.T) {
 		}
 	})
 }
+
+// M1.12: the raw stream information of an open play is the document last seen
+// of it, as it would be stored.
+func TestActivity_CarriesTheLastDocumentOfEachPlay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := start(t, nil)
+		r.remote.play("a")
+		r.pushing(time.Minute)
+
+		got := r.service.Activity()
+
+		if len(got) != 1 || got[0].Last.Source != "ws" || got[0].Last.Received.IsZero() || !strings.Contains(string(got[0].Last.Body), `"UserId"`) {
+			t.Errorf("%+v", got)
+		}
+	})
+}

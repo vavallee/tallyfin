@@ -200,6 +200,8 @@ type Activity struct {
 	Server      int64
 	Play        play.Instance
 	Description Description
+	// Last is the session document last seen of the play, as it is stored.
+	Last Document
 	// StopRequested is when a stop was last asked of the play's client; zero
 	// when none was.
 	StopRequested time.Time

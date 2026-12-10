@@ -1,0 +1,205 @@
+{
+  "items": [
+    {
+      "id": "play-1",
+      "serverId": 1,
+      "userId": "00000000000000000000000000000004",
+      "userName": "alice",
+      "itemId": "00000000000000000000000000000005",
+      "title": "synthetic name 7",
+      "snapshot": {
+        "type": "Movie",
+        "productionYear": 2023
+      },
+      "client": "Jellyfin Web",
+      "clientVersion": "10.11.11",
+      "deviceName": "synthetic name 1",
+      "network": "wan",
+      "address": "192.0.2.1",
+      "state": "playing",
+      "startedAt": "2026-03-01T20:00:00Z",
+      "positionSeconds": 0,
+      "runtimeSeconds": 300,
+      "stream": {
+        "playMethod": "DirectPlay",
+        "container": "mkv,webm",
+        "deliveredContainer": "mkv,webm",
+        "video": {
+          "decision": "direct_play",
+          "source": {
+            "codec": "vp9",
+            "profile": "Profile 0",
+            "videoRangeType": "SDR",
+            "spatialFormat": "None",
+            "width": 320,
+            "height": 240,
+            "bitDepth": 8,
+            "frameRate": 15,
+            "bitsPerSecond": 204342
+          },
+          "delivered": {
+            "codec": "vp9",
+            "width": 320,
+            "height": 240,
+            "videoRangeType": "SDR"
+          }
+        },
+        "audio": {
+          "decision": "direct_play",
+          "source": {
+            "codec": "opus",
+            "language": "eng",
+            "channelLayout": "mono",
+            "videoRangeType": "Unknown",
+            "spatialFormat": "None",
+            "channels": 1
+          },
+          "delivered": {
+            "codec": "opus",
+            "channels": 1,
+            "spatialFormat": "None"
+          }
+        },
+        "subtitle": {
+          "decision": "external",
+          "source": {
+            "codec": "subrip",
+            "language": "eng",
+            "videoRangeType": "Unknown",
+            "spatialFormat": "None",
+            "external": true
+          }
+        },
+        "bitsPerSecond": 204342,
+        "bitrateSource": "source",
+        "bitrateIsEstimate": true
+      }
+    },
+    {
+      "id": "play-8",
+      "serverId": 1,
+      "userId": "00000000000000000000000000000004",
+      "userName": "alice",
+      "itemId": "00000000000000000000000000000005",
+      "title": "synthetic name 7",
+      "snapshot": {
+        "type": "Movie",
+        "productionYear": 2023
+      },
+      "client": "Jellyfin Web",
+      "clientVersion": "10.11.11",
+      "deviceName": "synthetic name 1",
+      "network": "wan",
+      "address": "192.0.2.1",
+      "state": "playing",
+      "startedAt": "2026-03-01T20:00:00Z",
+      "positionSeconds": 13,
+      "runtimeSeconds": 300,
+      "stream": {
+        "playMethod": "Transcode",
+        "container": "mkv,webm",
+        "video": {
+          "source": {
+            "codec": "vp9",
+            "profile": "Profile 0",
+            "videoRangeType": "SDR",
+            "spatialFormat": "None",
+            "width": 320,
+            "height": 240,
+            "bitDepth": 8,
+            "frameRate": 15,
+            "bitsPerSecond": 204342
+          }
+        },
+        "audio": {
+          "source": {
+            "codec": "opus",
+            "language": "deu",
+            "channelLayout": "mono",
+            "videoRangeType": "Unknown",
+            "spatialFormat": "None",
+            "channels": 1
+          }
+        },
+        "subtitle": {
+          "source": {
+            "codec": "subrip",
+            "language": "eng",
+            "videoRangeType": "Unknown",
+            "spatialFormat": "None",
+            "external": true
+          }
+        }
+      }
+    },
+    {
+      "id": "play-20",
+      "serverId": 1,
+      "userId": "00000000000000000000000000000004",
+      "userName": "alice",
+      "itemId": "00000000000000000000000000000005",
+      "title": "synthetic name 2",
+      "snapshot": {
+        "type": "TvChannel"
+      },
+      "client": "Jellyfin Web",
+      "clientVersion": "10.11.11",
+      "deviceName": "synthetic name 1",
+      "network": "wan",
+      "address": "192.0.2.1",
+      "state": "playing",
+      "startedAt": "2026-03-01T20:00:00Z",
+      "positionSeconds": 0,
+      "stream": {
+        "playMethod": "DirectPlay",
+        "video": {
+          "decision": "direct_play",
+          "source": {
+            "codec": "vp9",
+            "profile": "Profile 0",
+            "videoRangeType": "SDR",
+            "spatialFormat": "None",
+            "width": 320,
+            "height": 240,
+            "bitDepth": 8,
+            "frameRate": 15,
+            "bitsPerSecond": 204342
+          },
+          "delivered": {
+            "codec": "vp9",
+            "width": 320,
+            "height": 240,
+            "videoRangeType": "SDR"
+          }
+        },
+        "audio": {
+          "decision": "direct_play",
+          "source": {
+            "codec": "opus",
+            "channelLayout": "mono",
+            "videoRangeType": "Unknown",
+            "spatialFormat": "None",
+            "channels": 1
+          },
+          "delivered": {
+            "codec": "opus",
+            "channels": 1,
+            "spatialFormat": "None"
+          }
+        },
+        "bitsPerSecond": 204342,
+        "bitrateSource": "source",
+        "bitrateIsEstimate": true
+      },
+      "liveChannel": {
+        "channel": "synthetic name 2",
+        "number": "1",
+        "program": {
+          "title": "synthetic name 3",
+          "start": "2026-12-04T05:36:09Z",
+          "end": "2026-12-04T09:36:09Z"
+        }
+      }
+    }
+  ]
+}

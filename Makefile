@@ -1,4 +1,4 @@
-.PHONY: help web-install web-build web-check build image container-test fuzz licences test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
+.PHONY: help web-install web-build web-check e2e build image container-test fuzz licences test cover test-race lint lint-rules ci-scripts go-version-check vuln secrets-scan check clean
 
 # Pinned so `make vuln` locally and the govulncheck job in
 # .github/workflows/security.yml resolve the same tool; @latest would let a
@@ -22,6 +22,9 @@ web-build: web-install ## Build the web app into internal/webui/dist
 web-check: web-install ## Lint, type-check, test and build the web app
 	cd web && npm run lint && npm run openapi:check && npm run typecheck && npm run coverage && npm run build
 	TALLYFIN_REQUIRE_WEB=1 go test ./internal/webui
+
+e2e: build ## End-to-end test; needs TALLYFIN_E2E_DATABASE_URL (an empty database) and a browser
+	bash scripts/ci/e2e.sh
 
 build: web-build ## Build bin/tallyfin with the web app in it
 	CGO_ENABLED=0 go build $(LDFLAGS) -o bin/tallyfin ./cmd/tallyfin

@@ -275,3 +275,31 @@ func TestLinks_WhetherAnAccountsUsersPlayedAnItem(t *testing.T) {
 		}
 	}
 }
+
+// M1.12: live activity shows a user's friendly name and whether it is archived.
+func TestLinks_HowAUserIsShown(t *testing.T) {
+	schema := testdb.NewSchema(t)
+	schema.Migrate(t)
+	pool, app := schema.Pool(t, testdb.RoleOwner), schema.Pool(t, testdb.RoleApp)
+	for _, sql := range []string{
+		`insert into upstream (id, kind, base_url) overriding system value values (1, 'jellyfin', 'http://jellyfin.invalid')`,
+		`insert into server (id, upstream_id, name, jellyfin_system_id) overriding system value values (1, 1, 's', 'sys')`,
+		`insert into jellyfin_user (server_id, jellyfin_user_id, name, friendly_name, archived_at)
+			values (1, 'a', 'ann', 'Ann B', now()), (1, 'b', 'bob', null, null)`,
+	} {
+		if _, err := pool.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := store.NewLinks(app)
+
+	for user, want := range map[string]struct {
+		name     string
+		archived bool
+	}{"a": {"Ann B", true}, "b": {"", false}, "nobody": {"", false}} {
+		name, archived, err := links.Label(t.Context(), 1, user)
+		if err != nil || name != want.name || archived != want.archived {
+			t.Errorf("%s: %q, %v, %v", user, name, archived, err)
+		}
+	}
+}

@@ -470,6 +470,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity/{id}/stream-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The session document last seen of an open play, redacted as it is stored. */
+        get: operations["getStreamInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -558,7 +575,18 @@ export interface components {
             itemId: string;
             title?: string;
             /** @description How the item was named when it started. */
-            snapshot?: Record<string, never>;
+            snapshot?: {
+                type?: string;
+                seriesName?: string;
+                seasonName?: string;
+                index?: number;
+                parentIndex?: number;
+                productionYear?: number;
+                album?: string;
+                albumArtist?: string;
+                artists?: string[];
+                channelName?: string;
+            };
             client?: string;
             deviceName?: string;
             deviceType?: string;
@@ -575,18 +603,71 @@ export interface components {
                 playMethod?: string;
                 container?: string;
                 deliveredContainer?: string;
-                video?: string;
-                audio?: string;
-                subtitle?: string;
+                video?: components["schemas"]["Track"];
+                audio?: components["schemas"]["Track"];
+                subtitle?: components["schemas"]["Track"];
                 transcodeReasons?: string[];
                 bitsPerSecond?: number;
                 bitrateIsEstimate?: boolean;
+                /** @description The server-wide acceleration setting while it transcodes; not that this stream used it. */
+                serverHardwareSetting?: string;
+                /** @enum {string} */
+                bitrateSource?: "transcode" | "source";
+                /** @description Derived: encoding frames per second over the source's. */
+                transcodeSpeed?: number;
+                transcodeProgress?: number;
             };
             /**
              * Format: date-time
              * @description When a stop was last asked of the client. The client may ignore it.
              */
             stopRequestedAt?: string;
+            userArchived?: boolean;
+            clientVersion?: string;
+            /** @description The viewer's address as the server sees it. Not given to the user role. */
+            address?: string;
+            liveChannel?: {
+                channel?: string;
+                number?: string;
+                program?: {
+                    title?: string;
+                    /** Format: date-time */
+                    start?: string;
+                    /** Format: date-time */
+                    end?: string;
+                };
+            };
+        };
+        /** @description One selected stream: what the file has and what is delivered. Whatever is absent was not reported. */
+        Track: {
+            /** @enum {string} */
+            decision?: "direct_play" | "copy" | "transcode" | "burn_in" | "external" | "none";
+            derived?: boolean;
+            source?: {
+                codec?: string;
+                profile?: string;
+                language?: string;
+                title?: string;
+                channelLayout?: string;
+                videoRangeType?: string;
+                spatialFormat?: string;
+                width?: number;
+                height?: number;
+                channels?: number;
+                bitDepth?: number;
+                frameRate?: number;
+                bitsPerSecond?: number;
+                external?: boolean;
+                forced?: boolean;
+            };
+            delivered?: {
+                codec?: string;
+                width?: number;
+                height?: number;
+                channels?: number;
+                videoRangeType?: string;
+                spatialFormat?: string;
+            };
         };
     };
     responses: {
@@ -1724,6 +1805,43 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            421: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getStreamInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        source: "ws" | "poll";
+                        /** Format: date-time */
+                        receivedAt: string;
+                        session: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             421: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
             500: components["responses"]["Problem"];

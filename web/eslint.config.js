@@ -7,7 +7,7 @@ import tallyfin from './eslint-rules/index.js';
 
 export default tseslint.config(
   // lint-fixtures must fail: eslint-rules/config.test.ts lints them.
-  { ignores: ['coverage', 'lint-fixtures', 'src/api/schema.gen.ts'] },
+  { ignores: ['coverage', 'test-results', 'playwright-report', 'lint-fixtures', 'src/api/schema.gen.ts'] },
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {

@@ -109,3 +109,136 @@ nav a[aria-current='page'] {
 .skip:focus {
   inset-block-start: 0.5rem;
 }
+
+.sign-out {
+  margin-inline-start: auto;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  inline-size: min(20rem, 100%);
+  margin-block: 1rem;
+  text-align: start;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  padding: 0.4rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+dl {
+  margin-block: 0.5rem;
+}
+
+dt {
+  color: var(--ink-muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.card h2,
+.card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-body {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.card dl > div {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.5rem;
+}
+
+.art {
+  inline-size: 6rem;
+  block-size: auto;
+  align-self: flex-start;
+  border-radius: 4px;
+}
+
+.who,
+.progress,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+progress {
+  inline-size: 100%;
+  accent-color: var(--accent);
+}
+
+.platform {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.badge {
+  padding-inline: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.mark {
+  color: var(--ink-muted);
+  text-decoration: underline dotted;
+}
+
+dialog {
+  max-inline-size: min(40rem, 95vw);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+pre {
+  max-block-size: 60vh;
+  overflow: auto;
+}

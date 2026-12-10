@@ -67,7 +67,8 @@ func (w *worker) command(ctx context.Context, fn func(context.Context) (reply, f
 func (w *worker) activity() []Activity {
 	open := make([]Activity, len(w.state.Open))
 	for i, p := range w.state.Open {
-		open[i] = Activity{Server: w.id, Play: p, Description: w.described[p.ID], StopRequested: w.stopAsked[p.ID]}
+		open[i] = Activity{Server: w.id, Play: p, Description: w.described[p.ID], Last: w.last[p.ID],
+			StopRequested: w.stopAsked[p.ID]}
 	}
 	return open
 }

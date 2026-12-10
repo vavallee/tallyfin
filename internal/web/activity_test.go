@@ -132,7 +132,7 @@ type activityList struct {
 	} `json:"items"`
 }
 
-func TestActivity_AdminAndViewerSeeEveryPlayWithoutAddresses(t *testing.T) {
+func TestActivity_AdminAndViewerSeeEveryPlay(t *testing.T) {
 	w := newLiveWorld(t, 0)
 
 	for _, who := range []string{"admin", "viewer"} {
@@ -144,8 +144,8 @@ func TestActivity_AdminAndViewerSeeEveryPlayWithoutAddresses(t *testing.T) {
 			list.Items[0].UserName != "name of a" || list.Items[0].Network != "wan" || list.Items[0].ServerID != 1 {
 			t.Errorf("%s: %d %s", who, got.Code, got.Body)
 		}
-		if strings.Contains(got.Body.String(), "203.0.113.9") {
-			t.Errorf("%s was shown a viewer's address", who)
+		if !strings.Contains(got.Body.String(), `"address":"203.0.113.9"`) {
+			t.Errorf("%s was not shown the viewer's address", who)
 		}
 	}
 }
@@ -288,7 +288,7 @@ func TestSSE_DeliversEventsAsEventStream(t *testing.T) {
 		Type string
 		Play struct{ ID, Title string }
 	}](t, got.Data)
-	if body.Play.ID != "p-a" || body.Play.Title != "Title of i" || strings.Contains(got.Data, "203.0.113.9") {
+	if body.Play.ID != "p-a" || body.Play.Title != "Title of i" || !strings.Contains(got.Data, "203.0.113.9") {
 		t.Errorf("%s", got.Data)
 	}
 }
@@ -304,7 +304,8 @@ func TestSSE_EventFilteredByScope(t *testing.T) {
 	w.publish(1, "a", "p-a", ingest.EventUpdated) // theirs
 
 	got, _ := s.next(t)
-	if got.Type != ingest.EventUpdated || !strings.Contains(got.Data, "p-a") || strings.Contains(got.Data, "p-b") {
+	if got.Type != ingest.EventUpdated || !strings.Contains(got.Data, "p-a") || strings.Contains(got.Data, "p-b") ||
+		strings.Contains(got.Data, "203.0.113.9") { // nor an address, for this role
 		t.Errorf("%+v", got)
 	}
 	s.silent(t)

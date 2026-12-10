@@ -29,3 +29,7 @@ coverage.html
 # The built web app, embedded in the binary. Only the placeholder is tracked.
 /internal/webui/dist/*
 !/internal/webui/dist/.gitkeep
+
+# Playwright output.
+/web/test-results/
+/web/playwright-report/

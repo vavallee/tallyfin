@@ -65,6 +65,7 @@ type Deps struct {
 	Activity Activity
 	Broker   *live.Broker
 	Links    Links
+	Users    Users
 	// Revalidate is how often an open event stream asks again who it is for;
 	// thirty seconds when zero.
 	Revalidate time.Duration

@@ -2315,6 +2315,82 @@
           }
         }
       }
+    },
+    "/api/v1/activity/{id}/stream-info": {
+      "get": {
+        "operationId": "getStreamInfo",
+        "summary": "The session document last seen of an open play, redacted as it is stored.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "activity:read",
+        "responses": {
+          "200": {
+            "description": "The document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "ws",
+                        "poll"
+                      ]
+                    },
+                    "receivedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "session": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "receivedAt",
+                    "session"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "421": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2675,6 +2751,42 @@
           },
           "snapshot": {
             "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "seriesName": {
+                "type": "string"
+              },
+              "seasonName": {
+                "type": "string"
+              },
+              "index": {
+                "type": "integer"
+              },
+              "parentIndex": {
+                "type": "integer"
+              },
+              "productionYear": {
+                "type": "integer"
+              },
+              "album": {
+                "type": "string"
+              },
+              "albumArtist": {
+                "type": "string"
+              },
+              "artists": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "channelName": {
+                "type": "string"
+              }
+            },
             "description": "How the item was named when it started."
           },
           "client": {
@@ -2725,13 +2837,13 @@
                 "type": "string"
               },
               "video": {
-                "type": "string"
+                "$ref": "#/components/schemas/Track"
               },
               "audio": {
-                "type": "string"
+                "$ref": "#/components/schemas/Track"
               },
               "subtitle": {
-                "type": "string"
+                "$ref": "#/components/schemas/Track"
               },
               "transcodeReasons": {
                 "type": "array",
@@ -2744,6 +2856,24 @@
               },
               "bitrateIsEstimate": {
                 "type": "boolean"
+              },
+              "serverHardwareSetting": {
+                "type": "string",
+                "description": "The server-wide acceleration setting while it transcodes; not that this stream used it."
+              },
+              "bitrateSource": {
+                "type": "string",
+                "enum": [
+                  "transcode",
+                  "source"
+                ]
+              },
+              "transcodeSpeed": {
+                "type": "number",
+                "description": "Derived: encoding frames per second over the source's."
+              },
+              "transcodeProgress": {
+                "type": "number"
               }
             }
           },
@@ -2751,8 +2881,143 @@
             "type": "string",
             "format": "date-time",
             "description": "When a stop was last asked of the client. The client may ignore it."
+          },
+          "userArchived": {
+            "type": "boolean"
+          },
+          "clientVersion": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "description": "The viewer's address as the server sees it. Not given to the user role."
+          },
+          "liveChannel": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "program": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
           }
         }
+      },
+      "Track": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "direct_play",
+              "copy",
+              "transcode",
+              "burn_in",
+              "external",
+              "none"
+            ]
+          },
+          "derived": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "codec": {
+                "type": "string"
+              },
+              "profile": {
+                "type": "string"
+              },
+              "language": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "channelLayout": {
+                "type": "string"
+              },
+              "videoRangeType": {
+                "type": "string"
+              },
+              "spatialFormat": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "channels": {
+                "type": "integer"
+              },
+              "bitDepth": {
+                "type": "integer"
+              },
+              "frameRate": {
+                "type": "number"
+              },
+              "bitsPerSecond": {
+                "type": "integer"
+              },
+              "external": {
+                "type": "boolean"
+              },
+              "forced": {
+                "type": "boolean"
+              }
+            }
+          },
+          "delivered": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "codec": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "channels": {
+                "type": "integer"
+              },
+              "videoRangeType": {
+                "type": "string"
+              },
+              "spatialFormat": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": "One selected stream: what the file has and what is delivered. Whatever is absent was not reported."
       }
     }
   }

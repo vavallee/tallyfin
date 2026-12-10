@@ -139,6 +139,7 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 
 		"GET /api/v1/activity":                      "viewer,user activity:read own",
 		"GET /api/v1/events":                        "viewer,user activity:read own",
+		"GET /api/v1/activity/{id}/stream-info":     " activity:read all",
 		"POST /api/v1/activity/{id}/stop":           " sessions:control all",
 		"POST /api/v1/maintenance/close-open-plays": " sessions:control none",
 		"GET /api/v1/images/{server}/{item}/{type}": "viewer,user catalogue:read own",

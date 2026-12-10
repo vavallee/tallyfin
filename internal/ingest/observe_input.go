@@ -45,7 +45,7 @@ func (w *worker) read(ctx context.Context, sessions []jellyfin.Session, source s
 		for _, other := range js.AdditionalUsers {
 			s.names[other.UserID] = other.UserName
 		}
-		s.descriptions[js.ID] = describe(js)
+		s.descriptions[js.ID] = Describe(js)
 		s.documents[js.ID] = w.document(js, source, now, excludedUsers)
 	}
 	return s
@@ -118,8 +118,8 @@ func (w *worker) document(s jellyfin.Session, source string, now time.Time, excl
 	return Document{Source: source, SessionID: s.ID, Body: body, Received: now}
 }
 
-// describe is what is stored once about a play.
-func describe(s jellyfin.Session) Description {
+// Describe is what is stored once about a play.
+func Describe(s jellyfin.Session) Description {
 	item := s.NowPlayingItem
 	return Description{
 		UserName: s.UserName, Title: item.Name,

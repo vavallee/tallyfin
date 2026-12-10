@@ -28,3 +28,11 @@ export const signedOut = () =>
   );
 
 export const server = setupServer();
+
+export type Activity = components['schemas']['Activity'];
+
+export const activityIs = (...items: Activity[]) =>
+  http.get('/api/v1/activity', ({ response }) => response(200).json({ items }));
+
+export const signedInAs = (role: 'admin' | 'viewer' | 'user') =>
+  http.get('/api/v1/me', ({ response }) => response(200).json({ ...me, role }));
