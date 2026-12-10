@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http as raw } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { server, signedIn, signedOut } from '../test/server';
+import { activityIs, server, signedIn, signedOut } from '../test/server';
 import { App } from './App';
 
 function at(path: string) {
@@ -32,7 +32,7 @@ describe('the application', () => {
   });
 
   it('shows the shell with the logo and navigation to someone signed in', async () => {
-    server.use(signedIn());
+    server.use(signedIn(), activityIs());
 
     at('/');
 
@@ -57,7 +57,7 @@ describe('the application', () => {
   });
 
   it('says that an address leads nowhere', async () => {
-    server.use(signedIn());
+    server.use(signedIn(), activityIs());
 
     at('/no/such/page');
 
@@ -71,7 +71,7 @@ describe('the application', () => {
     at('/');
     expect(await screen.findByRole('alert')).toHaveTextContent('Reference: r7');
 
-    server.use(signedIn());
+    server.use(signedIn(), activityIs());
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
