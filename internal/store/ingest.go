@@ -239,7 +239,10 @@ func (w *writer) close(p play.Instance) error {
 	}
 	_, err := w.tx.Exec(w.ctx, `update play_stream set valid_from = least(valid_from, $2),
 		valid_to = least(valid_to, $2) where play_id = $1`, p.ID, p.StoppedAt)
-	return err
+	if err != nil {
+		return err
+	}
+	return group(w.ctx, w.tx, w.batch.Grouping, p.ID)
 }
 
 type field struct {
