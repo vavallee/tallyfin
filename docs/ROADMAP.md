@@ -1293,14 +1293,14 @@ tests.
   `delete_history`, `regroup_history`; S §3.13 general settings for group
   history and regroup; C18; B31.
 - **Acceptance tests:**
-  - [ ] L12: stop at 40 %, resume at 39.5 %, one group; watched previous play
+  - [x] L12: stop at 40 %, resume at 39.5 %, one group; watched previous play
     starts a new group.
   - [ ] `TestPlays_EveryTautulliFilterHasEquivalent` (table of TT `get_history`
     parameters).
   - [ ] `TestPlays_SortFieldOutsideClosedSetRefused`.
   - [ ] `TestPlays_ScopeFilterBeforeLimit` (a `user` principal with 10 own rows
     among 1000 gets 10, not fewer).
-  - [ ] `TestRegroup_RecomputesWithCurrentSettings`.
+  - [x] `TestRegroup_RecomputesWithCurrentSettings`.
 - **Depends on:** M1.8.
 - **Legacy:** none carried (legacy query code targeted the old schema).
 

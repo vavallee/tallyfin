@@ -232,3 +232,17 @@ func TestDefinitions_ActivityRefreshIsBounded(t *testing.T) {
 		}
 	}
 }
+
+// docs/SCOPE.md 5.2.
+func TestDefinitions_Grouping(t *testing.T) {
+	got := map[string]settings.Definition{}
+	for _, d := range settings.Definitions() {
+		got[d.Key] = d
+	}
+	tolerance := got[settings.ResumeToleranceSeconds]
+	if got[settings.GroupHistory].Default != true || tolerance.Default != int64(60) ||
+		tolerance.Check(int64(0)) != nil || tolerance.Check(int64(300)) != nil ||
+		tolerance.Check(int64(-1)) == nil || tolerance.Check(int64(301)) == nil {
+		t.Errorf("%+v", got)
+	}
+}

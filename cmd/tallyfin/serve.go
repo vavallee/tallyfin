@@ -23,6 +23,7 @@ import (
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
+	"github.com/vavallee/tallyfin/internal/domain/play"
 	"github.com/vavallee/tallyfin/internal/images"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/ingest"
@@ -269,13 +270,16 @@ func (s *service) router() (*inbound.Router, error) {
 		Servers:          s.servers,
 		Sync:             s.sync,
 		Catalogue:        s.catalogue,
-		Metrics:          s.metrics,
-		MetricsNetworks:  s.cfg.MetricsNetworks,
-		Activity:         s.ingest,
-		Broker:           s.broker,
-		Links:            store.NewLinks(s.pool),
-		Users:            store.NewLinks(s.pool),
-		Images:           s.images,
+		Regroup: func(ctx context.Context) (bool, error) {
+			return s.jobs.Enqueue(ctx, regroupJob, regroupJob, nil)
+		},
+		Metrics:         s.metrics,
+		MetricsNetworks: s.cfg.MetricsNetworks,
+		Activity:        s.ingest,
+		Broker:          s.broker,
+		Links:           store.NewLinks(s.pool),
+		Users:           store.NewLinks(s.pool),
+		Images:          s.images,
 	}
 	return inbound.New(inbound.Config{
 		Routes:         web.Routes(deps),
@@ -390,6 +394,22 @@ func (s *service) cacheImages(ctx context.Context) bool {
 	return err != nil || !ok || keep
 }
 
+// grouping is the history settings; the defaults when they cannot be read.
+func (s *service) grouping(ctx context.Context) play.Grouping {
+	g := play.Grouping{On: true, ResumeTolerance: play.DefaultSettings().ResumeTolerance}
+	if value, err := s.settings.Value(ctx, settings.GroupHistory); err == nil {
+		if on, ok := value.(bool); ok {
+			g.On = on
+		}
+	}
+	if value, err := s.settings.Value(ctx, settings.ResumeToleranceSeconds); err == nil {
+		if seconds, ok := value.(int64); ok {
+			g.ResumeTolerance = time.Duration(seconds) * time.Second
+		}
+	}
+	return g
+}
+
 // activityRefresh is the setting of that name; the default when it cannot be read.
 func (s *service) activityRefresh(ctx context.Context) time.Duration {
 	value, err := s.settings.Value(ctx, settings.ActivityRefreshSeconds)
@@ -406,6 +426,7 @@ func (s *service) startIngest(ctx context.Context) error {
 	s.ingest = ingest.New(ingest.Config{
 		Servers: s.servers, Store: store.NewIngest(s.pool), Excluder: s.sync, InstallID: s.install,
 		KeepAddresses: s.cfg.StoreAddresses, Logger: s.log, Broker: s.broker, Refresh: s.activityRefresh,
+		Grouping: s.grouping,
 		Connect: func(server servers.Server) ingest.Connection {
 			return ingest.Jellyfin(jellyfin.New(s.manager, server.UpstreamID))
 		},

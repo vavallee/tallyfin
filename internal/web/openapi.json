@@ -1820,6 +1820,43 @@
         }
       }
     },
+    "/api/v1/maintenance/regroup": {
+      "post": {
+        "operationId": "regroupHistory",
+        "summary": "Queue a job that groups the history again with the current settings.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "history:write",
+        "responses": {
+          "202": {
+            "description": "Queued. queued is false when one is already waiting or running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "queued"
+                  ],
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/libraries/{id}/resync": {
       "post": {
         "operationId": "resyncLibrary",

@@ -20,8 +20,11 @@ func (w *worker) input(ctx context.Context, in play.Input, s *seen) error {
 // inputEvents is input, and says what the input did to the plays.
 func (w *worker) inputEvents(ctx context.Context, in play.Input, s *seen) ([]play.Event, error) {
 	now := time.Now()
-	state, events := play.Apply(w.state, in, now, w.settings())
+	grouping, settings := w.grouping(ctx), w.settings()
+	settings.ResumeTolerance = grouping.ResumeTolerance
+	state, events := play.Apply(w.state, in, now, settings)
 	batch := w.batch(state, events, s)
+	batch.Grouping = grouping
 	if err := w.lease.Save(ctx, batch); err != nil {
 		return nil, err
 	}
@@ -29,6 +32,13 @@ func (w *worker) inputEvents(ctx context.Context, in play.Input, s *seen) ([]pla
 	w.state, w.last, w.described = state, batch.Saved.Last, batch.Saved.Described
 	w.announce(ctx, events, now, before)
 	return events, nil
+}
+
+func (w *worker) grouping(ctx context.Context) play.Grouping {
+	if w.cfg.Grouping != nil {
+		return w.cfg.Grouping(ctx)
+	}
+	return play.Grouping{On: true, ResumeTolerance: play.DefaultSettings().ResumeTolerance}
 }
 
 // batch is what the input changed, as stored: without addresses unless they

@@ -67,10 +67,25 @@ func catalogueKinds(service *catalogue.Service) []jobs.Kind {
 	}
 }
 
+const regroupJob = "history.regroup"
+
+// regroupKind works out the groups of the history again, when asked.
+func (s *service) regroupKind() jobs.Kind {
+	history := store.NewHistory(s.pool)
+	return jobs.Kind{
+		Name: regroupJob, Timeout: time.Hour, MaxAttempts: 3, Backoff: 5 * time.Minute, Concurrency: 1,
+		Run: func(ctx context.Context, _ []byte) error {
+			moved, err := history.Regroup(ctx, s.grouping(ctx))
+			s.log.Info("history regrouped", "moved", moved)
+			return err
+		},
+	}
+}
+
 func (s *service) startJobs(ctx context.Context) error {
 	runner, err := jobs.New(jobs.Config{
 		Store: store.NewJobs(s.pool), Logger: s.log,
-		Kinds: append(catalogueKinds(s.catalogue), retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
+		Kinds: append(catalogueKinds(s.catalogue), s.regroupKind(), retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
 			s.log.Info("retention applied", "changed", changed)
 		}), syncKind(s.cfg, s.sync), purgeKind(s.images, func(removed int) {
 			s.log.Info("picture cache purged", "removed", removed)

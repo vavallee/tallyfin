@@ -115,6 +115,8 @@ type Batch struct {
 	// UserNames are the names seen, by Jellyfin user id.
 	UserNames map[string]string
 	Payloads  []Payload
+	// Grouping is how a play closed here joins the one it resumes.
+	Grouping play.Grouping
 }
 
 // Status is the state of a server's connection (docs/ARCHITECTURE.md 5.1).

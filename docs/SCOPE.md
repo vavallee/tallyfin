@@ -914,8 +914,8 @@ only for counted plays.
 `unobserved_ms` is shown in the play detail and never added to either.
 
 **L12 Grouping of resumed plays** (when `group_history` is on). A counted
-instance joins the group of the same user's previous counted instance on the same
-server when all hold: same item; the previous instance was not watched (L9); the
+instance joins the group of the same user's previous counted instance of the same
+item on the same server when all hold: the previous instance was not watched (L9); the
 new `start_position ≥ previous final_position − resume_tolerance`. Otherwise it
 starts its own group. Live TV: same channel and same `CurrentProgram` started
 within 24 h. Tautulli rule: TT `activity_processor.py:485-571`, which requires

@@ -131,6 +131,11 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 				Kind: kind, DedupeKey: dedupe, Payload: payload, MaxAttempts: 1, RunAfter: w.clock.now(),
 			})
 		})
+	deps.Regroup = func(ctx context.Context) (bool, error) {
+		return store.NewJobs(app).Enqueue(ctx, jobs.NewJob{
+			Kind: "history.regroup", DedupeKey: "history.regroup", MaxAttempts: 1, RunAfter: w.clock.now(),
+		})
+	}
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},

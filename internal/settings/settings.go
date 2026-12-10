@@ -40,10 +40,25 @@ const ActivityRefreshSeconds = "activity.refresh_seconds"
 // (docs/SCOPE.md 3.13).
 const ImagesCache = "images.cache"
 
+// GroupHistory joins resumed plays into one history row, and
+// ResumeToleranceSeconds is how far back a resume may start (docs/SCOPE.md 5.2).
+const (
+	GroupHistory           = "history.group"
+	ResumeToleranceSeconds = "history.resume_tolerance_seconds"
+)
+
 // Definitions are the settings of this build. Each arrives with the code that
 // reads it, so that no setting can be changed to no effect.
 func Definitions() []Definition {
-	return []Definition{{Key: ImagesCache, Kind: Bool, Default: true}, {
+	return []Definition{{Key: ImagesCache, Kind: Bool, Default: true}, {Key: GroupHistory, Kind: Bool, Default: true}, {
+		Key: ResumeToleranceSeconds, Kind: Int, Default: int64(60),
+		Check: func(v any) error {
+			if n, ok := v.(int64); !ok || n < 0 || n > 300 {
+				return errors.New("must be from 0 to 300 seconds")
+			}
+			return nil
+		},
+	}, {
 		Key: ActivityRefreshSeconds, Kind: Int, Default: int64(5),
 		Check: func(v any) error {
 			if n, _ := v.(int64); n < 1 || n > 300 {

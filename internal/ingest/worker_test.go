@@ -1,6 +1,7 @@
 package ingest_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -377,4 +378,29 @@ func TestIngest_PlaybackGauges(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The settings in force go with what is written, so that a play is grouped by
+// them as it closes.
+func TestIngest_BatchesCarryTheGroupingSettings(t *testing.T) {
+	set := play.Grouping{On: true, ResumeTolerance: 5 * time.Minute}
+	for name, c := range map[string]struct {
+		tune func(*ingest.Config)
+		want play.Grouping
+	}{
+		"as set": {func(c *ingest.Config) { c.Grouping = func(context.Context) play.Grouping { return set } }, set},
+		"unset":  {nil, play.Grouping{On: true, ResumeTolerance: time.Minute}},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			r := start(t, c.tune)
+			r.remote.play("a")
+			r.pushing(30 * time.Second)
+
+			r.store.mu.Lock()
+			defer r.store.mu.Unlock()
+			if r.store.grouping != c.want {
+				t.Errorf("%s: %+v", name, r.store.grouping)
+			}
+		})
+	}
 }
