@@ -120,6 +120,13 @@ describe('the activity page', () => {
     await waitFor(() => expect(document.title).toBe('(2) Tallyfin'));
   });
 
+  it('says only once that no bitrate was reported', async () => {
+    await showing({ ...bare, network: 'lan' });
+
+    const header = screen.getByRole('region', { name: 'Totals' });
+    expect(row(header, 'Bandwidth (estimated)')).toBe('Not reported by Jellyfin');
+  });
+
   it('says that nothing is playing', async () => {
     server.use(signedIn(), activityIs());
     window.history.pushState({}, '', '/');

@@ -14,6 +14,7 @@ function bandwidth(plays: Activity[]): string {
     return there.length > 0 && `${t(`network.${network}`)} ${sum(there) || t('value.unreported')}`;
   };
   const unreported = plays.filter((p) => p.stream.bitsPerSecond === undefined).length;
+  if (unreported === plays.length && plays.length > 0) return t('value.notReported');
   const sides = [side('wan'), side('lan')];
   const missing = unreported > 0 && t('totals.unreported', { count: String(unreported) });
   return [sum(plays) || t('value.notReported'), ...sides, missing].filter(Boolean).join(' · ');
