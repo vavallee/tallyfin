@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -47,4 +49,15 @@ func (l *Links) Played(ctx context.Context, accountID, serverID int64, item stri
 		where a.account_id = $1 and p.server_id = $2 and p.jellyfin_item_id = $3)`,
 		accountID, serverID, item).Scan(&played)
 	return played, err
+}
+
+// Label is how a Jellyfin user is shown: the friendly name given to it, if any,
+// and whether it is archived. An unknown user has neither.
+func (l *Links) Label(ctx context.Context, serverID int64, user string) (friendly string, archived bool, err error) {
+	err = l.pool.QueryRow(ctx, `select coalesce(friendly_name, ''), archived_at is not null from jellyfin_user
+		where server_id = $1 and jellyfin_user_id = $2`, serverID, user).Scan(&friendly, &archived)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return friendly, archived, err
 }

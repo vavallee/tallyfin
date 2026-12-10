@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/vavallee/tallyfin/internal/domain/authz"
-	"github.com/vavallee/tallyfin/internal/domain/play"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/ingest"
 	"github.com/vavallee/tallyfin/internal/live"
@@ -56,10 +55,15 @@ func (d Deps) activityRoutes() []inbound.Route {
 		reading("/api/v1/events", true, d.events),
 		{Method: http.MethodPost, Path: "/api/v1/activity/{id}/stop", Handle: d.stopPlay, BodyCap: 2 << 10,
 			Scope: "sessions:control", Data: authz.AllData, Audit: "play.stop_requested"},
+		// The stored session document: administrators only.
+		{Method: http.MethodGet, Path: "/api/v1/activity/{id}/stream-info", Handle: d.streamInfo,
+			Scope: "activity:read", Data: authz.AllData},
 		{Method: http.MethodPost, Path: "/api/v1/maintenance/close-open-plays", Handle: d.closeOpenPlays, BodyCap: 256,
 			Scope: "sessions:control", Data: authz.NoData, Audit: "play.open_closed"},
 	}
 }
+
+var errNoPlay = &inbound.Problem{Status: http.StatusNotFound, Code: "play_not_found", Detail: "That play is not open."}
 
 var errLiveUnavailable = &inbound.Problem{Status: http.StatusServiceUnavailable, Code: "live_unavailable",
 	Detail: "Live activity is not available."}
@@ -81,83 +85,19 @@ func (d Deps) scope(ctx context.Context, p authz.Principal) (live.Filter, error)
 	return func(e live.Event) bool { return e.User != "" && linked[e.Server][e.User] }, nil
 }
 
-type streamResponse struct {
-	PlayMethod        string   `json:"playMethod,omitempty"`
-	Container         string   `json:"container,omitempty"`
-	DeliveredFormat   string   `json:"deliveredContainer,omitempty"`
-	Video             string   `json:"video,omitempty"`
-	Audio             string   `json:"audio,omitempty"`
-	Subtitle          string   `json:"subtitle,omitempty"`
-	TranscodeReasons  []string `json:"transcodeReasons,omitempty"`
-	BitsPerSecond     *int64   `json:"bitsPerSecond,omitempty"`
-	BitrateIsEstimate bool     `json:"bitrateIsEstimate,omitempty"`
-}
-
-type activityResponse struct {
-	ID              string         `json:"id"`
-	ServerID        int64          `json:"serverId"`
-	UserID          string         `json:"userId"`
-	UserName        string         `json:"userName,omitempty"`
-	ItemID          string         `json:"itemId"`
-	Title           string         `json:"title,omitempty"`
-	Snapshot        ingest.Title   `json:"snapshot"`
-	Client          string         `json:"client,omitempty"`
-	DeviceName      string         `json:"deviceName,omitempty"`
-	DeviceType      string         `json:"deviceType,omitempty"`
-	Network         string         `json:"network,omitempty"`
-	State           string         `json:"state"`
-	StartedAt       time.Time      `json:"startedAt"`
-	PositionSeconds int64          `json:"positionSeconds"`
-	RuntimeSeconds  int64          `json:"runtimeSeconds,omitempty"`
-	Stream          streamResponse `json:"stream"`
-	StopRequestedAt *time.Time     `json:"stopRequestedAt,omitempty"`
-}
-
-// activityBody is a play as shown. It carries no address: the network class is
-// what live activity needs.
-func activityBody(a ingest.Activity) activityResponse {
-	p := a.Play
-	out := activityResponse{
-		ID: p.ID, ServerID: a.Server, UserID: p.UserID, UserName: a.Description.UserName, ItemID: p.ItemID,
-		Title: a.Description.Title, Snapshot: a.Description.Snapshot, Client: a.Description.Client,
-		DeviceName: a.Description.DeviceName, DeviceType: a.Description.DeviceType, Network: string(p.Network),
-		State: "playing", StartedAt: p.StartedAt, PositionSeconds: int64(p.Now.Position.Seconds()),
-		RuntimeSeconds: int64(p.Runtime.Seconds()),
-		Stream: streamResponse{
-			PlayMethod: p.Segment.PlayMethod, Container: p.Segment.Container, DeliveredFormat: p.Segment.DeliveredContainer,
-			Video: decision(p.Segment.Video), Audio: decision(p.Segment.Audio), Subtitle: decision(p.Segment.Subtitle),
-			TranscodeReasons: p.Segment.TranscodeReasons, BitsPerSecond: p.Segment.Bitrate,
-			BitrateIsEstimate: p.Segment.Bitrate != nil,
-		},
-	}
-	if p.Paused {
-		out.State = "paused"
-	}
-	if !a.StopRequested.IsZero() {
-		out.StopRequestedAt = &a.StopRequested
-	}
-	return out
-}
-
-func decision(s *play.Selected) string {
-	if s == nil {
-		return ""
-	}
-	return string(s.Decision)
-}
-
 func (d Deps) listActivity(w http.ResponseWriter, r *http.Request) error {
 	if d.Activity == nil {
 		return errLiveUnavailable
 	}
-	allowed, err := d.scope(r.Context(), inbound.PrincipalFrom(r.Context()))
+	principal := inbound.PrincipalFrom(r.Context())
+	allowed, err := d.scope(r.Context(), principal)
 	if err != nil {
 		return err
 	}
 	var items []activityResponse
 	for _, a := range d.Activity.Activity() {
 		if allowed(live.Event{Server: a.Server, User: a.Play.UserID}) {
-			items = append(items, activityBody(a))
+			items = append(items, d.activityBody(r.Context(), principal, a))
 		}
 	}
 	return inbound.WriteJSON(w, http.StatusOK, inbound.NewList(items, ""))
@@ -176,7 +116,8 @@ func (d Deps) events(w http.ResponseWriter, r *http.Request) error {
 	if d.Broker == nil {
 		return errLiveUnavailable
 	}
-	filter, err := d.scope(r.Context(), inbound.PrincipalFrom(r.Context()))
+	principal := inbound.PrincipalFrom(r.Context())
+	filter, err := d.scope(r.Context(), principal)
 	if err != nil {
 		return err
 	}
@@ -210,7 +151,7 @@ func (d Deps) events(w http.ResponseWriter, r *http.Request) error {
 		case <-r.Context().Done():
 			return nil
 		case e, open := <-sub.Events():
-			if !open || out.event(e) != nil {
+			if !open || out.event(e.Type, e.Position.String(), d.eventPlay(r.Context(), principal, e)) != nil {
 				return nil
 			}
 		case <-beat.C:
@@ -218,10 +159,11 @@ func (d Deps) events(w http.ResponseWriter, r *http.Request) error {
 				return nil
 			}
 		case <-check.C:
-			next, stillAllowed := d.revalidated(r)
+			again, next, stillAllowed := d.revalidated(r)
 			if !stillAllowed {
 				return nil
 			}
+			principal = again
 			sub.SetFilter(next)
 		}
 	}
@@ -236,13 +178,13 @@ var eventsRoute = authz.Route{
 // revalidated asks again who sent the request of an open stream. It returns
 // the filter for what that caller may see now, and false when the caller may
 // no longer have the stream at all.
-func (d Deps) revalidated(r *http.Request) (live.Filter, bool) {
+func (d Deps) revalidated(r *http.Request) (authz.Principal, live.Filter, bool) {
 	again, err := d.Authenticate(r)
 	if err != nil || again.Anonymous() || authz.Decide(again, eventsRoute) != authz.Allow {
-		return nil, false
+		return again, nil, false
 	}
 	filter, err := d.scope(r.Context(), again)
-	return filter, err == nil
+	return again, filter, err == nil
 }
 
 func cmpDuration(d, fallback time.Duration) time.Duration {
@@ -267,17 +209,22 @@ func (s *sseWriter) raw(text string) error {
 	return s.rc.Flush()
 }
 
-func (s *sseWriter) event(e live.Event) error {
-	body := eventBody{Type: e.Type}
-	if a, ok := e.Data.(ingest.Activity); ok {
-		shown := activityBody(a)
-		body.Play = &shown
+// eventPlay is the play an event is about, as p is shown it.
+func (d Deps) eventPlay(ctx context.Context, p authz.Principal, e live.Event) *activityResponse {
+	a, ok := e.Data.(ingest.Activity)
+	if !ok {
+		return nil
 	}
-	data, err := json.Marshal(body)
+	shown := d.activityBody(ctx, p, a)
+	return &shown
+}
+
+func (s *sseWriter) event(kind, id string, shown *activityResponse) error {
+	data, err := json.Marshal(eventBody{Type: kind, Play: shown})
 	if err != nil {
 		return err
 	}
-	return s.raw("id: " + e.Position.String() + "\nevent: " + e.Type + "\ndata: " + string(data) + "\n\n")
+	return s.raw("id: " + id + "\nevent: " + kind + "\ndata: " + string(data) + "\n\n")
 }
 
 type stopRequest struct {
@@ -309,7 +256,7 @@ func (d Deps) stopPlay(w http.ResponseWriter, r *http.Request) error {
 	inbound.Annotate(r.Context(), inbound.Subject{Target: "play " + id})
 	switch err := d.Activity.Stop(r.Context(), id, in.Message); {
 	case errors.Is(err, ingest.ErrNoPlay):
-		return &inbound.Problem{Status: http.StatusNotFound, Code: "play_not_found", Detail: "That play is not open."}
+		return errNoPlay
 	case err != nil:
 		d.Logger.Warn("a stop could not be requested", "play", id, "error", err)
 		return &inbound.Problem{Status: http.StatusBadGateway, Code: "upstream_unreachable",

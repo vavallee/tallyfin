@@ -261,6 +261,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Activity:         s.ingest,
 		Broker:           s.broker,
 		Links:            store.NewLinks(s.pool),
+		Users:            store.NewLinks(s.pool),
 		Images:           s.images,
 	}
 	return inbound.New(inbound.Config{

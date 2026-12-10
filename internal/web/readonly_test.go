@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/ingest"
 	"github.com/vavallee/tallyfin/internal/live"
 	"github.com/vavallee/tallyfin/internal/testdb"
 	"github.com/vavallee/tallyfin/internal/web"
@@ -14,7 +15,9 @@ import (
 // C13: no GET changes anything but when the session it used was last seen.
 func TestRoutes_NoUnsafeEffectOnGET(t *testing.T) {
 	d := deps()
-	d.Activity, d.Broker = &activityPort{}, live.New(1, 1)
+	open := activity(1, "999999", "a", "i1")
+	open.Last = ingest.Document{Source: "ws", Body: []byte(`{}`)}
+	d.Activity, d.Broker = &activityPort{open: []ingest.Activity{open}}, live.New(1, 1)
 	d.Images = &pictures{}
 	d.Ready = map[string]web.Check{"cache": web.WritableDir(t.TempDir())}
 	w := newWorld(t, d)
