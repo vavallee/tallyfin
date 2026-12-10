@@ -62,10 +62,11 @@ var (
 var old = time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func film(n int, name string) fake.Item {
+	id := fixture.ID(uint64(100 + n)) // #nosec G115 -- a small count
 	return fake.Item{
-		ID: fixture.ID(uint64(100 + n)), Name: name, Type: "Movie", Library: filmsID, Runtime: time.Hour,
+		ID: id, Name: name, Type: "Movie", Library: filmsID, Runtime: time.Hour,
 		Created: old.Add(time.Duration(n) * time.Second), Saved: old,
-		Sources: []fake.Source{{ID: fixture.ID(uint64(100 + n)), Container: "mkv", Size: 1000, VideoCodec: "h264"}},
+		Sources: []fake.Source{{ID: id, Container: "mkv", Size: 1000, VideoCodec: "h264"}},
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/vavallee/tallyfin/internal/catalogue"
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/images"
 	"github.com/vavallee/tallyfin/internal/jobs"
@@ -51,14 +52,29 @@ func syncKind(cfg config.Config, service *serversync.Service) jobs.Kind {
 	}
 }
 
+// catalogueKinds read the items of the libraries: hourly what changed, weekly
+// everything, and every few minutes what was added.
+func catalogueKinds(service *catalogue.Service) []jobs.Kind {
+	kind := func(name string, every, timeout time.Duration, run func(context.Context, []byte) error) jobs.Kind {
+		return jobs.Kind{
+			Name: name, Every: every, Timeout: timeout,
+			MaxAttempts: 3, Backoff: 5 * time.Minute, Concurrency: 1, Run: run,
+		}
+	}
+	return []jobs.Kind{
+		kind(catalogue.Kind, time.Hour, time.Hour, service.Run),
+		kind(catalogue.KindRecent, 5*time.Minute, 4*time.Minute, service.RunRecent),
+	}
+}
+
 func (s *service) startJobs(ctx context.Context) error {
 	runner, err := jobs.New(jobs.Config{
 		Store: store.NewJobs(s.pool), Logger: s.log,
-		Kinds: []jobs.Kind{retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
+		Kinds: append(catalogueKinds(s.catalogue), retentionKind(s.cfg, store.NewRetention(s.pool), func(changed map[string]int64) {
 			s.log.Info("retention applied", "changed", changed)
 		}), syncKind(s.cfg, s.sync), purgeKind(s.images, func(removed int) {
 			s.log.Info("picture cache purged", "removed", removed)
-		})},
+		})),
 	})
 	if err != nil {
 		return err

@@ -19,6 +19,7 @@ import (
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
+	"github.com/vavallee/tallyfin/internal/catalogue"
 	"github.com/vavallee/tallyfin/internal/config"
 	"github.com/vavallee/tallyfin/internal/crypto/mac"
 	"github.com/vavallee/tallyfin/internal/domain/netpolicy"
@@ -103,6 +104,7 @@ type service struct {
 	images    *images.Service
 	servers   *servers.Service
 	sync      *serversync.Service
+	catalogue *catalogue.Service
 	metrics   *prometheus.Registry
 }
 
@@ -190,6 +192,16 @@ func (s *service) newServers(ctx context.Context, keys *mac.Ring) (*servers.Serv
 		func(ctx context.Context, dedupe string, payload []byte) (bool, error) {
 			return s.jobs.Enqueue(ctx, serversync.Kind, dedupe, payload)
 		})
+	s.catalogue = catalogue.New(store.NewCatalogue(s.pool), configured, manager,
+		func(ctx context.Context, kind, dedupe string, payload []byte) (bool, error) {
+			return s.jobs.Enqueue(ctx, kind, dedupe, payload)
+		})
+	s.sync.LibrariesRead = func(ctx context.Context, serverID int64) {
+		// The schedule reads it anyway, should this not be queued.
+		if _, err := s.catalogue.Request(ctx, serverID); err != nil {
+			s.log.Warn("catalogue sync not queued", "server", serverID, "error", err)
+		}
+	}
 	return configured, nil
 }
 
@@ -256,6 +268,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Settings:         s.settings,
 		Servers:          s.servers,
 		Sync:             s.sync,
+		Catalogue:        s.catalogue,
 		Metrics:          s.metrics,
 		MetricsNetworks:  s.cfg.MetricsNetworks,
 		Activity:         s.ingest,

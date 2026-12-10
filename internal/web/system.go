@@ -16,6 +16,7 @@ import (
 
 	"github.com/vavallee/tallyfin/internal/audit"
 	"github.com/vavallee/tallyfin/internal/auth"
+	"github.com/vavallee/tallyfin/internal/catalogue"
 	"github.com/vavallee/tallyfin/internal/domain/authz"
 	"github.com/vavallee/tallyfin/internal/inbound"
 	"github.com/vavallee/tallyfin/internal/jobs"
@@ -58,6 +59,8 @@ type Deps struct {
 	Settings *settings.Service
 	Servers  *servers.Service
 	Sync     *serversync.Service
+	// Catalogue reads the items of the libraries.
+	Catalogue *catalogue.Service
 
 	// Activity is the ingest service, Broker what it announces to, and Links
 	// says which Jellyfin users an account may see. Without Activity and

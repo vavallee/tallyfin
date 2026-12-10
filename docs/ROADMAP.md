@@ -1260,15 +1260,22 @@ tests.
   S §3.4 library statistics, recently added; S §3.12 `get_library_media_info`,
   `delete_media_info_cache`, `get_recently_added`.
 - **Acceptance tests:**
-  - [ ] `TestCatalogue_IncrementalRequestsOnlyChangedItems` (request count).
-  - [ ] `TestCatalogue_FailedPageNeverMarksRemoved`.
+  - [x] `TestCatalogue_IncrementalRequestsOnlyChangedItems` (request count).
+  - [x] `TestCatalogue_FailedPageNeverMarksRemoved`.
   - [ ] `TestRelink_RenamedFileRepointsPlaysInOneTransaction`,
     `…AmbiguousMatchListedNotApplied`.
-  - [ ] Integration: full sync of the harness library on each image.
+  - [x] Integration: full sync of the harness library on each image.
 - **Depends on:** M1.4, M0.13.
 - **Legacy:** none carried.
 - **From M1.1:** on 12.x the catalogue query returns local extras; decide
   whether to drop items with `ExtraType`.
+- **Done with (catalogue sync):** `internal/catalogue`. Items are read library
+  by library, so each has its library without an `Ancestors` call. Items with
+  `ExtraType` are dropped (L2). Only a completed full pass of a library marks
+  its items removed. Library item counts are a query over `media_item`, written
+  with the pages that show them (M2.8).
+- **Open:** automatic re-link and its list of ambiguous matches (second pull
+  request).
 
 ### M2.2 Plays query API, grouping and history maintenance (L)
 

@@ -420,3 +420,34 @@ func TestServers_SyncIsQueuedOnConnectAndOnDemand(t *testing.T) {
 		t.Errorf("queued %q", got)
 	}
 }
+
+func TestLibraries_ResyncIsQueued(t *testing.T) {
+	api, jellyfin := newServerAPI(t), newStub(t)
+	added := api.add(jellyfin.URL)
+	var library int64
+	if err := api.w.owner.QueryRow(t.Context(), `insert into library (server_id, jellyfin_item_id, name)
+		values ($1, 'a', 'Films') returning id`, added.ID).Scan(&library); err != nil {
+		t.Fatal(err)
+	}
+	doc := spec(t)
+	resync := func(id string) serverAnswer {
+		t.Helper()
+		path := "/api/v1/libraries/" + id + "/resync"
+		got := api.w.request(request{method: http.MethodPost, path: path, cookies: api.cookies})
+		conforms(t, doc, http.MethodPost, "/api/v1/libraries/{id}/resync", got)
+		return api.call(http.MethodPost, path, nil)
+	}
+
+	again := resync(strconv.FormatInt(library, 10))
+	none, text := resync("999999"), resync("films")
+
+	var keys string
+	err := api.w.owner.QueryRow(t.Context(), `select coalesce(string_agg(dedupe_key, ' '), '') from job where kind = 'catalogue'`).Scan(&keys)
+	if err != nil || keys != "library:"+strconv.FormatInt(library, 10) {
+		t.Errorf("%v %q", err, keys)
+	}
+	if again.status != http.StatusAccepted || !strings.Contains(again.text, `"queued":false`) ||
+		none.status != http.StatusNotFound || text.status != http.StatusNotFound {
+		t.Errorf("%d %s / %d / %d", again.status, again.text, none.status, text.status)
+	}
+}

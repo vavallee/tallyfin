@@ -1780,6 +1780,56 @@
         }
       }
     },
+    "/api/v1/libraries/{id}/resync": {
+      "post": {
+        "operationId": "resyncLibrary",
+        "summary": "Queue a full read of a library's items and files.",
+        "x-roles": [
+          "admin"
+        ],
+        "x-token-scope": "servers:write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued. queued is false when one is already waiting or running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "queued"
+                  ],
+                  "properties": {
+                    "queued": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/servers/{id}/sync": {
       "post": {
         "operationId": "syncServer",

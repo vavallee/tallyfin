@@ -276,8 +276,8 @@ Its cost: it receives no user-routed websocket messages (`LibraryChanged`,
 | Live sessions | websocket `SessionsStart` `"0,<sessions_interval>"`; `GET /Sessions?activeWithinSeconds=960` | push; reconcile every 60 s |
 | Users | `GET /Users` | 12 h, on connect, manual |
 | Libraries | `GET /Library/VirtualFolders` | 12 h, on connect, manual |
-| Catalogue | `GET /Items?recursive=true&includeItemTypes=…&fields=…&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=`; next page at `startIndex+limit`, end at an empty page | incremental hourly, full weekly, paced |
-| Recently added | `GET /Items?sortBy=DateCreated&sortOrder=Descending&limit=50` | 5 min |
+| Catalogue | `GET /Items?parentId=<library>&recursive=true&includeItemTypes=…&fields=…&sortBy=DateCreated&sortOrder=Ascending&startIndex&limit=200&enableTotalRecordCount=false&minDateLastSaved=`; next page at `startIndex+190`, so that deletions during a pass move no item past both pages; end at an empty page | per library; incremental hourly, full weekly, paced |
+| Recently added | `GET /Items?parentId=<library>&sortBy=DateCreated&sortOrder=Descending&limit=50` | 5 min |
 | Activity log (sign-in audit, backfill) | `GET /System/ActivityLog/Entries?minDate=` | on `ActivityLogEntry` signal (an empty message) or 5 min |
 | Library of a playing item | `GET /Items/{id}/Ancestors?userId=`, the `CollectionFolder` | per item, cached |
 | Media segments (later) | `GET /MediaSegments/{itemId}` | per item, cached |

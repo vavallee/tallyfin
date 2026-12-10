@@ -244,3 +244,19 @@ func TestSync_RequestQueuesOncePerServerAndKind(t *testing.T) {
 		t.Errorf("%v %v %v %v %q", queued, err, unknown, badKind, w.queued)
 	}
 }
+
+// The catalogue is read once the libraries are known.
+func TestSync_LibrariesReadIsReported(t *testing.T) {
+	w := newWorld(t)
+	var reported []int64
+	w.sync.LibrariesRead = func(_ context.Context, server int64) { reported = append(reported, server) }
+
+	errUsers := w.run("users")
+	errBoth := w.run("")
+	w.fake.Inject(fake.Fault{Kind: fake.Unavailable})
+	errDown := w.run("libraries")
+
+	if errUsers != nil || errBoth != nil || errDown == nil || len(reported) != 1 || reported[0] != w.server {
+		t.Errorf("%v %v %v %v", errUsers, errBoth, errDown, reported)
+	}
+}
