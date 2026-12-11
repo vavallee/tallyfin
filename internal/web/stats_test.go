@@ -299,3 +299,73 @@ func TestStats_BadParametersRefused(t *testing.T) {
 		}
 	}
 }
+
+func (h historyWorld) get(role, path, template string, into any) {
+	h.t.Helper()
+	got := h.request(request{path: path, cookies: h.signedIn(role)})
+	conforms(h.t, spec(h.t), http.MethodGet, template, got)
+	if got.Code != http.StatusOK {
+		h.t.Fatalf("%s: %d %s", path, got.Code, got.Body)
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), into); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+type totals struct {
+	Windows []struct {
+		Window     string
+		Plays      int
+		DurationMs int64
+	}
+}
+
+func (t totals) String() string {
+	var out []string
+	for _, w := range t.Windows {
+		out = append(out, fmt.Sprintf("%s %d %d", w.Window, w.Plays, w.DurationMs/1000))
+	}
+	return strings.Join(out, ", ")
+}
+
+// The statistics of one library, user or item: how much in each window, and
+// who or what with.
+func TestEntityStats(t *testing.T) {
+	h := newHistory(t)
+	h.exec(`update play set started_at = now() - interval '2 hours', stopped_at = now() where id = $1`, playID(2))
+	h.exec(`update play set started_at = now() - interval '10 days', stopped_at = now() where id = $1`, playID(3))
+	h.exec(`update play set started_at = now() - interval '40 days', stopped_at = now() where id = $1`, playID(1))
+	library := fmt.Sprintf("/api/v1/libraries/%d/stats", h.films)
+	user := fmt.Sprintf("/api/v1/users/%d/stats", h.alice)
+
+	var ofLibrary, ofUser, ofSeries, ofSeason totals
+	var users, itemUsers, players struct{ Rows []card }
+	h.get("admin", library, "/api/v1/libraries/{id}/stats", &ofLibrary)
+	h.get("admin", user, "/api/v1/users/{id}/stats", &ofUser)
+	h.get("admin", "/api/v1/items/series/stats", "/api/v1/items/{id}/stats", &ofSeries)
+	h.get("admin", "/api/v1/items/season/stats", "/api/v1/items/{id}/stats", &ofSeason)
+	h.get("admin", library+"/users", "/api/v1/libraries/{id}/stats/users", &users)
+	h.get("admin", "/api/v1/items/episode/stats/users", "/api/v1/items/{id}/stats/users", &itemUsers)
+	h.get("admin", fmt.Sprintf("/api/v1/users/%d/stats/players", h.bob), "/api/v1/users/{id}/stats/players", &players)
+
+	films := "24h 1 1200, 7d 1 1200, 30d 1 1200, all 1 1800" // the two plays are one group
+	if ofLibrary.String() != films || ofUser.String() != films ||
+		ofSeries.String() != "24h 0 0, 7d 0 0, 30d 1 300, all 1 300" || ofSeason.String() != ofSeries.String() ||
+		named(users.Rows) != "alice 1/1" || named(itemUsers.Rows) != "bob 1/1" || named(players.Rows) != "Den 1/1" {
+		t.Errorf("%s\n%s\n%s\n%+v %+v %+v", ofLibrary, ofUser, ofSeries, users, itemUsers, players)
+	}
+}
+
+func TestEntityStats_AUserSeesOnlyTheirOwn(t *testing.T) {
+	h := newHistory(t)
+	h.exec(`insert into account_jellyfin_user (account_id, user_id) values ($1, $2)`, h.ids["user"], h.alice)
+	var others totals
+	var users struct{ Rows []card }
+
+	h.get("user", fmt.Sprintf("/api/v1/users/%d/stats", h.bob), "/api/v1/users/{id}/stats", &others)
+	h.get("user", "/api/v1/items/episode/stats/users", "/api/v1/items/{id}/stats/users", &users)
+
+	if others.String() != "24h 0 0, 7d 0 0, 30d 0 0, all 0 0" || len(users.Rows) != 0 {
+		t.Errorf("%s %+v", others, users)
+	}
+}
