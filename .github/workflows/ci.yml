@@ -49,7 +49,7 @@ jobs:
         run: make go-version-check
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
@@ -121,7 +121,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
@@ -190,7 +190,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
@@ -245,7 +245,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
@@ -296,7 +296,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           cache-dependency-path: |
             go.mod
@@ -372,7 +372,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           cache-dependency-path: |
             go.mod
@@ -432,7 +432,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
@@ -500,7 +500,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache: true
           # go.sum does not exist until the first dependency is added.
           cache-dependency-path: |
