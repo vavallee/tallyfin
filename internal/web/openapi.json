@@ -1857,6 +1857,903 @@
         }
       }
     },
+    "/api/v1/stats/home": {
+      "get": {
+        "operationId": "homeStats",
+        "summary": "The cards of the home page.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "stats:read",
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weekStart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plays",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "card",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "top_movies",
+                "popular_movies",
+                "top_tv",
+                "popular_tv",
+                "top_music",
+                "popular_music",
+                "top_libraries",
+                "top_users",
+                "top_platforms",
+                "last_watched",
+                "most_concurrent",
+                "libraries",
+                "recently_added"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cards of the home page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "after",
+                    "before",
+                    "cards"
+                  ],
+                  "properties": {
+                    "after": {
+                      "type": "string"
+                    },
+                    "before": {
+                      "type": "string"
+                    },
+                    "cards": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [],
+                      "properties": {
+                        "top_movies": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "popular_movies": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "top_tv": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "popular_tv": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "top_music": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "popular_music": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "top_libraries": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "top_users": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "top_platforms": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Rank"
+                          }
+                        },
+                        "last_watched": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "serverId",
+                              "itemId",
+                              "name",
+                              "user",
+                              "at"
+                            ],
+                            "properties": {
+                              "serverId": {
+                                "type": "integer"
+                              },
+                              "itemId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "series": {
+                                "type": "string"
+                              },
+                              "user": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "most_concurrent": {
+                          "$ref": "#/components/schemas/Peaks"
+                        },
+                        "libraries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "serverId",
+                              "name",
+                              "counts"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "serverId": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "counts": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "recently_added": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "serverId",
+                              "itemId",
+                              "name",
+                              "kind",
+                              "library",
+                              "at"
+                            ],
+                            "properties": {
+                              "serverId": {
+                                "type": "integer"
+                              },
+                              "itemId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "library": {
+                                "type": "string"
+                              },
+                              "series": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/stats/series": {
+      "get": {
+        "operationId": "seriesStats",
+        "summary": "Plays and durations by bucket.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "stats:read",
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weekStart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plays",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "month",
+                "hour",
+                "weekday"
+              ]
+            }
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "media_type",
+                "decision"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plays and durations by bucket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "labels",
+                    "series"
+                  ],
+                  "properties": {
+                    "labels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Line"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/stats/top": {
+      "get": {
+        "operationId": "topStats",
+        "summary": "What was played most.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "stats:read",
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weekStart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plays",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "client",
+                "user",
+                "source_resolution",
+                "delivered_resolution"
+              ]
+            }
+          },
+          {
+            "name": "split",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "decision"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was played most.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "rows"
+                  ],
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Rank"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/stats/concurrency": {
+      "get": {
+        "operationId": "concurrencyStats",
+        "summary": "Most streams at once, by day.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "stats:read",
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "libraryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weekStart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plays",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "grouping",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Most streams at once, by day.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "labels",
+                    "series",
+                    "peak"
+                  ],
+                  "properties": {
+                    "labels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Line"
+                      }
+                    },
+                    "peak": {
+                      "$ref": "#/components/schemas/Peaks"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/plays": {
       "delete": {
         "operationId": "deletePlays",
@@ -2934,6 +3831,163 @@
       }
     },
     "schemas": {
+      "Rank": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "plays",
+          "durationMs"
+        ],
+        "properties": {
+          "serverId": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer"
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "users": {
+            "type": "integer"
+          },
+          "lastPlayed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "split": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "Peaks": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "all",
+          "directPlay",
+          "copy",
+          "transcode"
+        ],
+        "properties": {
+          "all": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "at"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "directPlay": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "at"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "copy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "at"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "transcode": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "at"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "Line": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "plays"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "durationMs": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        }
+      },
       "Play": {
         "type": "object",
         "additionalProperties": false,

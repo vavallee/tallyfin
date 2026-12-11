@@ -271,6 +271,7 @@ func (s *service) router() (*inbound.Router, error) {
 		Sync:             s.sync,
 		Catalogue:        s.catalogue,
 		History:          store.NewHistory(s.pool),
+		Statistics:       store.NewHistory(s.pool),
 		Regroup: func(ctx context.Context) (bool, error) {
 			return s.jobs.Enqueue(ctx, regroupJob, regroupJob, nil)
 		},

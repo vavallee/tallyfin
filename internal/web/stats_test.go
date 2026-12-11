@@ -224,7 +224,7 @@ func TestSeries_TimeZoneAndWeekStartFromPreferences(t *testing.T) {
 	h.stats("admin", "series", "bucket=hour&"+span, &hours)
 
 	if plain != "monday" || instance != "sunday" || account != "saturday" || asked != "monday" ||
-		!strings.Contains(hours.at(), "movie 00=2") {
+		hours.at() != "episode 00=1, movie 00=1" {
 		t.Errorf("%s %s %s %s %s", plain, instance, account, asked, hours.at())
 	}
 }

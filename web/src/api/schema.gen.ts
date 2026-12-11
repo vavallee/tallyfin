@@ -385,6 +385,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cards of the home page. */
+        get: operations["homeStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plays and durations by bucket. */
+        get: operations["seriesStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was played most. */
+        get: operations["topStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/concurrency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Most streams at once, by day. */
+        get: operations["concurrencyStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plays": {
         parameters: {
             query?: never;
@@ -577,6 +645,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Rank: {
+            serverId?: number;
+            id: string;
+            name: string;
+            plays: number;
+            durationMs: number;
+            users?: number;
+            /** Format: date-time */
+            lastPlayed?: string;
+            split?: {
+                [key: string]: number;
+            };
+        };
+        Peaks: {
+            all: {
+                count: number;
+                /** Format: date-time */
+                at: string | null;
+            };
+            directPlay: {
+                count: number;
+                /** Format: date-time */
+                at: string | null;
+            };
+            copy: {
+                count: number;
+                /** Format: date-time */
+                at: string | null;
+            };
+            transcode: {
+                count: number;
+                /** Format: date-time */
+                at: string | null;
+            };
+        };
+        Line: {
+            name: string;
+            plays: number[];
+            durationMs?: number[];
+        };
         Play: {
             id: string;
             groupId?: string;
@@ -1810,6 +1918,209 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    homeStats: {
+        parameters: {
+            query?: {
+                serverId?: number;
+                userId?: number;
+                libraryId?: number;
+                days?: number;
+                after?: string;
+                before?: string;
+                timeZone?: string;
+                mediaType?: string;
+                weekStart?: "monday" | "saturday" | "sunday";
+                metric?: "plays" | "duration";
+                grouping?: boolean;
+                includeArchived?: boolean;
+                rows?: number;
+                card?: "top_movies" | "popular_movies" | "top_tv" | "popular_tv" | "top_music" | "popular_music" | "top_libraries" | "top_users" | "top_platforms" | "last_watched" | "most_concurrent" | "libraries" | "recently_added";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards of the home page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        after: string;
+                        before: string;
+                        cards: {
+                            top_movies?: components["schemas"]["Rank"][];
+                            popular_movies?: components["schemas"]["Rank"][];
+                            top_tv?: components["schemas"]["Rank"][];
+                            popular_tv?: components["schemas"]["Rank"][];
+                            top_music?: components["schemas"]["Rank"][];
+                            popular_music?: components["schemas"]["Rank"][];
+                            top_libraries?: components["schemas"]["Rank"][];
+                            top_users?: components["schemas"]["Rank"][];
+                            top_platforms?: components["schemas"]["Rank"][];
+                            last_watched?: {
+                                serverId: number;
+                                itemId: string;
+                                name: string;
+                                series?: string;
+                                user: string;
+                                /** Format: date-time */
+                                at: string;
+                            }[];
+                            most_concurrent?: components["schemas"]["Peaks"];
+                            libraries?: {
+                                id: number;
+                                serverId: number;
+                                name: string;
+                                counts: {
+                                    [key: string]: number;
+                                };
+                            }[];
+                            recently_added?: {
+                                serverId: number;
+                                itemId: string;
+                                name: string;
+                                kind: string;
+                                library: string;
+                                series?: string;
+                                /** Format: date-time */
+                                at: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    seriesStats: {
+        parameters: {
+            query?: {
+                serverId?: number;
+                userId?: number;
+                libraryId?: number;
+                days?: number;
+                after?: string;
+                before?: string;
+                timeZone?: string;
+                mediaType?: string;
+                weekStart?: "monday" | "saturday" | "sunday";
+                metric?: "plays" | "duration";
+                grouping?: boolean;
+                includeArchived?: boolean;
+                bucket?: "day" | "month" | "hour" | "weekday";
+                dimension?: "media_type" | "decision";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plays and durations by bucket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        labels: string[];
+                        series: components["schemas"]["Line"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    topStats: {
+        parameters: {
+            query: {
+                serverId?: number;
+                userId?: number;
+                libraryId?: number;
+                days?: number;
+                after?: string;
+                before?: string;
+                timeZone?: string;
+                mediaType?: string;
+                weekStart?: "monday" | "saturday" | "sunday";
+                metric?: "plays" | "duration";
+                grouping?: boolean;
+                includeArchived?: boolean;
+                rows?: number;
+                dimension: "client" | "user" | "source_resolution" | "delivered_resolution";
+                split?: "decision";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was played most. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rows: components["schemas"]["Rank"][];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    concurrencyStats: {
+        parameters: {
+            query?: {
+                serverId?: number;
+                userId?: number;
+                libraryId?: number;
+                days?: number;
+                after?: string;
+                before?: string;
+                timeZone?: string;
+                mediaType?: string;
+                weekStart?: "monday" | "saturday" | "sunday";
+                metric?: "plays" | "duration";
+                grouping?: boolean;
+                includeArchived?: boolean;
+                bucket?: "day";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Most streams at once, by day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        labels: string[];
+                        series: components["schemas"]["Line"][];
+                        peak: components["schemas"]["Peaks"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };
