@@ -12,6 +12,10 @@ export function bitrate(bitsPerSecond: number): string {
   return `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`;
 }
 
+export function day(at: Date): string {
+  return at.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 export function clock(at: Date): string {
   return at.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' });
 }

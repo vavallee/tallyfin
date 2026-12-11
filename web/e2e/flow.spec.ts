@@ -43,3 +43,34 @@ test('setup, add a server, see a play and ask it to stop', async ({ page, reques
 
   expect(errors).toEqual([]);
 });
+
+// Runs after the test above, on the server and user it added.
+test('history: filter by user and date range, open a group, delete a row', async ({ page, request }) => {
+  expect((await request.post(`${control}/history`)).ok()).toBe(true);
+  await page.goto('/');
+  await page.getByLabel('Username').fill('owner');
+  await page.getByLabel('Password').fill('an end to end password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'History' }).click();
+
+  const table = page.getByRole('table', { name: 'History' });
+  await expect(table).toContainText('A film of last month');
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('User name', { exact: true }).fill('viewer one');
+  await page.getByLabel('From', { exact: true }).fill(daysAgo(10));
+  await page.getByLabel('To', { exact: true }).fill(daysAgo(1));
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(table).not.toContainText('A film of last month');
+  const rows = table.locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+
+  await table.getByRole('button', { name: 'Show the 2 parts' }).click();
+  await expect(rows).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await table.getByRole('checkbox', { name: 'Select A film in two parts' }).check();
+  await page.getByRole('button', { name: 'Delete 1 row' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(table).not.toContainText('A film in two parts');
+  await expect(page.getByText('No plays match.')).toBeVisible();
+});

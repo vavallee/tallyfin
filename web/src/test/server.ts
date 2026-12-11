@@ -36,3 +36,6 @@ export const activityIs = (...items: Activity[]) =>
 
 export const signedInAs = (role: 'admin' | 'viewer' | 'user') =>
   http.get('/api/v1/me', ({ response }) => response(200).json({ ...me, role }));
+
+export type Play = components['schemas']['Play'];
+export type PlayDetail = components['schemas']['PlayDetail'];

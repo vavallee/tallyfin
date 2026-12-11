@@ -18,7 +18,7 @@ trap cleanup EXIT
 
 cd "$root"
 go build -o "$work/fakejellyfin" ./test/e2e/fakejellyfin
-"$work/fakejellyfin" -control 127.0.0.1:58200 &
+"$work/fakejellyfin" -control 127.0.0.1:58200 -database "$TALLYFIN_E2E_DATABASE_URL" &
 pids+=($!)
 
 # Throwaway keys, made for this run.

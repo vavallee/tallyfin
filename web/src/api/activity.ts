@@ -42,6 +42,10 @@ export function useActivity() {
       const { id } = play(e);
       setIgnored((before) => new Set(before).add(id));
     });
+    // A table of history lists the plays still going, too.
+    for (const type of ['play.opened', 'play.closed']) {
+      events.addEventListener(type, () => void queries.invalidateQueries({ queryKey: ['plays'] }));
+    }
     events.addEventListener('play.closed', (e: MessageEvent<string>) => {
       const { id } = play(e);
       change((plays) => plays.filter((p) => p.id !== id));
