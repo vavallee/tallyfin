@@ -140,6 +140,10 @@ func TestRoutes_PolicyIsPinned(t *testing.T) {
 		"POST /api/v1/maintenance/regroup":        " history:write none",
 		"GET /api/v1/plays":                       "viewer,user history:read own",
 		"GET /api/v1/plays/{id}":                  "viewer,user history:read own",
+		"GET /api/v1/stats/home":                  "viewer,user stats:read own",
+		"GET /api/v1/stats/series":                "viewer,user stats:read own",
+		"GET /api/v1/stats/top":                   "viewer,user stats:read own",
+		"GET /api/v1/stats/concurrency":           "viewer,user stats:read own",
 		"DELETE /api/v1/plays":                    " history:write none",
 		"GET /api/v1/catalogue/ambiguous-matches": " catalogue:read none",
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/vavallee/tallyfin/internal/crypto/secretbox"
 )
@@ -47,6 +48,13 @@ const (
 	ResumeToleranceSeconds = "history.resume_tolerance_seconds"
 )
 
+// TimeZone and WeekStart are how dates are read where an account has not said
+// (docs/SCOPE.md L18).
+const (
+	TimeZone  = "locale.time_zone"
+	WeekStart = "locale.week_start"
+)
+
 // Definitions are the settings of this build. Each arrives with the code that
 // reads it, so that no setting can be changed to no effect.
 func Definitions() []Definition {
@@ -55,6 +63,23 @@ func Definitions() []Definition {
 		Check: func(v any) error {
 			if n, ok := v.(int64); !ok || n < 0 || n > 300 {
 				return errors.New("must be from 0 to 300 seconds")
+			}
+			return nil
+		},
+	}, {
+		Key: TimeZone, Kind: Text, Default: "UTC",
+		Check: func(v any) error {
+			name, _ := v.(string)
+			if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+				return errors.New("must be a time zone of the IANA database, such as Europe/London")
+			}
+			return nil
+		},
+	}, {
+		Key: WeekStart, Kind: Text, Default: "monday",
+		Check: func(v any) error {
+			if day, _ := v.(string); day != "monday" && day != "saturday" && day != "sunday" {
+				return errors.New("must be monday, saturday or sunday")
 			}
 			return nil
 		},

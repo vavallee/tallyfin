@@ -1320,10 +1320,10 @@ tests.
 - **Implements:** L16, L18; S §3.4, S §3.5; S §3.6 global stats and user stats;
   S §3.12 statistics commands and the stats commands of libraries, users, media.
 - **Acceptance tests:**
-  - [ ] L16: most concurrent overall and per decision over a scripted day.
-  - [ ] L18: a play across a daylight-saving transition lands in the right hour
+  - [x] L16: most concurrent overall and per decision over a scripted day.
+  - [x] L18: a play across a daylight-saving transition lands in the right hour
     and day in two time zones.
-  - [ ] `TestHomeStats_TopTVGroupedBySeriesIDNotTitle`.
+  - [x] `TestHomeStats_TopTVGroupedBySeriesIDNotTitle`.
   - [ ] Query-plan test: each statistics query on a 1-million-play synthetic
     dataset finishes under the statement timeout.
 - **Depends on:** M2.2.

@@ -65,6 +65,8 @@ type Deps struct {
 	Regroup func(context.Context) (bool, error)
 	// History reads the recorded plays.
 	History History
+	// Statistics counts them.
+	Statistics Statistics
 
 	// Activity is the ingest service, Broker what it announces to, and Links
 	// says which Jellyfin users an account may see. Without Activity and
@@ -101,7 +103,7 @@ func Permitted(p authz.Principal, table []inbound.Route) []Endpoint {
 
 // withGroups adds the routes declared with their handlers to the table.
 func (d Deps) withGroups(table []inbound.Route) []inbound.Route {
-	return slices.Concat(table, d.serverRoutes(), d.catalogueRoutes(), d.historyRoutes(), d.playRoutes(),
+	return slices.Concat(table, d.serverRoutes(), d.catalogueRoutes(), d.historyRoutes(), d.playRoutes(), d.statsRoutes(),
 		d.activityRoutes(), d.imageRoutes())
 }
 

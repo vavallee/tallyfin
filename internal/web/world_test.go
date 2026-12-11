@@ -137,6 +137,7 @@ func emptyWorld(t *testing.T, deps web.Deps, options ...option) *world {
 		})
 	}
 	deps.History = store.NewHistory(app)
+	deps.Statistics = store.NewHistory(app)
 	w.deps = deps
 	w.router, err = inbound.New(inbound.Config{
 		Routes: web.Routes(deps), Logger: deps.Logger, AllowedHosts: []string{"stats.example"},
