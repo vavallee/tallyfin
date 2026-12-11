@@ -55,6 +55,8 @@ type Query struct {
 
 	Server, UserID, Library         int64
 	User, Item, Parent, Grandparent string
+	// Within is an item, or a series, season, album or artist it is part of.
+	Within string
 	// Provider and ProviderID name an item as another catalogue does.
 	Provider, ProviderID string
 	From, Until          time.Time // started in [From, Until)

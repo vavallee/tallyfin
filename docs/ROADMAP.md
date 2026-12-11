@@ -1324,11 +1324,19 @@ tests.
   - [x] L18: a play across a daylight-saving transition lands in the right hour
     and day in two time zones.
   - [x] `TestHomeStats_TopTVGroupedBySeriesIDNotTitle`.
-  - [ ] Query-plan test: each statistics query on a 1-million-play synthetic
+  - [x] Query-plan test: each statistics query on a 1-million-play synthetic
     dataset finishes under the statement timeout.
 - **Depends on:** M2.2.
 - **Legacy:** carries `analytics` with changes (re-targeted to `play`; hour,
   weekday, client, resolution, codec dimensions; the daylight-saving tests).
+- **Done with:** `internal/domain/stats`, `internal/statistics`,
+  `store.History`; the API is described in `openapi.json`. The legacy package was
+  not carried: buckets are calendar labels the database writes in the reader's
+  time zone. No codec dimension: S §3.5 has no codec graph. Account preferences
+  are read here and set in M2.10; the instance defaults are the settings
+  `locale.time_zone` and `locale.week_start`.
+- **Measured:** over all of a million plays the slowest queries (concurrency,
+  picture sizes, rankings split by decision) take 8 to 10 s on a workstation.
 
 ### M2.4 History page and embedded history tables (M)
 

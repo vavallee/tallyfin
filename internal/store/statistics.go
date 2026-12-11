@@ -45,6 +45,7 @@ var rankings = map[statistics.Dimension]ranking{
 	statistics.Library: {"", "0", "m.library_id::text", "l.name"},
 	statistics.User:    {"", "0", "p.user_id::text", "coalesce(u.friendly_name, u.name)"},
 	statistics.Client:  {"", "0", "p.client", "p.client"},
+	statistics.Player:  {"", "0", "p.device_name", "p.device_name"},
 }
 
 var rankOrders = map[statistics.Order]string{
@@ -270,4 +271,22 @@ func (h *History) Preferences(ctx context.Context, account int64) (statistics.Pr
 		return p, nil
 	}
 	return p, err
+}
+
+// Totals implements the statistics port: how much was played since each time;
+// all of it since the zero time.
+func (h *History) Totals(ctx context.Context, q history.Query, since []time.Time) ([]statistics.Totals, error) {
+	where := filtered(q)
+	rows, err := h.pool.Query(ctx, `select count(distinct x.g), coalesce(sum(x.ms), 0)::bigint
+		from unnest(`+where.arg(since)+`::timestamptz[]) with ordinality as w(since, n)
+		left join (select `+groupOf(q)+` as g, p.play_ms as ms, p.started_at`+playsFrom+where.clause()+`) x
+			on x.started_at >= w.since
+		group by w.n order by w.n`, where.args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (statistics.Totals, error) {
+		var t statistics.Totals
+		return t, row.Scan(&t.Plays, &t.DurationMs)
+	})
 }

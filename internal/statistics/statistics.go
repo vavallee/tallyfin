@@ -15,6 +15,7 @@ const (
 	Library   Dimension = "library"
 	User      Dimension = "user"
 	Client    Dimension = "client"
+	Player    Dimension = "player" // a device
 	MediaType Dimension = "media_type"
 	Decision  Dimension = "decision"
 )
