@@ -27,7 +27,23 @@ export const signedOut = () =>
     ),
   );
 
-export const server = setupServer();
+export type Layout = components['schemas']['HomeLayout'];
+
+// The home page shows only the activity unless a test says otherwise.
+export const layoutIs = (layout: Partial<Layout> = {}) =>
+  http.get('/api/v1/home', ({ response }) =>
+    response(200).json({
+      sections: ['activity'],
+      statCards: [],
+      hiddenLibraries: [],
+      days: 30,
+      metric: 'plays',
+      rows: 10,
+      ...layout,
+    }),
+  );
+
+export const server = setupServer(layoutIs());
 
 export type Activity = components['schemas']['Activity'];
 

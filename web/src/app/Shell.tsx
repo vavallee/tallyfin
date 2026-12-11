@@ -6,8 +6,8 @@ import { useActivity } from '../api/activity';
 import type { Account } from '../api/client';
 import { Logo } from '../components/Logo';
 import { t } from '../i18n';
-import { Activity } from '../pages/Activity';
 import { History } from '../pages/History';
+import { Home } from '../pages/Home';
 import { NotFound } from '../pages/NotFound';
 import { ServerSetup } from '../pages/Welcome';
 
@@ -35,7 +35,7 @@ export function Shell({ account }: { account: Account }) {
         <Logo className="bar-logo" />
         <nav aria-label={t('nav.label')}>
           <NavLink to="/" end>
-            {t('nav.activity')}
+            {t('nav.home')}
           </NavLink>
           <NavLink to="/history">{t('nav.history')}</NavLink>
         </nav>
@@ -45,7 +45,7 @@ export function Shell({ account }: { account: Account }) {
       </header>
       <main id="content" className="content">
         <Routes>
-          <Route path="/" element={<Activity live={live} admin={admin} />} />
+          <Route path="/" element={<Home live={live} role={account.role} />} />
           <Route path="/history" element={<History role={account.role} />} />
           {admin && <Route path="/welcome" element={<ServerSetup />} />}
           <Route path="*" element={<NotFound />} />

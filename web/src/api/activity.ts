@@ -46,6 +46,8 @@ export function useActivity() {
     for (const type of ['play.opened', 'play.closed']) {
       events.addEventListener(type, () => void queries.invalidateQueries({ queryKey: ['plays'] }));
     }
+    // What has ended counts in the statistics.
+    events.addEventListener('play.closed', () => void queries.invalidateQueries({ queryKey: ['stats'] }));
     events.addEventListener('play.closed', (e: MessageEvent<string>) => {
       const { id } = play(e);
       change((plays) => plays.filter((p) => p.id !== id));

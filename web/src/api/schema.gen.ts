@@ -555,6 +555,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the home page is arranged. */
+        get: operations["getHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plays": {
         parameters: {
             query?: never;
@@ -747,6 +764,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HomeLayout: {
+            sections: ("activity" | "statistics" | "libraries" | "recently_added")[];
+            statCards: ("top_movies" | "popular_movies" | "top_tv" | "popular_tv" | "top_music" | "popular_music" | "last_watched" | "top_libraries" | "top_users" | "top_platforms" | "most_concurrent")[];
+            hiddenLibraries: number[];
+            days: number;
+            /** @enum {string} */
+            metric: "plays" | "duration";
+            rows: number;
+        };
         Rank: {
             serverId?: number;
             id: string;
@@ -2432,6 +2458,28 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeLayout"];
+                };
+            };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
         };

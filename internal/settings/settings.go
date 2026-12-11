@@ -58,7 +58,7 @@ const (
 // Definitions are the settings of this build. Each arrives with the code that
 // reads it, so that no setting can be changed to no effect.
 func Definitions() []Definition {
-	return []Definition{{Key: ImagesCache, Kind: Bool, Default: true}, {Key: GroupHistory, Kind: Bool, Default: true}, {
+	return append(homeDefinitions(), []Definition{{Key: ImagesCache, Kind: Bool, Default: true}, {Key: GroupHistory, Kind: Bool, Default: true}, {
 		Key: ResumeToleranceSeconds, Kind: Int, Default: int64(60),
 		Check: func(v any) error {
 			if n, ok := v.(int64); !ok || n < 0 || n > 300 {
@@ -91,7 +91,7 @@ func Definitions() []Definition {
 			}
 			return nil
 		},
-	}}
+	}}...)
 }
 
 // Item is a setting as shown.

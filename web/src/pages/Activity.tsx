@@ -9,7 +9,6 @@ export function Activity({ live, admin }: { live: Live; admin: boolean }) {
   if (list.isError) return <Failure error={list.error} retry={() => void list.refetch()} />;
   return (
     <>
-      <h1>{t('activity.title')}</h1>
       {list.data ? <Plays plays={list.data} asOf={list.dataUpdatedAt} admin={admin} ignored={ignored} /> : <p>{t('app.loading')}</p>}
     </>
   );
