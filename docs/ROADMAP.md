@@ -1348,10 +1348,16 @@ tests.
   drill-down.
 - **Implements:** S §3.1 history page; S §3.3; S §3.5 click-through; S §8.
 - **Acceptance tests:**
-  - [ ] Component tests per column with fixture plays; hostile title as text.
-  - [ ] End-to-end: filter by user and date range, expand a group, delete a row.
+  - [x] Component tests per column with fixture plays; hostile title as text.
+  - [x] End-to-end: filter by user and date range, expand a group, delete a row.
 - **Depends on:** M2.2, M1.12.
 - **Legacy:** components carried.
+- **Done with:** `web/src/pages/History.tsx` and `HistoryTable`. No legacy
+  component was carried. The watched icon fills by quarters of the item (a
+  watched play is full); Tautulli quarters its watched threshold instead.
+- **Moved:** the table is embedded in user, library and item pages by M2.7 to
+  M2.9, which build those pages, and in graph drill-down by M2.6. The filter by
+  user is a name until M2.7 lists users.
 
 ### M2.5 Home page (M)
 

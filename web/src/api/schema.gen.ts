@@ -800,7 +800,9 @@ export interface components {
             libraryId?: number;
             itemId: string;
             title: string;
-            item: Record<string, never>;
+            item: {
+                [key: string]: unknown;
+            };
             mediaType: string;
             client?: string;
             clientVersion?: string;
@@ -835,7 +837,9 @@ export interface components {
             libraryId?: number;
             itemId: string;
             title: string;
-            item: Record<string, never>;
+            item: {
+                [key: string]: unknown;
+            };
             mediaType: string;
             client?: string;
             clientVersion?: string;
@@ -874,8 +878,12 @@ export interface components {
             from: string;
             /** Format: date-time */
             to: string | null;
-            source: Record<string, never>;
-            delivered: Record<string, never>;
+            source: {
+                [key: string]: unknown;
+            };
+            delivered: {
+                [key: string]: unknown;
+            };
             decision?: string;
             transcodeReasons: string[];
             hardware?: string;

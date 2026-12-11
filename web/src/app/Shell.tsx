@@ -7,6 +7,7 @@ import type { Account } from '../api/client';
 import { Logo } from '../components/Logo';
 import { t } from '../i18n';
 import { Activity } from '../pages/Activity';
+import { History } from '../pages/History';
 import { NotFound } from '../pages/NotFound';
 import { ServerSetup } from '../pages/Welcome';
 
@@ -36,6 +37,7 @@ export function Shell({ account }: { account: Account }) {
           <NavLink to="/" end>
             {t('nav.activity')}
           </NavLink>
+          <NavLink to="/history">{t('nav.history')}</NavLink>
         </nav>
         <button type="button" className="sign-out" onClick={() => void signOut()}>
           {t('nav.signOut')}
@@ -44,6 +46,7 @@ export function Shell({ account }: { account: Account }) {
       <main id="content" className="content">
         <Routes>
           <Route path="/" element={<Activity live={live} admin={admin} />} />
+          <Route path="/history" element={<History role={account.role} />} />
           {admin && <Route path="/welcome" element={<ServerSetup />} />}
           <Route path="*" element={<NotFound />} />
         </Routes>

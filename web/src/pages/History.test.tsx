@@ -209,14 +209,22 @@ describe('the history page', () => {
   });
 
   it('pages through the rows', async () => {
-    await showing(Array.from({ length: 25 }, (_, n) => ({ ...pilot, id: `r${n}`, playIds: [`r${n}`] })));
     server.use(
+      signedIn(),
+      activityIs(),
+      libraries,
       raw.get(`${API}/plays`, ({ request }) => {
         asked.push(new URL(request.url));
-        return HttpResponse.json({ items: [], total: 40, filtered: 40, durationMs: 0, filteredDurationMs: 0 });
+        return HttpResponse.json({ items: [pilot], total: 40, filtered: 40, durationMs: 0, filteredDurationMs: 0 });
       }),
     );
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    asked.length = 0;
+    window.history.pushState({}, '', '/history');
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Previous' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(last()?.get('offset')).toBe('25'));
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
@@ -306,7 +314,7 @@ describe('the stream information of a recorded play', () => {
     server.use(raw.get(`${API}/plays/p1`, () => HttpResponse.json(detail)));
     const table = await showing([pilot]);
 
-    await userEvent.click(within(table).getByRole('button', { name: 'Stream information' }));
+    await userEvent.click(within(table).getByRole('button', { name: /Stream information/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Stream information' });
 
     const segments = await within(dialog).findAllByRole('table');
