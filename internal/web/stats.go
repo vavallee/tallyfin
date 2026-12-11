@@ -28,6 +28,7 @@ type Statistics interface {
 	Shelves(ctx context.Context, q history.Query) ([]statistics.Shelf, error)
 	RecentlyAdded(ctx context.Context, q history.Query, kinds []string, limit int) ([]statistics.Added, error)
 	Preferences(ctx context.Context, account int64) (statistics.Preferences, error)
+	Totals(ctx context.Context, q history.Query, since []time.Time) ([]statistics.Totals, error)
 }
 
 const (
@@ -148,7 +149,9 @@ func (d Deps) period(r *http.Request, months int) (period, *params, error) {
 	return out, p, nil
 }
 
-func (p *params) problem() error { return invalidField(p.bad, errors.New("not a valid value")) }
+var errNotValid = errors.New("not a valid value")
+
+func (p *params) problem() error { return invalidField(p.bad, errNotValid) }
 
 // span is the days from after to before, both included. Without them it is the
 // last days, or months, up to today.
@@ -184,10 +187,10 @@ func (d Deps) statsRoutes() []inbound.Route {
 			Roles: []authz.Role{authz.Viewer, authz.User}, Scope: "stats:read", Data: authz.OwnData,
 		}
 	}
-	return []inbound.Route{
+	return append(d.entityStatsRoutes(), []inbound.Route{
 		reading("home", d.homeStats), reading("series", d.seriesStats), reading("top", d.topStats),
 		reading("concurrency", d.concurrencyStats),
-	}
+	}...)
 }
 
 type rankResponse struct {

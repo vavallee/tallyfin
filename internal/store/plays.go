@@ -91,6 +91,10 @@ func filtered(q history.Query) *conditions {
 		{q.Item != "", `p.jellyfin_item_id = ?`, q.Item},
 		{q.Parent != "", `? in (m.season_item_id, m.album_item_id)`, q.Parent},
 		{q.Grandparent != "", `? in (m.series_item_id, m.artist_item_id)`, q.Grandparent},
+		{
+			q.Within != "",
+			`? in (p.jellyfin_item_id, m.series_item_id, m.season_item_id, m.album_item_id, m.artist_item_id)`, q.Within,
+		},
 		{!q.From.IsZero(), `p.started_at >= ?`, q.From},
 		{!q.Until.IsZero(), `p.started_at < ?`, q.Until},
 		{len(q.Classes) > 0, `p.class = any(?)`, q.Classes},

@@ -1,3 +1,8 @@
+//go:build !race
+
+// The race detector would find nothing here and double two minutes of writing
+// rows; the run without it covers these.
+
 package store_test
 
 import (
@@ -13,7 +18,6 @@ import (
 )
 
 const (
-	syntheticPlays = 1_000_000
 	// statementLimit is the timeout every connection of the service sets.
 	statementLimit = 30 * time.Second
 )
@@ -22,7 +26,9 @@ const (
 // items in 10 libraries, each with its video stream.
 func synthetic(t *testing.T) *store.History {
 	t.Helper()
-	pool := testdb.New(t)
+	schema := testdb.NewSchema(t)
+	schema.Migrate(t)
+	pool := schema.Pool(t, testdb.RoleOwner) // may analyse what it has written
 	for _, statement := range []string{
 		`insert into upstream (kind, base_url) values ('jellyfin', 'http://jellyfin.test')`,
 		`insert into server (upstream_id, name, jellyfin_system_id) select id, 's', 'sys' from upstream`,
@@ -54,7 +60,7 @@ func synthetic(t *testing.T) *store.History {
 			t.Fatal(err)
 		}
 	}
-	return store.NewHistory(pool)
+	return store.NewHistory(schema.Pool(t, testdb.RoleApp))
 }
 
 // Every statistics query over all of a million plays finishes inside the
