@@ -103,7 +103,7 @@ func Permitted(p authz.Principal, table []inbound.Route) []Endpoint {
 
 // withGroups adds the routes declared with their handlers to the table.
 func (d Deps) withGroups(table []inbound.Route) []inbound.Route {
-	return slices.Concat(table, d.serverRoutes(), d.catalogueRoutes(), d.historyRoutes(), d.playRoutes(), d.statsRoutes(),
+	return slices.Concat(table, d.serverRoutes(), d.catalogueRoutes(), d.historyRoutes(), d.playRoutes(), d.homeRoutes(), d.statsRoutes(),
 		d.activityRoutes(), d.imageRoutes())
 }
 

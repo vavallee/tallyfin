@@ -1367,9 +1367,13 @@ tests.
   toggles.
 - **Implements:** S §3.1 home page; S §3.4; S §3.13 homepage settings.
 - **Acceptance tests:**
-  - [ ] Component tests per card; hidden section not requested from the API.
+  - [x] Component tests per card; hidden section not requested from the API.
 - **Depends on:** M2.3, M2.1.
 - **Legacy:** none.
+- **Done with:** `web/src/pages/Home.tsx`; the layout is the instance's, in the
+  `home.*` settings, read through `GET /api/v1/home` and changed by an admin on
+  the page. The activity section replaces the activity page. A hidden activity
+  section still reads the open plays, which the tab title counts.
 
 ### M2.6 Graphs page (M)
 

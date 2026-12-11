@@ -330,3 +330,45 @@ th[aria-sort='descending']::after {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.panel {
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.panel h3 {
+  margin-block-start: 0;
+}
+
+.panel ol {
+  margin-block: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.posters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.posters li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.check {
+  flex-direction: row;
+  align-items: center;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

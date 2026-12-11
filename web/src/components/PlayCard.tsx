@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { Activity } from '../api/activity';
 import { known, t, type Key } from '../i18n';
+import { Artwork } from './Artwork';
 import * as describe from './describe';
 import { clock, duration } from './format';
 import { Platform } from './Platform';
@@ -75,13 +76,6 @@ function Controls({ play }: { play: Activity }) {
   );
 }
 
-function Artwork({ play }: { play: Activity }) {
-  const [missing, setMissing] = useState(false);
-  if (missing) return null;
-  const src = `/api/v1/images/${play.serverId}/${encodeURIComponent(play.itemId)}/Primary?maxWidth=200`;
-  return <img className="art" src={src} alt="" onError={() => setMissing(true)} />;
-}
-
 interface Props {
   play: Activity;
   asOf: number;
@@ -94,7 +88,7 @@ export function PlayCard({ play, asOf, admin, ignored }: Props) {
   const progress = play.stream.transcodeProgress;
   return (
     <article className="card">
-      <Artwork play={play} />
+      <Artwork server={play.serverId} item={play.itemId} />
       <div className="card-body">
         <Names play={play} />
         <p className="who">

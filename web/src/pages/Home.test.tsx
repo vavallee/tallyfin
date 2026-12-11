@@ -153,6 +153,17 @@ describe('the cards of the home page', () => {
 });
 
 describe('the layout of the home page', () => {
+  it('says when there is no library, and nothing added', async () => {
+    server.use(raw.get(`${API}/stats/home`, () => HttpResponse.json({ cards: { libraries: [], recently_added: [] } })));
+    asked.length = 0;
+    server.use(signedIn(), activityIs(), layoutIs({ sections: ['libraries', 'recently_added'] }));
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(await screen.findByText('No libraries yet.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing has been added.')).toBeInTheDocument();
+  });
+
   it('asks the API nothing for what is hidden', async () => {
     showing({ sections: ['statistics'], statCards: ['top_users'] });
 

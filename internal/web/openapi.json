@@ -3297,6 +3297,36 @@
         }
       }
     },
+    "/api/v1/home": {
+      "get": {
+        "operationId": "getHome",
+        "summary": "How the home page is arranged.",
+        "x-roles": [
+          "admin",
+          "viewer",
+          "user"
+        ],
+        "x-token-scope": "stats:read",
+        "responses": {
+          "200": {
+            "description": "The layout.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeLayout"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/api/v1/plays": {
       "delete": {
         "operationId": "deletePlays",
@@ -4374,6 +4404,70 @@
       }
     },
     "schemas": {
+      "HomeLayout": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sections",
+          "statCards",
+          "hiddenLibraries",
+          "days",
+          "metric",
+          "rows"
+        ],
+        "properties": {
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "activity",
+                "statistics",
+                "libraries",
+                "recently_added"
+              ]
+            }
+          },
+          "statCards": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "top_movies",
+                "popular_movies",
+                "top_tv",
+                "popular_tv",
+                "top_music",
+                "popular_music",
+                "last_watched",
+                "top_libraries",
+                "top_users",
+                "top_platforms",
+                "most_concurrent"
+              ]
+            }
+          },
+          "hiddenLibraries": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "days": {
+            "type": "integer"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "plays",
+              "duration"
+            ]
+          },
+          "rows": {
+            "type": "integer"
+          }
+        }
+      },
       "Rank": {
         "type": "object",
         "additionalProperties": false,

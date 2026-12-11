@@ -10,7 +10,7 @@ export type PlaysQuery = NonNullable<paths['/api/v1/plays']['get']['parameters']
 export type Sort = NonNullable<PlaysQuery['sort']>;
 
 // Dates are days of the reader's own time zone, as they are shown.
-const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function usePlays(query: PlaysQuery) {
   return useQuery({
