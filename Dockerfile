@@ -8,7 +8,7 @@ RUN npm ci
 COPY web ./
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26.12-trixie@sha256:a4e5273a163a48d467ecdf092c9c56e64c3c5d239912fd283b6185c7876da915 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
